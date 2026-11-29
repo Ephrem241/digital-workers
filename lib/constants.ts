@@ -43,6 +43,8 @@ export const ROUTES = {
   howItWorks: "/#how-it-works",
   getTheApp: "/#get-the-app",
   worker: (id: string) => `/workers/${encodeURIComponent(id)}`,
+  /** The contact panel on a worker profile. */
+  workerContact: (id: string) => `/workers/${encodeURIComponent(id)}#contact`,
   browseCategory: (slug: string) => `/browse?category=${encodeURIComponent(slug)}`,
 } as const;
 
@@ -211,9 +213,62 @@ export const COMING_SOON_TEXT = {
       title: "Sign up",
       text: "Customer accounts are not available yet.",
     },
-    worker: {
-      title: "Worker profile",
-      text: "Full worker profiles, and unlocking a worker's contact, are not available yet.",
-    },
+  },
+} as const;
+
+export const PROFILE_TEXT = {
+  metaTitle: (name: string, profession: string, location: string) =>
+    `${name}, ${profession} in ${location}`,
+  metaDescription: (name: string, profession: string, location: string) =>
+    `View ${name}'s profile, a ${profession.toLowerCase()} in ${location}, on ${SITE.name}.`,
+  photoAlt: (name: string, profession: string, location: string) =>
+    `${name}, ${profession.toLowerCase()} in ${location}`,
+  loading: "Loading worker profile…",
+  facts: {
+    label: "Worker details",
+    location: "Location",
+    experience: "Experience",
+    experienceValue: (years: number) => `${years} ${years === 1 ? "year" : "years"}`,
+    availability: "Availability",
+    languages: "Languages",
+  },
+  availability: {
+    "full-time": "Full-time",
+    "part-time": "Part-time",
+    "live-in": "Live-in",
+    flexible: "Flexible hours",
+  },
+  verificationNote: {
+    verified: "Our team has checked this worker's information.",
+    pending: "Our team has not finished checking this worker's information yet.",
+    rejected: "This worker's information could not be verified.",
+    suspended: "This profile is currently suspended.",
+  },
+  about: (name: string) => `About ${name}`,
+  skills: "Skills",
+  contact: {
+    title: "Contact details",
+    priceLabel: "Contact unlock price",
+    phoneLabel: "Phone number",
+    phoneHidden: "Hidden until unlocked",
+    unlock: "Unlock Contact",
+    unavailableTitle: "Payments are not available yet",
+    unavailableText:
+      "You can browse profiles for free. Unlocking a contact will open once payments are available.",
+    pointsLabel: "How unlocking works",
+    points: [
+      "Pay once to see this worker's phone number.",
+      "The number is shown only after we confirm your payment.",
+      "Unlocked contacts stay in your account.",
+    ],
+  },
+  similar: {
+    title: "Similar professionals",
+    viewAll: "Browse all",
+  },
+  notFound: {
+    title: "Worker not found",
+    text: "This profile doesn't exist or is no longer listed.",
+    browse: "Browse workers",
   },
 } as const;

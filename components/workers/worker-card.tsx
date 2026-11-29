@@ -4,18 +4,10 @@ import { BriefcaseBusiness, Lock, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { HOME_TEXT, ROUTES, UI_TEXT } from "@/lib/constants";
+import { initials } from "@/lib/worker-profile";
 import type { WorkerSummary } from "@/types";
 import { PriceLabel } from "./price-label";
 import { VerificationBadge } from "./verification-badge";
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-}
 
 /** Public worker card. Never receives or shows a phone number. */
 export function WorkerCard({ worker }: { worker: WorkerSummary }) {
@@ -75,7 +67,7 @@ export function WorkerCard({ worker }: { worker: WorkerSummary }) {
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-3">
           <PriceLabel amountSantim={worker.unlockPriceSantim} size="lg" />
           <Link
-            href={href}
+            href={ROUTES.workerContact(worker.id)}
             aria-label={t.unlockFor(worker.displayName)}
             className={buttonClasses({ variant: "secondary", size: "sm", className: "rounded-full" })}
           >

@@ -9,7 +9,7 @@
  * Replace with Supabase queries in lib/services once the admin dashboard can
  * create real workers.
  */
-import type { Testimonial, WorkerSummary } from "@/types";
+import type { Testimonial, WorkerProfile, WorkerSummary } from "@/types";
 
 /** Demo content is allowed in development and tests, never in production. */
 export function isDemoContentEnabled(nodeEnv: string | undefined = process.env.NODE_ENV): boolean {
@@ -178,6 +178,103 @@ export const DEMO_WORKERS: readonly WorkerSummary[] = [
     unlockPriceSantim: 9000,
   }),
 ];
+
+type DemoWorkerDetails = Omit<WorkerProfile, keyof WorkerSummary>;
+
+/** Profile details for each demo worker, keyed by id. No contact details. */
+const DEMO_WORKER_DETAILS: Record<string, DemoWorkerDetails> = {
+  "demo-mekdes-t": {
+    bio: "Caring nanny with four years of experience looking after babies and young children. Comfortable with feeding routines, nap schedules and early learning activities.",
+    skills: ["Infant care", "Meal preparation", "Early learning activities", "First aid trained"],
+    languages: ["Amharic", "English"],
+    availability: "full-time",
+  },
+  "demo-abebe-k": {
+    bio: "Delivery worker with his own motorbike, covering most of Addis Ababa. Known for careful handling and on-time deliveries for shops and households.",
+    skills: ["Motorbike delivery", "Parcel handling", "Route planning"],
+    languages: ["Amharic", "Afaan Oromo"],
+    availability: "flexible",
+  },
+  "demo-selam-a": {
+    bio: "Houseworker with six years of experience in family homes. Organised and thorough, with experience in cleaning, laundry and everyday cooking.",
+    skills: ["Cleaning", "Laundry and ironing", "Everyday cooking", "Home organisation"],
+    languages: ["Amharic", "Afaan Oromo"],
+    availability: "live-in",
+  },
+  "demo-daniel-m": {
+    bio: "Driver with seven years of experience driving for families and small businesses. Holds a driving licence and knows the Hawassa area well.",
+    skills: ["Family driving", "Long-distance trips", "Basic vehicle maintenance"],
+    languages: ["Amharic", "Sidaamu Afoo"],
+    availability: "full-time",
+  },
+  "demo-tigist-b": {
+    bio: "Chef with nine years of experience in restaurants and private homes. Prepares Ethiopian and international dishes and can cater small events.",
+    skills: ["Ethiopian cuisine", "International dishes", "Event catering", "Menu planning"],
+    languages: ["Amharic", "English"],
+    availability: "part-time",
+  },
+  "demo-henok-g": {
+    bio: "Mathematics tutor for primary and secondary students. Helps students prepare for national exams with clear explanations and regular practice.",
+    skills: ["Mathematics", "Exam preparation", "Grades 5 to 12"],
+    languages: ["Amharic", "English"],
+    availability: "part-time",
+  },
+  "demo-almaz-w": {
+    bio: "Caregiver with eleven years of experience supporting elderly people at home. Patient and attentive, with experience in daily care and medication reminders.",
+    skills: ["Elderly care", "Mobility support", "Medication reminders", "Companionship"],
+    languages: ["Amharic", "Afaan Oromo", "Somali"],
+    availability: "live-in",
+  },
+  "demo-yared-s": {
+    bio: "Electrician with eight years of experience in residential wiring, repairs and installations for homes and small offices.",
+    skills: ["Residential wiring", "Repairs", "Lighting installation", "Safety checks"],
+    languages: ["Amharic", "English"],
+    availability: "flexible",
+  },
+  "demo-hiwot-d": {
+    bio: "Friendly nanny with two years of experience caring for toddlers. Enjoys reading, play-based learning and keeping a calm daily routine.",
+    skills: ["Toddler care", "Play-based learning", "Light housekeeping"],
+    languages: ["Amharic"],
+    availability: "full-time",
+  },
+  "demo-samuel-f": {
+    bio: "Experienced driver with twelve years on the road, including school runs, airport pickups and company transport in Addis Ababa.",
+    skills: ["School runs", "Airport transfers", "Company transport", "Defensive driving"],
+    languages: ["Amharic", "English"],
+    availability: "full-time",
+  },
+  "demo-meron-h": {
+    bio: "English tutor helping students build reading, writing and speaking confidence. Also supports adults preparing for job interviews.",
+    skills: ["English grammar", "Speaking practice", "Essay writing"],
+    languages: ["Tigrinya", "Amharic", "English"],
+    availability: "part-time",
+  },
+  "demo-kebede-l": {
+    bio: "Delivery worker starting out in Hawassa, available for local deliveries and errands on foot or by bicycle.",
+    skills: ["Local deliveries", "Errands", "Bicycle delivery"],
+    languages: ["Amharic", "Sidaamu Afoo"],
+    availability: "flexible",
+  },
+  "demo-ruth-n": {
+    bio: "Reliable houseworker with three years of experience. Keeps homes clean and tidy and helps with shopping and simple meals.",
+    skills: ["Cleaning", "Shopping", "Simple meals"],
+    languages: ["Amharic"],
+    availability: "part-time",
+  },
+  "demo-dawit-y": {
+    bio: "Chef specialising in traditional Ethiopian dishes, with six years of experience in hotel kitchens in Bahir Dar.",
+    skills: ["Traditional dishes", "Hotel kitchens", "Food safety"],
+    languages: ["Amharic", "English"],
+    availability: "full-time",
+  },
+};
+
+/** Demo workers with their profile details. */
+export const DEMO_WORKER_PROFILES: readonly WorkerProfile[] = DEMO_WORKERS.map((w) => {
+  const details = DEMO_WORKER_DETAILS[w.id];
+  if (!details) throw new Error(`Missing demo profile details for ${w.id}`);
+  return { ...w, ...details };
+});
 
 export const DEMO_TESTIMONIALS: readonly Testimonial[] = [
   {

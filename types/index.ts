@@ -29,6 +29,19 @@ export type WorkerSummary = {
   isDemo: boolean;
 };
 
+export type Availability = "full-time" | "part-time" | "live-in" | "flexible";
+
+/**
+ * Public worker profile: the card summary plus the details shown on
+ * /workers/[id]. Like WorkerSummary it has no phone field.
+ */
+export type WorkerProfile = WorkerSummary & {
+  bio: string;
+  skills: readonly string[];
+  languages: readonly string[];
+  availability: Availability;
+};
+
 export type Testimonial = {
   id: string;
   quote: string;
