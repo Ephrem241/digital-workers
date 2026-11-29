@@ -25,12 +25,14 @@ export function SectionHeading({
   return (
     <div
       className={cn(
-        "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between",
-        align === "center" && "items-center text-center sm:flex-col sm:items-center",
+        "flex flex-col gap-4",
+        align === "center"
+          ? "items-center text-center"
+          : "sm:flex-row sm:items-end sm:justify-between",
         className,
       )}
     >
-      <div className="flex max-w-2xl flex-col gap-2">
+      <div className={cn("flex max-w-2xl flex-col gap-2", align === "center" && "items-center")}>
         <Tag id={id} className={Tag === "h2" ? "text-h2" : "text-h3"}>
           {title}
         </Tag>

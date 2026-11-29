@@ -1,1 +1,32 @@
 export type VerificationStatus = "pending" | "verified" | "rejected" | "suspended";
+
+/** A worker category. Stored in the database and managed by admins. */
+export type Category = {
+  slug: string;
+  name: string;
+};
+
+/**
+ * Public worker data for cards. Deliberately has no phone field: phone numbers
+ * live in a separate, purchase-gated table and never reach public pages.
+ */
+export type WorkerSummary = {
+  id: string;
+  displayName: string;
+  profession: string;
+  location: string;
+  yearsExperience: number;
+  verificationStatus: VerificationStatus;
+  /** Display only; the amount charged is decided on the server. */
+  unlockPriceSantim: number;
+  photoUrl: string | null;
+  /** True for development demo records. */
+  isDemo: boolean;
+};
+
+export type Testimonial = {
+  id: string;
+  quote: string;
+  author: string;
+  isDemo: boolean;
+};

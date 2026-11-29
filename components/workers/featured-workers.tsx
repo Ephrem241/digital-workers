@@ -1,0 +1,45 @@
+import { ArrowRight } from "lucide-react";
+import { DemoNote } from "@/components/ui/demo-note";
+import { ButtonLink } from "@/components/ui/button";
+import { Container } from "@/components/ui/container";
+import { SectionHeading } from "@/components/ui/section-heading";
+import { HOME_TEXT, ROUTES } from "@/lib/constants";
+import type { WorkerSummary } from "@/types";
+import { WorkerCard } from "./worker-card";
+
+/** Hidden when there are no workers to feature (always the case in production for now). */
+export function FeaturedWorkers({ workers }: { workers: readonly WorkerSummary[] }) {
+  if (workers.length === 0) return null;
+  const t = HOME_TEXT.featured;
+
+  return (
+    <section aria-labelledby="featured-title" className="pb-14 lg:pb-20">
+      <Container className="flex flex-col gap-8">
+        <SectionHeading
+          id="featured-title"
+          title={t.title}
+          description={t.description}
+          action={
+            <ButtonLink
+              href={ROUTES.browse}
+              variant="outline"
+              size="md"
+              className="self-start rounded-full sm:self-auto"
+              trailingIcon={<ArrowRight aria-hidden="true" className="size-4" />}
+            >
+              {t.viewAll}
+            </ButtonLink>
+          }
+        />
+        {workers.some((w) => w.isDemo) && <DemoNote />}
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+          {workers.map((w) => (
+            <li key={w.id} className="grid">
+              <WorkerCard worker={w} />
+            </li>
+          ))}
+        </ul>
+      </Container>
+    </section>
+  );
+}
