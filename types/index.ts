@@ -14,7 +14,12 @@ export type WorkerSummary = {
   id: string;
   displayName: string;
   profession: string;
+  /** Slug of the worker's category (see Category). */
+  categorySlug: string;
+  /** Display name of the location, for example "Addis Ababa". */
   location: string;
+  /** Location slug used in filters, for example "addis-ababa". */
+  locationSlug: string;
   yearsExperience: number;
   verificationStatus: VerificationStatus;
   /** Display only; the amount charged is decided on the server. */

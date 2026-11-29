@@ -157,14 +157,52 @@ export const HOME_TEXT = {
   },
 } as const;
 
+export const BROWSE_TEXT = {
+  title: "Browse Workers",
+  description: "Search by profession and location, and compare profiles for free.",
+  breadcrumbLabel: "Breadcrumb",
+  filters: {
+    title: "Filters",
+    formLabel: "Filter workers",
+    searchLabel: "Profession or name",
+    searchPlaceholder: "e.g. nanny, driver",
+    categoryLabel: "Category",
+    categoryPlaceholder: "All categories",
+    locationLabel: "Location",
+    locationPlaceholder: "All locations",
+    verifiedLabel: "Verified workers only",
+    sortLabel: "Sort by",
+    apply: "Apply filters",
+    clear: "Clear all",
+  },
+  sorts: [
+    { value: "recommended", label: "Recommended" },
+    { value: "experience", label: "Most experience" },
+    { value: "price-low", label: "Price: low to high" },
+    { value: "price-high", label: "Price: high to low" },
+  ],
+  results: {
+    count: (n: number) => `${n} ${n === 1 ? "worker" : "workers"} found`,
+    pageOf: (page: number, total: number) => `Page ${page} of ${total}`,
+    loading: "Loading workers…",
+    activeFiltersLabel: "Active filters",
+    removeFilter: (label: string) => `Remove filter: ${label}`,
+    searchChip: (q: string) => `“${q}”`,
+    verifiedChip: "Verified only",
+  },
+  empty: {
+    noMatchTitle: "No workers match your filters",
+    noMatchText: "Try a different profession or location, or clear the filters.",
+    noWorkersTitle: "No worker profiles yet",
+    noWorkersText:
+      "Our team is adding verified professionals. Please check back soon.",
+  },
+} as const;
+
 export const COMING_SOON_TEXT = {
   eyebrow: "Coming next",
   backHome: "Back to home",
   pages: {
-    browse: {
-      title: "Browse Workers",
-      text: "Searching and filtering worker profiles is the next part of the site we are building.",
-    },
     login: {
       title: "Log in",
       text: "Customer accounts are not available yet.",

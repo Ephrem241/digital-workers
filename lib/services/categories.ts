@@ -16,6 +16,11 @@ const INITIAL_CATEGORIES: readonly Category[] = [
   { slug: "other-professionals", name: "Other Professionals" },
 ];
 
-export async function getPopularCategories(): Promise<readonly Category[]> {
+/** All categories, in display order. */
+export async function getCategories(): Promise<readonly Category[]> {
   return INITIAL_CATEGORIES;
+}
+
+export async function getPopularCategories(): Promise<readonly Category[]> {
+  return getCategories();
 }
