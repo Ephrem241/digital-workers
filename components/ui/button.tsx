@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export type ButtonVariant = "primary" | "navy" | "secondary" | "outline" | "ghost";
+export type ButtonVariant = "primary" | "navy" | "secondary" | "outline" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const base =
@@ -17,6 +17,8 @@ const variants: Record<ButtonVariant, string> = {
   secondary: "bg-green-50 text-green-700 hover:bg-green-100",
   outline: "border border-green bg-surface text-green hover:bg-green-50",
   ghost: "text-navy hover:bg-surface-muted",
+  // Destructive actions. Error red on white is 4.8:1 (AA).
+  danger: "border border-error bg-surface text-error hover:bg-error-50",
 };
 
 // sm is 36px for dense desktop UIs; it is padded to a 44px hit area on touch
