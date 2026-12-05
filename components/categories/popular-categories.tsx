@@ -6,6 +6,7 @@ import { CategoryCard } from "./category-card";
 
 export function PopularCategories({ categories }: { categories: readonly Category[] }) {
   const t = HOME_TEXT.categories;
+  if (categories.length === 0) return null;
   return (
     <section aria-labelledby="categories-title" className="py-14 lg:py-20">
       <Container className="flex flex-col gap-8">

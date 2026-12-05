@@ -5,9 +5,9 @@
  * - No phone numbers, ever.
  * - Never rendered in production: services return it only when
  *   isDemoContentEnabled() is true.
- *
- * Replace with Supabase queries in lib/services once the admin dashboard can
- * create real workers.
+ * - Workers: used only when Supabase is not configured (local development
+ *   without a database). With Supabase configured, pages show real workers.
+ * - Testimonials: still demo in development until real, permitted quotes exist.
  */
 import type { Testimonial, WorkerProfile, WorkerSummary } from "@/types";
 

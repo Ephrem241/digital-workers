@@ -1,6 +1,23 @@
+import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { isWorkerUuid } from "@/lib/contact-unlock";
+import { CACHE_TAGS } from "@/lib/constants";
 import { DEMO_WORKER_PROFILES, DEMO_WORKERS, isDemoContentEnabled } from "@/lib/demo-data";
+import {
+  lastPage,
+  PUBLIC_PROFILE_COLUMNS,
+  searchRpcArgs,
+  totalFromRows,
+  workerProfileFromRow,
+  workerSummaryFromRow,
+  type PublicWorkerProfileRow,
+  type PublicWorkerRow,
+} from "@/lib/public-workers";
+import { getSupabaseConfig } from "@/lib/supabase/config";
+import { createPublicClient } from "@/lib/supabase/public";
 import { pickSimilarWorkers } from "@/lib/worker-profile";
 import {
+  DEFAULT_SEARCH,
   filterAndSortWorkers,
   paginate,
   type Page,
@@ -8,48 +25,156 @@ import {
 } from "@/lib/worker-search";
 import type { Category, WorkerProfile, WorkerSummary } from "@/types";
 
-/** Public workers. Marked demo data in development, none in production for now. */
-function listPublicWorkers(): readonly WorkerSummary[] {
+/*
+ * Public worker reads for the landing page, /browse and /workers/[id].
+ *
+ * Data source:
+ * - Supabase configured: real workers, read with the session-less client, so
+ *   RLS (0005) decides who is public: listed with consent, not rejected or
+ *   suspended, in an active category. Never phone numbers: those are in
+ *   worker_contacts, which nothing here reads.
+ * - Supabase not configured: marked demo data in development, nothing in
+ *   production. Demo data never reaches production pages.
+ *
+ * Caching (public, the same for every visitor):
+ * - Up to 60 s stale; 0 s after an admin edit, because every admin worker
+ *   write calls updateTag(CACHE_TAGS.workers).
+ * - Cached functions throw on database errors, so a failure is never cached.
+ */
+
+const WORKERS_CACHE_LIFE = { stale: 60, revalidate: 60, expire: 3600 } as const;
+const FEATURED_COUNT = 4;
+
+/** Demo workers when Supabase is not configured and demo content is allowed. */
+function demoWorkers(): readonly WorkerSummary[] | null {
+  if (getSupabaseConfig()) return null;
   return isDemoContentEnabled() ? DEMO_WORKERS : [];
 }
 
-/**
- * Workers shown in "Featured Professionals".
- * Until the backend exists this returns marked demo data in development and
- * nothing in production, so the section is hidden there.
- */
-export async function getFeaturedWorkers(): Promise<readonly WorkerSummary[]> {
-  return listPublicWorkers().slice(0, 4);
+type RpcArgs = ReturnType<typeof searchRpcArgs> & { p_exclude_id?: string };
+
+async function runSearch(args: RpcArgs): Promise<{ items: WorkerSummary[]; total: number }> {
+  const supabase = createPublicClient();
+  const config = getSupabaseConfig();
+  if (!supabase || !config) return { items: [], total: 0 };
+
+  const { data, error } = await supabase.rpc("search_public_workers", args);
+  if (error) throw new Error(`search_public_workers failed (${error.code ?? "unknown"})`);
+  const rows = (data ?? []) as PublicWorkerRow[];
+  return { items: rows.map((r) => workerSummaryFromRow(r, config.url)), total: totalFromRows(rows) };
+}
+
+async function featuredWorkersCached(): Promise<WorkerSummary[]> {
+  "use cache";
+  cacheLife(WORKERS_CACHE_LIFE);
+  cacheTag(CACHE_TAGS.workers);
+  const { items } = await runSearch(searchRpcArgs(DEFAULT_SEARCH, 1, FEATURED_COUNT));
+  return items;
 }
 
 /**
- * Search public workers for /browse. Never returns phone numbers: the
- * WorkerSummary type has none, and the future Supabase query reads only the
- * public `workers` table (phone numbers live in `worker_contacts`).
- *
- * When this becomes a Supabase query, filtering, sorting and paging move into
- * SQL and need indexes on category, location and active status.
+ * Workers shown in "Featured Professionals": the first few in the
+ * recommended order. An empty list hides the section, which is also what
+ * happens if the database cannot be reached (the rest of the page still loads).
+ */
+export async function getFeaturedWorkers(): Promise<readonly WorkerSummary[]> {
+  const demo = demoWorkers();
+  if (demo) return demo.slice(0, FEATURED_COUNT);
+  try {
+    return await featuredWorkersCached();
+  } catch (error) {
+    console.error("Featured workers unavailable:", error);
+    return [];
+  }
+}
+
+async function searchWorkersCached(params: WorkerSearchParams): Promise<Page<WorkerSummary>> {
+  "use cache";
+  cacheLife(WORKERS_CACHE_LIFE);
+  cacheTag(CACHE_TAGS.workers);
+
+  const first = await runSearch(searchRpcArgs(params));
+  if (first.items.length > 0 || params.page === 1) {
+    return { items: first.items, total: first.total, page: params.page, totalPages: lastPage(first.total) };
+  }
+
+  // Past the last page (for example after workers were hidden): show the
+  // last page instead, as the demo version did.
+  const probe = await runSearch(searchRpcArgs(params, 1, 1));
+  if (probe.total === 0) return { items: [], total: 0, page: 1, totalPages: 1 };
+  const page = lastPage(probe.total);
+  const last = await runSearch(searchRpcArgs(params, page));
+  return { items: last.items, total: last.total, page, totalPages: lastPage(last.total) };
+}
+
+/**
+ * Search public workers for /browse. Filtering, sorting and paging run in
+ * Postgres (`search_public_workers`, indexed; see 0002 and 0005).
  */
 export async function searchWorkers(
   params: WorkerSearchParams,
   categories: readonly Category[],
 ): Promise<Page<WorkerSummary>> {
-  const categoryNames = Object.fromEntries(categories.map((c) => [c.slug, c.name]));
-  return paginate(filterAndSortWorkers(listPublicWorkers(), params, categoryNames), params.page);
+  const demo = demoWorkers();
+  if (demo) {
+    const categoryNames = Object.fromEntries(categories.map((c) => [c.slug, c.name]));
+    return paginate(filterAndSortWorkers(demo, params, categoryNames), params.page);
+  }
+  return searchWorkersCached(params);
+}
+
+async function workerProfileCached(id: string): Promise<WorkerProfile | null> {
+  "use cache";
+  cacheLife(WORKERS_CACHE_LIFE);
+  cacheTag(CACHE_TAGS.workers);
+
+  const supabase = createPublicClient();
+  const config = getSupabaseConfig();
+  if (!supabase || !config) return null;
+
+  const { data, error } = await supabase
+    .from("workers")
+    .select(PUBLIC_PROFILE_COLUMNS)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error(`Worker profile read failed (${error.code ?? "unknown"})`);
+  if (!data) return null;
+  return workerProfileFromRow(data as unknown as PublicWorkerProfileRow, config.url);
 }
 
 /**
  * One public worker profile for /workers/[id], or null if there is no such
- * listed worker. Never returns a phone number: WorkerProfile has none, and the
- * future Supabase query reads only the public `workers` table (active, listed
- * workers), never `worker_contacts`.
- *
- * Cacheable once it is a Supabase query (public, same for everyone): up to
- * 60 s stale, cleared by the tag that every admin worker write revalidates.
+ * public worker (unknown, hidden, rejected, suspended or in an inactive
+ * category). Never returns a phone number.
  */
 export async function getWorkerProfile(id: string): Promise<WorkerProfile | null> {
-  if (!isDemoContentEnabled()) return null;
-  return DEMO_WORKER_PROFILES.find((w) => w.id === id) ?? null;
+  if (!getSupabaseConfig()) {
+    if (!isDemoContentEnabled()) return null;
+    return DEMO_WORKER_PROFILES.find((w) => w.id === id) ?? null;
+  }
+  // Not a UUID: cannot be a real worker, and skips a query that would fail.
+  if (!isWorkerUuid(id)) return null;
+  return workerProfileCached(id);
+}
+
+async function similarWorkersCached(
+  id: string,
+  categorySlug: string,
+  locationSlug: string,
+  limit: number,
+): Promise<WorkerSummary[]> {
+  "use cache";
+  cacheLife(WORKERS_CACHE_LIFE);
+  cacheTag(CACHE_TAGS.workers);
+
+  const base = { ...searchRpcArgs(DEFAULT_SEARCH, 1, limit), p_exclude_id: id };
+  const [sameCategory, sameLocation] = await Promise.all([
+    runSearch({ ...base, p_category: categorySlug }),
+    // Extra rows: some of these may be in the same category and are skipped.
+    runSearch({ ...base, p_location: locationSlug, p_limit: limit * 2 }),
+  ]);
+  const worker = { id, categorySlug, locationSlug } as WorkerSummary;
+  return pickSimilarWorkers(worker, [...sameCategory.items, ...sameLocation.items], limit);
 }
 
 /** Workers to suggest on a profile page (same category, then same location). */
@@ -57,5 +182,13 @@ export async function getSimilarWorkers(
   worker: WorkerSummary,
   limit = 3,
 ): Promise<readonly WorkerSummary[]> {
-  return pickSimilarWorkers(worker, listPublicWorkers(), limit);
+  const demo = demoWorkers();
+  if (demo) return pickSimilarWorkers(worker, demo, limit);
+  if (worker.isDemo) return [];
+  try {
+    return await similarWorkersCached(worker.id, worker.categorySlug, worker.locationSlug, limit);
+  } catch (error) {
+    console.error("Similar workers unavailable:", error);
+    return [];
+  }
 }
