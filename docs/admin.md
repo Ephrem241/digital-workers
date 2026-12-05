@@ -1,6 +1,6 @@
 # Admin Dashboard
 
-Pages for administrators to manage workers, categories and customer accounts. Customers and
+Pages for administrators to manage workers, categories, customer accounts and payments. Customers and
 signed-out visitors cannot use them. To make someone an admin, see
 `docs/auth.md`.
 
@@ -15,6 +15,8 @@ signed-out visitors cannot use them. To make someone an admin, see
 | `/admin/categories` | Add, rename, reorder, deactivate and delete categories | `categories` table (RLS: admins only) |
 | `/admin/customers` | Customer accounts, search by name or email, filter active / disabled, paging | `admin_list_customers` RPC |
 | `/admin/customers/[id]` | One customer: totals, payments, disable or re-enable | `admin_get_customer`, `admin_list_customer_payments`, `admin_set_customer_disabled` |
+| `/admin/payments` | All payments, search by reference, customer, email or worker, filter by status, paging | `admin_list_payments` RPC |
+| `/admin/payments/[id]` | One payment: customer, worker, contact access, refund record or refund form | `admin_get_payment`, `recordRefund` → `admin_record_refund` |
 
 ## Who can get in
 
@@ -69,6 +71,32 @@ rules.
 - Emails and last sign-in come from `auth.users` through the admin RPCs.
   Searching by email is not indexed; fine at this size.
 
+## Payments and refunds (migration 0007)
+
+- **Finding payment issues.** Filter `/admin/payments` by status: `pending`
+  (checkout started, never confirmed) and `failed` show problem payments.
+  Fixing them with the provider (reconciliation) comes with build step 8.
+- **Recording a refund sends no money.** No payment provider is connected,
+  so the admin pays the customer back outside the app, then records it. The
+  form makes the admin confirm the money was returned.
+- **Only paid payments** (`succeeded`) can be refunded (`DW005` otherwise),
+  once each. The payment row is locked, so two admins cannot refund it twice.
+- **Always the full amount**, copied from the payment by the database. The
+  browser never sends an amount. Partial refunds are not supported.
+- **Access: the admin decides** (decided 2026-12-05). "Remove the customer's
+  access" is off by default. When ticked, `contact_purchases.revoked_at` is
+  set and every access check ignores that purchase: the phone number
+  disappears from the customer's contacts and the worker profile shows the
+  contact as locked. The purchase row is kept as a record. The customer can
+  buy the contact again, because only one *live* purchase per customer and
+  worker is allowed (partial unique index).
+- Access cannot be restored after removing it, and a refund cannot be
+  undone. If that is needed, it is a new database function.
+- Refunds are readable by admins only (`refunds` table RLS) and written only
+  through `admin_record_refund`. The customer sees the payment as
+  "Refunded" in their purchase history.
+- Customer counts ("contacts unlocked") count live purchases only.
+
 ## Photos
 
 - Stored in the public `worker-photos` bucket at
@@ -96,11 +124,13 @@ database (they still use demo data), an admin edit shows up immediately.
 | `lib/services/admin.ts` | `requireAdmin()` and the reads. Server only. |
 | `lib/services/admin-actions.ts` | Server Actions for every write. |
 | `components/admin/` | Frame navigation, overview, worker list, filters, forms. |
+| `lib/admin-payments.ts` | Pure logic for payments: filters, row mappers, the refund form. Tested in `lib/admin-payments.test.ts`. |
 | `supabase/migrations/0004_admin_dashboard.sql` | The RPCs, indexes, photo bucket and storage policies. |
+| `supabase/migrations/0007_admin_payments_and_refunds.sql` | Payment list and detail RPCs, `refunds` table, revoked purchases. |
 
 ## Not built yet
 
-- Transactions list across all customers, and refunds and payment issues.
-  These come with the payment integration (build step 8). Decided: on a
-  refund, the admin chooses whether to revoke the customer's access.
+- Refunds through the payment provider's API, and reconciling pending or
+  failed payments with the provider. These come with the payment integration
+  (build step 8).
 - An audit log of admin changes.

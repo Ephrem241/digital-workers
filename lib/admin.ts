@@ -492,6 +492,7 @@ export type AdminErrorKind =
   | "duplicate"
   | "inUse"
   | "notCustomer"
+  | "notRefundable"
   | "invalid"
   | "generic";
 
@@ -510,6 +511,8 @@ export function adminErrorKind(code: string | undefined): AdminErrorKind {
       return "invalidPhone";
     case "DW004":
       return "notCustomer";
+    case "DW005":
+      return "notRefundable";
     case "23505":
       return "duplicate";
     case "23503":
