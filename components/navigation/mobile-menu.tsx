@@ -6,8 +6,11 @@ import { useEffect, useId, useState } from "react";
 import { buttonClasses } from "@/components/ui/button";
 import { NAV_TEXT, ROUTES } from "@/lib/constants";
 
-/** Compact navigation for screens below the lg breakpoint. */
-export function MobileMenu() {
+/**
+ * Compact navigation for screens below the lg breakpoint. `signedIn` is null
+ * while the session is still loading; account links are left out until known.
+ */
+export function MobileMenu({ signedIn }: { signedIn: boolean | null }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
 
@@ -52,14 +55,27 @@ export function MobileMenu() {
               </li>
             ))}
           </ul>
-          <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4">
-            <Link href={ROUTES.login} onClick={close} className={buttonClasses({ variant: "outline", size: "md" })}>
-              {NAV_TEXT.login}
-            </Link>
-            <Link href={ROUTES.signup} onClick={close} className={buttonClasses({ variant: "primary", size: "md" })}>
-              {NAV_TEXT.signup}
-            </Link>
-          </div>
+          {signedIn === true && (
+            <div className="mt-4 border-t border-border pt-4">
+              <Link
+                href={ROUTES.account}
+                onClick={close}
+                className={buttonClasses({ variant: "outline", size: "md", fullWidth: true })}
+              >
+                {NAV_TEXT.account}
+              </Link>
+            </div>
+          )}
+          {signedIn === false && (
+            <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4">
+              <Link href={ROUTES.login} onClick={close} className={buttonClasses({ variant: "outline", size: "md" })}>
+                {NAV_TEXT.login}
+              </Link>
+              <Link href={ROUTES.signup} onClick={close} className={buttonClasses({ variant: "primary", size: "md" })}>
+                {NAV_TEXT.signup}
+              </Link>
+            </div>
+          )}
         </nav>
       </div>
     </div>

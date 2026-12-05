@@ -48,3 +48,23 @@ export type Testimonial = {
   author: string;
   isDemo: boolean;
 };
+
+/** The signed-in customer, as much as pages need. Never includes tokens. */
+export type CurrentUser = {
+  id: string;
+  email: string;
+  fullName: string;
+  /** ISO date the account was created. */
+  createdAt: string | null;
+};
+
+/** Result of an auth form submission, returned by a Server Action. */
+export type AuthFormState = {
+  status: "idle" | "error" | "sent";
+  /** Form-level message (already user-facing text). */
+  message?: string;
+  /** Per-field messages (already user-facing text). */
+  fieldErrors?: Partial<Record<"fullName" | "email" | "password" | "confirmPassword", string>>;
+  /** Non-secret values to put back into the form after an error. */
+  values?: { fullName?: string; email?: string };
+};

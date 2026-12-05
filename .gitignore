@@ -46,3 +46,6 @@ next-env.d.ts
 /DESIGN_SYSTEM.md
 /claude/skills/
 /design/
+
+# example env file has no secrets
+!.env.example

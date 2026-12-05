@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { UserRound } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { ButtonLink } from "@/components/ui/button";
 import { NAV_TEXT, ROUTES } from "@/lib/constants";
+import { getSessionSummary } from "@/lib/services/auth";
 import { cn } from "@/lib/utils";
 import { MobileMenu } from "./mobile-menu";
 
@@ -47,23 +49,57 @@ export function SiteHeader({ currentHref = ROUTES.home }: SiteHeaderProps) {
           </ul>
         </nav>
 
-        <div className="hidden items-center gap-3 lg:flex">
+        {/* Reads the session cookie, so it streams in; the rest of the header is static. */}
+        <Suspense fallback={<HeaderAccount signedIn={null} />}>
+          <SessionHeaderAccount />
+        </Suspense>
+      </div>
+    </header>
+  );
+}
+
+async function SessionHeaderAccount() {
+  const { signedIn } = await getSessionSummary();
+  return <HeaderAccount signedIn={signedIn} />;
+}
+
+/**
+ * Account links (desktop) and the mobile menu. `signedIn` is null while the
+ * session is loading; the space is kept so the header does not jump.
+ */
+function HeaderAccount({ signedIn }: { signedIn: boolean | null }) {
+  return (
+    <>
+      <div className="hidden min-w-56 items-center justify-end gap-3 lg:flex">
+        {signedIn === true && (
           <ButtonLink
-            href={ROUTES.login}
+            href={ROUTES.account}
             variant="outline"
             size="md"
             className="rounded-full"
             leadingIcon={<UserRound aria-hidden="true" className="size-4" />}
           >
-            {NAV_TEXT.login}
+            {NAV_TEXT.account}
           </ButtonLink>
-          <ButtonLink href={ROUTES.signup} variant="primary" size="md" className="rounded-full">
-            {NAV_TEXT.signup}
-          </ButtonLink>
-        </div>
-
-        <MobileMenu />
+        )}
+        {signedIn === false && (
+          <>
+            <ButtonLink
+              href={ROUTES.login}
+              variant="outline"
+              size="md"
+              className="rounded-full"
+              leadingIcon={<UserRound aria-hidden="true" className="size-4" />}
+            >
+              {NAV_TEXT.login}
+            </ButtonLink>
+            <ButtonLink href={ROUTES.signup} variant="primary" size="md" className="rounded-full">
+              {NAV_TEXT.signup}
+            </ButtonLink>
+          </>
+        )}
       </div>
-    </header>
+      <MobileMenu signedIn={signedIn} />
+    </>
   );
 }

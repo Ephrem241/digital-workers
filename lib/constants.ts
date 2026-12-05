@@ -40,6 +40,14 @@ export const ROUTES = {
   browse: "/browse",
   login: "/login",
   signup: "/signup",
+  forgotPassword: "/forgot-password",
+  account: "/account",
+  accountPassword: "/account/password",
+  /** Where links in Supabase Auth emails land (see docs/auth.md). */
+  authConfirm: "/auth/confirm",
+  /** Log in, then come back to `next` (a same-site path). */
+  loginThen: (next: string) => `/login?next=${encodeURIComponent(next)}`,
+  signupThen: (next: string) => `/signup?next=${encodeURIComponent(next)}`,
   howItWorks: "/#how-it-works",
   getTheApp: "/#get-the-app",
   worker: (id: string) => `/workers/${encodeURIComponent(id)}`,
@@ -81,6 +89,7 @@ export const NAV_TEXT = {
   ],
   login: "Log in",
   signup: "Sign up",
+  account: "My account",
   openMenu: "Open menu",
   closeMenu: "Close menu",
 } as const;
@@ -201,20 +210,6 @@ export const BROWSE_TEXT = {
   },
 } as const;
 
-export const COMING_SOON_TEXT = {
-  eyebrow: "Coming next",
-  backHome: "Back to home",
-  pages: {
-    login: {
-      title: "Log in",
-      text: "Customer accounts are not available yet.",
-    },
-    signup: {
-      title: "Sign up",
-      text: "Customer accounts are not available yet.",
-    },
-  },
-} as const;
 
 export const PROFILE_TEXT = {
   metaTitle: (name: string, profession: string, location: string) =>
@@ -271,4 +266,96 @@ export const PROFILE_TEXT = {
     text: "This profile doesn't exist or is no longer listed.",
     browse: "Browse workers",
   },
+} as const;
+
+export const AUTH_TEXT = {
+  unavailableTitle: "Accounts are not available yet",
+  unavailableText: "Customer sign-in will open soon. You can keep browsing profiles for free.",
+  pending: "Please wait…",
+  fields: {
+    fullName: "Full name",
+    email: "Email address",
+    password: "Password",
+    newPassword: "New password",
+    confirmPassword: "Confirm new password",
+    passwordHint: (min: number) => `At least ${min} characters.`,
+  },
+  fieldErrors: {
+    required: "This field is required.",
+    emailInvalid: "Enter a valid email address, like name@example.com.",
+    nameTooLong: "Use 80 characters or fewer.",
+    passwordTooShort: "Use at least 8 characters.",
+    passwordTooLong: "Use a shorter password (72 bytes at most).",
+    passwordMismatch: "The passwords do not match.",
+  },
+  errors: {
+    fixFields: "Please fix the highlighted fields.",
+    invalidCredentials: "The email or password is incorrect.",
+    emailNotConfirmed:
+      "Please confirm your email address first. Check your inbox for the link we sent.",
+    rateLimited: "Too many attempts. Please wait a few minutes and try again.",
+    weakPassword: "Choose a stronger password that is harder to guess.",
+    samePassword: "Choose a password different from your current one.",
+    generic: "Something went wrong. Please try again.",
+    linkInvalid: "That link is invalid or has expired. Please request a new one.",
+    sessionExpired: "Your session has expired. Please log in again.",
+  },
+  login: {
+    title: "Log in",
+    heading: "Welcome back",
+    text: "Log in to unlock worker contacts and see the ones you already unlocked.",
+    submit: "Log in",
+    forgot: "Forgot your password?",
+    noAccount: "New to Digital Workers?",
+    toSignup: "Create an account",
+    returnNotice: "Log in to continue where you left off.",
+  },
+  signup: {
+    title: "Sign up",
+    heading: "Create your account",
+    text: "Browsing is free. An account lets you unlock worker contacts and keep them.",
+    submit: "Create account",
+    terms: "We use your email only for your account and receipts.",
+    haveAccount: "Already have an account?",
+    toLogin: "Log in",
+    checkEmailTitle: "Check your email",
+    checkEmailText: (email: string) =>
+      `If ${email} can be used for a new account, we've sent a link to confirm it. Open the link to finish signing up.`,
+    checkEmailHint: "Didn't get it? Check your spam folder, or try signing up again in a few minutes.",
+  },
+  forgot: {
+    title: "Reset password",
+    heading: "Reset your password",
+    text: "Enter your account email and we'll send you a link to choose a new password.",
+    submit: "Send reset link",
+    sentTitle: "Check your email",
+    sentText: (email: string) =>
+      `If an account exists for ${email}, we've sent a link to reset the password. The link expires soon.`,
+    back: "Back to log in",
+  },
+  newPassword: {
+    title: "Change password",
+    heading: "Choose a new password",
+    text: "Use at least 8 characters. You'll stay logged in on this device.",
+    submit: "Save new password",
+    back: "Back to my account",
+  },
+} as const;
+
+export const ACCOUNT_TEXT = {
+  title: "My account",
+  loading: "Loading your account…",
+  greeting: (name: string) => (name ? `Hello, ${name}` : "Hello"),
+  details: "Account details",
+  name: "Name",
+  email: "Email",
+  memberSince: "Member since",
+  notSet: "Not set",
+  passwordChanged: "Your password has been changed.",
+  changePassword: "Change password",
+  signOut: "Log out",
+  contactsTitle: "Unlocked contacts",
+  contactsText:
+    "Workers whose contacts you unlock will appear here. Unlocking opens once payments are available.",
+  browse: "Browse workers",
 } as const;
