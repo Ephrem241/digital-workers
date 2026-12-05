@@ -3,9 +3,9 @@
  * building /browse links. No Supabase or Next.js imports, so it is unit-tested
  * directly.
  *
- * Once workers live in Supabase, filtering, sorting and paging move into the
- * database query (indexed on category, location and active status; `ilike`
- * with pg_trgm for text). parseWorkerSearchParams and browseHref stay.
+ * With Supabase configured, filtering, sorting and paging run in the database
+ * (`search_public_workers`, migration 0005). filterAndSortWorkers and paginate
+ * are used only for the local demo data when Supabase is not configured.
  */
 import type { WorkerSummary } from "@/types";
 
