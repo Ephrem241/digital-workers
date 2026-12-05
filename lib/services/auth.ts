@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { CurrentUser } from "@/types";
 
@@ -10,8 +11,11 @@ import type { CurrentUser } from "@/types";
  * Uses getUser(), which asks Supabase Auth to confirm the session, rather
  * than trusting the cookie. The name comes from the profiles table (RLS: a
  * customer can read only their own row).
+ *
+ * Wrapped in React's cache(), which de-duplicates calls within one request
+ * only (for example the greeting and the page body), never across requests.
  */
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+export const getCurrentUser = cache(async function getCurrentUser(): Promise<CurrentUser | null> {
   const supabase = await createClient();
   if (!supabase) return null;
 
@@ -32,7 +36,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     fullName: profile?.full_name || (typeof metaName === "string" ? metaName : ""),
     createdAt: user.created_at ?? null,
   };
-}
+});
 
 /**
  * Lightweight check for page chrome (the header): is someone signed in?

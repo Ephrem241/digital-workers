@@ -8,6 +8,7 @@ import {
   safeNextPath,
   validateLogin,
   validateNewPassword,
+  validateFullName,
   validateSignup,
 } from "./auth.ts";
 
@@ -106,4 +107,12 @@ test("authErrorKind maps Supabase codes and hides unknown ones", () => {
   assert.equal(authErrorKind({ code: "email_exists" }), "alreadyRegistered");
   assert.equal(authErrorKind({ code: "unexpected_failure", status: 500 }), "generic");
   assert.equal(authErrorKind(null), "generic");
+});
+
+test("validateFullName: trims, collapses spaces and applies the sign-up limits", () => {
+  assert.deepEqual(validateFullName({ fullName: "  Hana   Bekele " }), { fullName: "Hana Bekele", errors: {} });
+  assert.deepEqual(validateFullName({ fullName: "   " }).errors, { fullName: "required" });
+  assert.deepEqual(validateFullName({ fullName: undefined }).errors, { fullName: "required" });
+  assert.deepEqual(validateFullName({ fullName: "a".repeat(81) }).errors, { fullName: "nameTooLong" });
+  assert.deepEqual(validateFullName({ fullName: "a".repeat(80) }).errors, {});
 });

@@ -76,6 +76,16 @@ function checkEmail(email: string): FieldErrorCode | undefined {
   return undefined;
 }
 
+export function normalizeFullName(value: unknown): string {
+  return str(value).trim().replace(/\s+/g, " ");
+}
+
+function checkFullName(fullName: string): FieldErrorCode | undefined {
+  if (!fullName) return "required";
+  if (fullName.length > FULL_NAME_MAX_LENGTH) return "nameTooLong";
+  return undefined;
+}
+
 function checkNewPassword(password: string): FieldErrorCode | undefined {
   if (!password) return "required";
   if (password.length < PASSWORD_MIN_LENGTH) return "passwordTooShort";
@@ -98,15 +108,21 @@ export function validateLogin(input: { email: unknown; password: unknown }) {
 }
 
 export function validateSignup(input: { fullName: unknown; email: unknown; password: unknown }) {
-  const fullName = str(input.fullName).trim().replace(/\s+/g, " ");
+  const fullName = normalizeFullName(input.fullName);
   const email = normalizeEmail(input.email);
   const password = str(input.password);
   const errors = compact({
-    fullName: !fullName ? "required" : fullName.length > FULL_NAME_MAX_LENGTH ? "nameTooLong" : undefined,
+    fullName: checkFullName(fullName),
     email: checkEmail(email),
     password: checkNewPassword(password),
   });
   return { fullName, email, password, errors };
+}
+
+/** Changing the account name on /account/profile. Same rules as sign-up. */
+export function validateFullName(input: { fullName: unknown }) {
+  const fullName = normalizeFullName(input.fullName);
+  return { fullName, errors: compact({ fullName: checkFullName(fullName) }) };
 }
 
 export function validateEmailOnly(input: { email: unknown }) {
