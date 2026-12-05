@@ -5,18 +5,23 @@ import { Logo } from "./logo";
 
 /**
  * Site footer. Contact details, social links and the Privacy / Terms pages
- * are left out until they exist: no placeholder links.
+ * are left out until they exist: no placeholder links or invented details.
  */
 export function SiteFooter() {
   const t = HOME_TEXT.footer;
   const linkClass =
-    "inline-flex min-h-11 items-center text-small text-white/80 transition-colors hover:text-white sm:min-h-8";
+    "inline-flex min-h-11 items-center text-small text-white/85 transition-colors hover:text-white sm:min-h-8";
 
   return (
-    <footer className="mt-auto bg-navy text-white">
-      <Container className="grid gap-10 py-12 md:grid-cols-[minmax(0,2fr)_1fr_1fr] lg:py-16">
-        <div className="flex max-w-sm flex-col gap-4">
+    <footer className="relative mt-auto overflow-hidden bg-navy text-white">
+      <Skyline />
+      <Container className="relative grid gap-10 py-12 md:grid-cols-[minmax(0,1.4fr)_1fr_1fr] lg:grid-cols-[minmax(0,1.2fr)_1fr_1fr_minmax(0,1.3fr)] lg:py-14">
+        <div className="flex max-w-xs flex-col gap-3">
           <Logo theme="dark" href={ROUTES.home} />
+          <p className="text-small font-semibold text-white">
+            {t.slogan}
+            <span aria-hidden="true" className="mt-1.5 block h-0.5 w-16 rounded-full bg-warning" />
+          </p>
           <p className="text-small text-white/80">{t.description}</p>
         </div>
 
@@ -54,13 +59,45 @@ export function SiteFooter() {
         </nav>
       </Container>
 
-      <div className="border-t border-white/15">
-        <Container className="py-5 text-small text-white/70">
+      <div className="relative border-t border-white/15">
+        <Container className="py-5 text-small text-white/75">
           <p>
             © {SITE.name}. {t.rights}
           </p>
         </Container>
       </div>
     </footer>
+  );
+}
+
+/** A simple city skyline with trees in the bottom-right corner. Decorative. */
+function Skyline() {
+  return (
+    <svg
+      viewBox="0 0 360 150"
+      aria-hidden="true"
+      focusable="false"
+      className="pointer-events-none absolute right-0 bottom-14 hidden h-36 w-auto lg:block"
+    >
+      <g className="fill-white/10">
+        <rect x="40" y="90" width="26" height="60" />
+        <rect x="70" y="70" width="20" height="80" />
+        <rect x="94" y="100" width="30" height="50" />
+        <rect x="150" y="52" width="22" height="98" />
+        <path d="M161 10 166 52H156Z" />
+        <rect x="176" y="80" width="28" height="70" />
+        <rect x="210" y="60" width="24" height="90" />
+        <rect x="240" y="96" width="34" height="54" />
+        <rect x="280" y="74" width="22" height="76" />
+        <rect x="306" y="104" width="40" height="46" />
+      </g>
+      <g className="fill-green">
+        <circle cx="30" cy="132" r="14" />
+        <circle cx="128" cy="128" r="16" />
+        <circle cx="232" cy="134" r="12" />
+        <circle cx="338" cy="130" r="15" />
+      </g>
+      <rect x="0" y="146" width="360" height="4" className="fill-green" />
+    </svg>
   );
 }

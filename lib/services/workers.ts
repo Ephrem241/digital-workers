@@ -88,6 +88,30 @@ export async function getFeaturedWorkers(): Promise<readonly WorkerSummary[]> {
   }
 }
 
+async function verifiedWorkerCountCached(): Promise<number> {
+  "use cache";
+  cacheLife(WORKERS_CACHE_LIFE);
+  cacheTag(CACHE_TAGS.workers);
+  // One row is enough: the RPC reports the total number of matches.
+  const { total } = await runSearch(searchRpcArgs({ ...DEFAULT_SEARCH, verifiedOnly: true }, 1, 1));
+  return total;
+}
+
+/**
+ * Number of verified public workers, for the hero trust indicator. Null when
+ * it is unknown (no database, demo data, or the database failed), so the page
+ * never shows an invented or demo number.
+ */
+export async function getVerifiedWorkerCount(): Promise<number | null> {
+  if (!getSupabaseConfig()) return null;
+  try {
+    return await verifiedWorkerCountCached();
+  } catch (error) {
+    console.error("Verified worker count unavailable:", error);
+    return null;
+  }
+}
+
 async function searchWorkersCached(params: WorkerSearchParams): Promise<Page<WorkerSummary>> {
   "use cache";
   cacheLife(WORKERS_CACHE_LIFE);

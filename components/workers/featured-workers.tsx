@@ -14,11 +14,12 @@ export function FeaturedWorkers({ workers }: { workers: readonly WorkerSummary[]
 
   return (
     <section aria-labelledby="featured-title" className="pb-14 lg:pb-20">
-      <Container className="flex flex-col gap-8">
+      <Container className="flex flex-col gap-6">
         <SectionHeading
           id="featured-title"
           title={t.title}
           description={t.description}
+          size="md"
           action={
             <ButtonLink
               href={ROUTES.browse}
@@ -32,7 +33,7 @@ export function FeaturedWorkers({ workers }: { workers: readonly WorkerSummary[]
           }
         />
         {workers.some((w) => w.isDemo) && <DemoNote />}
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
           {workers.map((w) => (
             <li key={w.id} className="grid">
               <WorkerCard worker={w} />

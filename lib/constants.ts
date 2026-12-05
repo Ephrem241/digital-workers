@@ -88,7 +88,13 @@ export const CACHE_TAGS = {
  * where it came from in `credit`. Never use a listed worker's photo here.
  * While null, the hero shows a brand panel instead.
  */
-export const HERO_PHOTO: { src: string; alt: string; credit: string } | null = null;
+export const HERO_PHOTO: { src: string; alt: string; credit: string } | null = {
+  // Stock model, not a listed worker. Unsplash License (free for commercial
+  // use). Source: https://unsplash.com/photos/3Qi0PkM_Wes
+  src: "/images/hero-caregiver-with-child.jpg",
+  alt: "A smiling woman holding a baby on her lap at home",
+  credit: "Photo by Andrae Ricketts on Unsplash",
+};
 
 /**
  * Locations offered in the hero search. Initial list; move to the database
@@ -125,13 +131,12 @@ export const HOME_TEXT = {
     titleStart: "Find Trusted Professionals",
     titleHighlight: "Near You.",
     subtitle: SITE.description,
-    panelTagline: "Your trusted worker marketplace",
+    panelTagline: "Your Trusted Worker Marketplace",
+    trustLabel: "Why customers trust us",
     // Each statement is true of how the platform works; no invented numbers.
-    trust: [
-      "Profiles managed by our team",
-      "Pay per contact, no subscription",
-      "Unlocked contacts stay yours",
-    ],
+    // The count comes from the database (see lib/home.ts).
+    verifiedCount: (n: number) => `${n} Verified ${n === 1 ? "Professional" : "Professionals"}`,
+    trust: ["Profiles Checked by Our Team", "Pay Per Contact", "Unlocked Contacts Stay Yours"],
   },
   search: {
     formLabel: "Search for workers",
@@ -158,37 +163,40 @@ export const HOME_TEXT = {
   },
   howItWorks: {
     title: "How It Works",
-    description: "Three steps from search to conversation.",
     steps: [
       {
         title: "Discover Professionals",
-        text: "Browse worker profiles by category and location, free of charge.",
+        text: "Browse verified professionals by category and location.",
       },
       {
         title: "Unlock Contact",
-        text: "Pay once to see the phone number of the worker you choose.",
+        text: "Pay once to get the worker's phone number.",
       },
       {
         title: "Connect Directly",
-        text: "Call the worker yourself and agree on the details together.",
+        text: "Call the worker and agree on the details together.",
       },
     ],
   },
   app: {
     title: "Get the Digital Workers App",
     description: "Find and contact trusted professionals anywhere, anytime.",
-    benefits: ["Easy search", "Your unlocked contacts in one place", "Built for your phone"],
+    benefitsLabel: "App features",
+    benefits: ["Easy Search", "Access Your Contacts", "Built for Your Phone"],
     comingSoon: "Coming soon",
     googlePlay: "Google Play",
     appStore: "App Store",
+    storesLabel: "App stores",
   },
   testimonials: {
     title: "What Our Users Say",
+    rating: (n: number) => `Rated ${n} out of 5`,
   },
   footer: {
+    slogan: "Work Smart. Live Better.",
     description:
       "Connecting households and businesses in Ethiopia with skilled, reliable workers.",
-    linksTitle: "Quick links",
+    linksTitle: "Quick Links",
     accountTitle: "Account",
     rights: "All rights reserved.",
   },

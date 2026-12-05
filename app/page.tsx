@@ -8,20 +8,21 @@ import { SiteHeader } from "@/components/navigation/site-header";
 import { FeaturedWorkers } from "@/components/workers/featured-workers";
 import { getPopularCategories } from "@/lib/services/categories";
 import { getTestimonials } from "@/lib/services/testimonials";
-import { getFeaturedWorkers } from "@/lib/services/workers";
+import { getFeaturedWorkers, getVerifiedWorkerCount } from "@/lib/services/workers";
 
 export default async function HomePage() {
-  const [categories, featuredWorkers, testimonials] = await Promise.all([
+  const [categories, featuredWorkers, testimonials, verifiedCount] = await Promise.all([
     getPopularCategories(),
     getFeaturedWorkers(),
     getTestimonials(),
+    getVerifiedWorkerCount(),
   ]);
 
   return (
     <>
       <SiteHeader />
       <main id="main" className="flex-1">
-        <Hero categories={categories} />
+        <Hero verifiedCount={verifiedCount} />
         <PopularCategories categories={categories} />
         <FeaturedWorkers workers={featuredWorkers} />
         <HowItWorks />

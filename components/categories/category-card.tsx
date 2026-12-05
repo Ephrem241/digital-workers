@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { CategoryIcon } from "./category-icon";
 
 export type CategoryCardProps = {
@@ -7,16 +8,32 @@ export type CategoryCardProps = {
   href: string;
 };
 
+/*
+ * Icon colour per category, from the brand palette. Decorative only: the
+ * category name carries the meaning. Unknown categories use navy.
+ */
+const iconTone: Record<string, string> = {
+  nannies: "text-warning",
+  drivers: "text-info",
+  "delivery-workers": "text-error",
+  houseworkers: "text-green",
+  chefs: "text-info",
+  tutors: "text-navy",
+  caregivers: "text-accent",
+  "other-professionals": "text-navy",
+};
+
 /** Tile with an icon and the category name; the whole tile is one link. */
 export function CategoryCard({ slug, name, href }: CategoryCardProps) {
   return (
     <Link
       href={href}
-      className="group flex min-h-32 flex-col items-center justify-center gap-3 rounded-card border border-border bg-surface p-4 text-center shadow-sm transition-colors hover:border-green hover:bg-green-50"
+      className="group flex h-full min-h-32 flex-col items-center justify-center gap-3 rounded-card bg-surface px-3 py-5 text-center shadow-md ring-1 ring-border/60 transition-[box-shadow,translate] hover:-translate-y-0.5 hover:shadow-lg hover:ring-green/40 motion-reduce:hover:translate-y-0"
     >
-      <span className="inline-flex size-14 items-center justify-center rounded-full bg-green-50 text-green transition-colors group-hover:bg-surface">
-        <CategoryIcon slug={slug} className="size-7" />
-      </span>
+      <CategoryIcon
+        slug={slug}
+        className={cn("size-11 transition-transform group-hover:scale-105", iconTone[slug] ?? "text-navy")}
+      />
       <span className="text-small font-semibold text-navy">{name}</span>
     </Link>
   );
