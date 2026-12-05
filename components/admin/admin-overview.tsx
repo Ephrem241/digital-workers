@@ -110,7 +110,13 @@ export function AdminOverview({ stats }: { stats: AdminStats }) {
               {stats.recentPayments.map((p) => (
                 <li key={p.id} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
                   <div className="min-w-0">
-                    <p className="font-semibold break-words text-navy">{p.workerName ?? t.deletedWorker}</p>
+                    <Link
+                      href={ROUTES.adminPayment(p.id)}
+                      aria-label={t.viewPayment(p.workerName ?? t.deletedWorker)}
+                      className="font-semibold break-words text-navy underline-offset-4 hover:underline"
+                    >
+                      {p.workerName ?? t.deletedWorker}
+                    </Link>
                     <p className="text-small text-muted">{formatAccountDate(p.createdAt)}</p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1.5">
@@ -122,6 +128,15 @@ export function AdminOverview({ stats }: { stats: AdminStats }) {
                 </li>
               ))}
             </ul>
+          )}
+          {stats.recentPayments.length > 0 && (
+            <Link
+              href={ROUTES.adminPayments}
+              className="inline-flex min-h-11 items-center gap-1.5 self-start text-small font-semibold text-green underline-offset-4 hover:underline"
+            >
+              {t.viewAllPayments}
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
           )}
         </Card>
       </div>

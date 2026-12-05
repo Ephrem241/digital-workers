@@ -32,7 +32,7 @@ Demo workers (development only) are not in the database. Unlocking one says
 | `workers` | Public profile, price in santim, `is_listed`, consent date. **No phone.** | Everyone (listed workers, public columns only); admins all | Admins |
 | `worker_contacts` | Phone number (E.164) | Admins, and customers with a `contact_purchases` row for that worker | Admins |
 | `payments` | One row per provider checkout; `unique (provider, provider_reference)` | The customer it belongs to; admins | Server-side payment code only (step 8) |
-| `contact_purchases` | Permanent access; `unique (customer_id, worker_id)` | The customer it belongs to; admins | Server-side payment code only (step 8) |
+| `contact_purchases` | Access to one contact; at most one live (not revoked) row per `(customer_id, worker_id)` (migration 0007) | The customer it belongs to; admins | Server-side payment code only (step 8) |
 | `private.rate_limit_counters` | Per-account counters | Nobody (definer function only) | `private.consume_rate_limit` |
 
 A worker can only be listed once an admin has recorded consent
@@ -61,10 +61,12 @@ still returns only the contacts they bought, so it cannot reveal anything new.
 - The price comes from `workers.unlock_price_santim` on the server; the
   browser sends only the worker id.
 - Money is integer santim (`integer` columns with `check (> 0)`).
-- A refund is recorded on `payments` (`status = 'refunded'`) and does **not**
-  remove access yet. Decided 2026-12-05: when refunds are built (step 8),
-  the admin chooses per refund whether it revokes access, and the database
-  enforces that choice.
+- Refunds (migration 0007, decided 2026-12-05): an admin records a refund on
+  `/admin/payments/[id]` and chooses per refund whether it removes access
+  (off by default). Removing access sets `contact_purchases.revoked_at`;
+  `has_contact_access`, `get_worker_contact`, `list_my_contacts` and
+  `start_contact_unlock` all ignore revoked purchases, so the customer can
+  buy the contact again. See `docs/admin.md`.
 
 ## To do in build step 8 (payment integration)
 
@@ -77,6 +79,12 @@ still returns only the contacts they bought, so it cannot reveal anything new.
   this app) that verifies the event with the provider, marks the payment
   `succeeded` and inserts the `contact_purchases` row, both in one
   transaction. The unique constraints make repeated webhooks harmless.
+  Insert the purchase with
+  `on conflict (customer_id, worker_id) where revoked_at is null do nothing`
+  (the live-purchase index from migration 0007).
+- Refunds through the provider: call the provider's refund API first, then
+  `admin_record_refund` to record it. Until then the admin pays back outside
+  the app and only records it.
 - Receipts and admin alerts go through an outbox table, not inline.
 
 ## Testing the database rules

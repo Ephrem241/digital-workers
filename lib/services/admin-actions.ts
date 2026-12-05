@@ -13,6 +13,7 @@ import {
   type AdminFormState,
 } from "@/lib/admin";
 import { readDisableForm } from "@/lib/admin-customers";
+import { readRefundForm } from "@/lib/admin-payments";
 import { ADMIN_TEXT, CACHE_TAGS, ROUTES } from "@/lib/constants";
 import { isWorkerUuid } from "@/lib/contact-unlock";
 import { requireAdmin } from "@/lib/services/admin";
@@ -278,4 +279,42 @@ export async function setCustomerDisabled(_prev: AdminFormState, formData: FormD
 
   refresh();
   return { status: "success", message: parsed.disable ? T.customers.access.disabled : T.customers.access.enabled };
+}
+
+/* ------------------------------------------------------------------------- */
+/* Payments and refunds                                                      */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * Record a full refund of a paid payment, and remove the customer's access
+ * only if the admin ticked it. The database checks the admin, refuses
+ * payments that are not paid (DW005), takes the amount from the payment and
+ * enforces revoked access everywhere. No money is sent: no payment provider
+ * is integrated yet. Nothing public changes, so no cache tag is expired.
+ */
+export async function recordRefund(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
+  const paymentId = String(formData.get("paymentId") ?? "");
+  if (!isWorkerUuid(paymentId)) return { status: "error", message: T.errors.notFound };
+
+  const parsed = readRefundForm(formData);
+  if (!parsed.ok) {
+    const fieldErrors: Record<string, string> = {};
+    if (parsed.errors.reason) fieldErrors.reason = T.fieldErrors[parsed.errors.reason];
+    if (parsed.errors.reference) fieldErrors.reference = T.fieldErrors.tooLong;
+    if (parsed.errors.confirm) fieldErrors.confirmReturned = T.fieldErrors.confirmReturned;
+    return { status: "error", message: T.errors.fixFields, fieldErrors, values: parsed.values };
+  }
+
+  const { supabase } = await requireAdmin(ROUTES.adminPayment(paymentId));
+  const { error } = await supabase.rpc("admin_record_refund", {
+    p_payment_id: paymentId,
+    p_reason: parsed.value.reason,
+    p_reference: parsed.value.reference,
+    p_revoke_access: parsed.value.revokeAccess,
+  });
+  if (error) return { ...dbError(error.code), values: { ...parsed.value, reference: parsed.value.reference ?? "" } };
+
+  refresh();
+  const t = T.payments.refund;
+  return { status: "success", message: parsed.value.revokeAccess ? t.recordedRevoked : t.recorded };
 }

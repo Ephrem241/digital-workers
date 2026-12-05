@@ -33,6 +33,12 @@ export function CustomerPayments({ payments }: { payments: readonly AdminCustome
                 {t.unlocked}
               </p>
             )}
+            <Link
+              href={ROUTES.adminPayment(p.id)}
+              className="inline-flex min-h-11 items-center self-start text-small font-semibold text-green underline-offset-4 hover:underline"
+            >
+              {ADMIN_TEXT.customers.viewPayment}
+            </Link>
           </div>
           <div className="flex shrink-0 items-center gap-3 sm:flex-col sm:items-end sm:gap-1">
             <span className="font-bold text-navy tabular-nums">{formatEtb(p.amountSantim)}</span>

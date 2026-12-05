@@ -21,3 +21,7 @@ export function BackToWorkers() {
 export function BackToCustomers() {
   return <BackLink href={ROUTES.adminCustomers} label={ADMIN_TEXT.customers.back} />;
 }
+
+export function BackToPayments() {
+  return <BackLink href={ROUTES.adminPayments} label={ADMIN_TEXT.payments.back} />;
+}

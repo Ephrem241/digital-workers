@@ -27,6 +27,15 @@ import {
   type AdminCustomerPaymentRow,
   type CustomerStatusFilter,
 } from "@/lib/admin-customers";
+import {
+  paymentDetailFromRow,
+  paymentListItemFromRow,
+  type AdminPaymentDetail,
+  type AdminPaymentDetailRow,
+  type AdminPaymentListItem,
+  type AdminPaymentListRow,
+} from "@/lib/admin-payments";
+import type { PaymentStatus } from "@/lib/account";
 import { ROUTES } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/server";
 
@@ -169,4 +178,35 @@ export async function listAdminCustomerPayments(
   });
   if (error) return null;
   return toPage(data as AdminCustomerPaymentRow[] | null, page, customerPaymentFromRow, ADMIN_PAGE_SIZE);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Payments and refunds                                                      */
+/* ------------------------------------------------------------------------- */
+
+/** One page of all payments, newest first. No phone numbers. */
+export async function listAdminPayments(params: {
+  page: number;
+  search: string;
+  status: PaymentStatus | null;
+}): Promise<Page<AdminPaymentListItem> | null> {
+  const { supabase } = await requireAdmin(ROUTES.adminPayments);
+  const { data, error } = await supabase.rpc("admin_list_payments", {
+    p_search: params.search || null,
+    p_status: params.status,
+    p_limit: ADMIN_PAGE_SIZE,
+    p_offset: pageOffset(params.page, ADMIN_PAGE_SIZE),
+  });
+  if (error) return null;
+  return toPage(data as AdminPaymentListRow[] | null, params.page, paymentListItemFromRow, ADMIN_PAGE_SIZE);
+}
+
+/** One payment with its customer, worker, purchase and refund. null if there is none. */
+export async function getAdminPayment(id: string): Promise<AdminPaymentDetail | null | "error"> {
+  const { supabase } = await requireAdmin(ROUTES.adminPayment(id));
+  const { data, error } = await supabase.rpc("admin_get_payment", { p_id: id });
+  if (error) return "error";
+  const row = (data as AdminPaymentDetailRow[] | null)?.[0];
+  if (!row) return null;
+  return paymentDetailFromRow(row) ?? "error";
 }
