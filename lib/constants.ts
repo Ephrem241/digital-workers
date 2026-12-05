@@ -247,9 +247,55 @@ export const PROFILE_TEXT = {
     phoneLabel: "Phone number",
     phoneHidden: "Hidden until unlocked",
     unlock: "Unlock Contact",
+    pending: "Checking…",
+    loginFirst: "You'll be asked to log in or create an account first.",
     unavailableTitle: "Payments are not available yet",
     unavailableText:
       "You can browse profiles for free. Unlocking a contact will open once payments are available.",
+    accountsUnavailable: "Accounts and unlocking are not available yet. You can keep browsing for free.",
+    unlockedLabel: "Unlocked",
+    unlockedText: "You unlocked this contact. It stays in your account.",
+    call: (phone: string) => `Call ${phone}`,
+    results: {
+      "payments-unavailable": {
+        title: "Payments are not available yet",
+        text: "You have not been charged. Unlocking will open once payments are available.",
+      },
+      "already-unlocked": {
+        title: "You already unlocked this contact",
+        text: "Loading the phone number…",
+      },
+      "not-available": {
+        title: "This contact can't be unlocked",
+        text: "This profile is no longer available for unlocking.",
+      },
+      "rate-limited": {
+        title: "Too many attempts",
+        text: "Please wait a while and try again.",
+      },
+      demo: {
+        title: "This is a demo profile",
+        text: "Demo contacts can't be unlocked. Payments are not available yet either.",
+      },
+      error: {
+        title: "Something went wrong",
+        text: "Please try again in a moment. You have not been charged.",
+      },
+    },
+    access: {
+      missing: {
+        title: "Phone number unavailable",
+        text: "You unlocked this contact, but the number is being updated. Please check back later.",
+      },
+      "rate-limited": {
+        title: "Too many contact views",
+        text: "Please wait a while before viewing more contacts.",
+      },
+      error: {
+        title: "Couldn't load contact details",
+        text: "Please refresh the page to try again.",
+      },
+    },
     pointsLabel: "How unlocking works",
     points: [
       "Pay once to see this worker's phone number.",

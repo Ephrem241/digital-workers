@@ -17,6 +17,7 @@ import {
   WorkerProfileSkeleton,
 } from "@/components/workers/worker-profile";
 import { BROWSE_TEXT, NAV_TEXT, PROFILE_TEXT, ROUTES } from "@/lib/constants";
+import { getContactAccess } from "@/lib/services/contacts";
 import { getSimilarWorkers, getWorkerProfile } from "@/lib/services/workers";
 import type { WorkerProfile, WorkerSummary } from "@/types";
 
@@ -69,7 +70,14 @@ async function WorkerProfileContent({ id }: { id: string }) {
           id="contact"
           className="scroll-mt-24 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1"
         >
-          <ContactUnlockPanel priceSantim={worker.unlockPriceSantim} />
+          {/* Per customer and never cached: its own boundary so the public profile can stream first. */}
+          <Suspense
+            fallback={
+              <ContactUnlockPanel workerId={worker.id} priceSantim={worker.unlockPriceSantim} access={null} />
+            }
+          >
+            <ContactPanel worker={worker} />
+          </Suspense>
         </div>
         <WorkerProfileDetails worker={worker} />
       </div>
@@ -77,6 +85,11 @@ async function WorkerProfileContent({ id }: { id: string }) {
       <SimilarWorkers worker={worker} similar={similar} />
     </div>
   );
+}
+
+async function ContactPanel({ worker }: { worker: WorkerProfile }) {
+  const access = await getContactAccess(worker);
+  return <ContactUnlockPanel workerId={worker.id} priceSantim={worker.unlockPriceSantim} access={access} />;
 }
 
 function Breadcrumb({ name }: { name: string }) {
