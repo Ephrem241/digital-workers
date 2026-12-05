@@ -491,6 +491,7 @@ export type AdminErrorKind =
   | "invalidPhone"
   | "duplicate"
   | "inUse"
+  | "notCustomer"
   | "invalid"
   | "generic";
 
@@ -507,6 +508,8 @@ export function adminErrorKind(code: string | undefined): AdminErrorKind {
       return "consentRequired";
     case "DW003":
       return "invalidPhone";
+    case "DW004":
+      return "notCustomer";
     case "23505":
       return "duplicate";
     case "23503":

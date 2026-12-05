@@ -19,7 +19,10 @@ export function UnlockContactForm({ workerId }: { workerId: string }) {
   const t = PROFILE_TEXT.contact;
   const message = state.result === "idle" ? null : t.results[state.result];
   const tone =
-    state.result === "error" || state.result === "rate-limited" || state.result === "not-available"
+    state.result === "error" ||
+    state.result === "rate-limited" ||
+    state.result === "not-available" ||
+    state.result === "account-disabled"
       ? "error"
       : "info";
 

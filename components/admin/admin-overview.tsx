@@ -18,7 +18,7 @@ export function AdminOverview({ stats }: { stats: AdminStats }) {
     { label: t.stats.verifiedWorkers, value: stats.verifiedWorkers, icon: <BadgeCheck />, href: `${ROUTES.adminWorkers}?status=verified` },
     { label: t.stats.pendingWorkers, value: stats.pendingWorkers, icon: <Clock />, href: `${ROUTES.adminWorkers}?status=pending` },
     { label: t.stats.activeCategories, value: stats.activeCategories, icon: <FolderOpen />, href: ROUTES.adminCategories },
-    { label: t.stats.totalCustomers, value: stats.totalCustomers, icon: <UserRound />, href: null },
+    { label: t.stats.totalCustomers, value: stats.totalCustomers, icon: <UserRound />, href: ROUTES.adminCustomers },
   ];
 
   return (

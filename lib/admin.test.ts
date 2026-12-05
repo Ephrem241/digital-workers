@@ -221,6 +221,7 @@ test("statusFilterFromParam", () => {
 
 test("adminErrorKind", () => {
   assert.equal(adminErrorKind("DW001"), "hasPurchases");
+  assert.equal(adminErrorKind("DW004"), "notCustomer");
   assert.equal(adminErrorKind("23505"), "duplicate");
   assert.equal(adminErrorKind("23503"), "inUse");
   assert.equal(adminErrorKind("XX000"), "generic");

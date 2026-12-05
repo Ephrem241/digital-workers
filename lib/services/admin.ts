@@ -15,6 +15,18 @@ import {
   type AdminWorkerListRow,
 } from "@/lib/admin";
 import { pageOffset, toPage, type Page } from "@/lib/account";
+import {
+  customerDetailFromRow,
+  customerListItemFromRow,
+  customerPaymentFromRow,
+  type AdminCustomerDetail,
+  type AdminCustomerDetailRow,
+  type AdminCustomerListItem,
+  type AdminCustomerListRow,
+  type AdminCustomerPayment,
+  type AdminCustomerPaymentRow,
+  type CustomerStatusFilter,
+} from "@/lib/admin-customers";
 import { ROUTES } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/server";
 
@@ -113,4 +125,48 @@ export async function workerPhotoUrl(path: string | null): Promise<string | null
   if (!path) return null;
   const { supabase } = await requireAdmin();
   return supabase.storage.from("worker-photos").getPublicUrl(path).data.publicUrl;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Customers                                                                 */
+/* ------------------------------------------------------------------------- */
+
+export async function listAdminCustomers(params: {
+  page: number;
+  search: string;
+  status: CustomerStatusFilter | null;
+}): Promise<Page<AdminCustomerListItem> | null> {
+  const { supabase } = await requireAdmin(ROUTES.adminCustomers);
+  const { data, error } = await supabase.rpc("admin_list_customers", {
+    p_search: params.search || null,
+    p_status: params.status,
+    p_limit: ADMIN_PAGE_SIZE,
+    p_offset: pageOffset(params.page, ADMIN_PAGE_SIZE),
+  });
+  if (error) return null;
+  return toPage(data as AdminCustomerListRow[] | null, params.page, customerListItemFromRow, ADMIN_PAGE_SIZE);
+}
+
+/** One customer account with totals. null if there is none (or it is an admin). */
+export async function getAdminCustomer(id: string): Promise<AdminCustomerDetail | null | "error"> {
+  const { supabase } = await requireAdmin(ROUTES.adminCustomer(id));
+  const { data, error } = await supabase.rpc("admin_get_customer", { p_id: id });
+  if (error) return "error";
+  const row = (data as AdminCustomerDetailRow[] | null)?.[0];
+  return row ? customerDetailFromRow(row) : null;
+}
+
+/** One page of a customer's payments, newest first. No phone numbers. */
+export async function listAdminCustomerPayments(
+  customerId: string,
+  page: number,
+): Promise<Page<AdminCustomerPayment> | null> {
+  const { supabase } = await requireAdmin(ROUTES.adminCustomer(customerId));
+  const { data, error } = await supabase.rpc("admin_list_customer_payments", {
+    p_customer_id: customerId,
+    p_limit: ADMIN_PAGE_SIZE,
+    p_offset: pageOffset(page, ADMIN_PAGE_SIZE),
+  });
+  if (error) return null;
+  return toPage(data as AdminCustomerPaymentRow[] | null, page, customerPaymentFromRow, ADMIN_PAGE_SIZE);
 }

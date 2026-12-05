@@ -44,7 +44,7 @@ contact.
 
 | Function | Returns | Notes |
 |---|---|---|
-| `start_contact_unlock(p_worker_id)` | `status`, `price_santim` | `payments_unavailable`, `already_unlocked`, `not_available`, `rate_limited`. 20 attempts per account per hour. |
+| `start_contact_unlock(p_worker_id)` | `status`, `price_santim` | `payments_unavailable`, `already_unlocked`, `not_available`, `rate_limited`, `account_disabled` (an admin disabled the account, 0006). 20 attempts per account per hour. |
 | `get_worker_contact(p_worker_id)` | `status`, `phone_e164` | `unlocked`, `locked`, `missing`, `rate_limited`. 300 reads per account per hour. Runs as the caller, so `worker_contacts` RLS decides. |
 | `has_contact_access(p_worker_id)` | boolean | Used by the RLS policy. |
 
@@ -62,10 +62,14 @@ still returns only the contacts they bought, so it cannot reveal anything new.
   browser sends only the worker id.
 - Money is integer santim (`integer` columns with `check (> 0)`).
 - A refund is recorded on `payments` (`status = 'refunded'`) and does **not**
-  remove access. Change this only after the project owner decides.
+  remove access yet. Decided 2026-12-05: when refunds are built (step 8),
+  the admin chooses per refund whether it revokes access, and the database
+  enforces that choice.
 
 ## To do in build step 8 (payment integration)
 
+- Refuse to create a payment for a disabled account (`profiles.disabled_at`),
+  as `start_contact_unlock` already does.
 - In `start_contact_unlock`: insert a `pending` payment at the server-decided
   price and return the provider's checkout details instead of
   `payments_unavailable`.

@@ -39,6 +39,7 @@ test("unlock rows map to results, with no success state", () => {
   assert.equal(unlockResultFromRow({ status: "payments_unavailable", price_santim: 5000 }), "payments-unavailable");
   assert.equal(unlockResultFromRow({ status: "already_unlocked", price_santim: null }), "already-unlocked");
   assert.equal(unlockResultFromRow({ status: "not_available", price_santim: null }), "not-available");
+  assert.equal(unlockResultFromRow({ status: "account_disabled", price_santim: null }), "account-disabled");
   assert.equal(unlockResultFromRow({ status: "rate_limited", price_santim: null }), "rate-limited");
   assert.equal(unlockResultFromRow({ status: "succeeded", price_santim: 5000 }), "error");
   assert.equal(unlockResultFromRow(null), "error");
