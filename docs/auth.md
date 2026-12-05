@@ -64,7 +64,7 @@ back to a worker's profile.
 ## Not done yet
 
 - Rate limits on login and signup are Supabase Auth's built-in limits. Unlock
-  and contact-read limits come with contact unlocking (build step 5).
+  and contact-read limits are in Postgres (see `docs/contact-unlocking.md`).
 - Admin route protection comes with the admin dashboard (build step 7).
 - Phone/SMS sign-in needs an SMS provider; none has been chosen.
 - Account deletion and editing the name are part of the customer dashboard
