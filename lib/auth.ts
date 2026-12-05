@@ -39,9 +39,18 @@ export function safeNextPath(raw: unknown, fallback: string = DEFAULT_AFTER_LOGI
 
 const AUTH_PATHS = ["/login", "/signup", "/forgot-password", "/auth"];
 
-/** Paths that need a signed-in customer. Admin routes are added in build step 7. */
+/**
+ * Paths that need a signed-in user. For /admin this only sends signed-out
+ * visitors to log in; the admin role is checked on the server (requireAdmin)
+ * and in the database (is_admin()).
+ */
 export function isProtectedPath(pathname: string): boolean {
-  return pathname === "/account" || pathname.startsWith("/account/");
+  return (
+    pathname === "/account"
+    || pathname.startsWith("/account/")
+    || pathname === "/admin"
+    || pathname.startsWith("/admin/")
+  );
 }
 
 /** Paths a signed-in customer has no reason to see (they go to `next` instead). */

@@ -1,28 +1,189 @@
--- 0004: admin dashboard RPCs for worker and category management.
+-- 0004: admin dashboard. Worker management RPCs, overview stats and the
+-- worker photo bucket.
 --
--- Every function here runs as SECURITY DEFINER and calls is_admin(),
--- so the frontend (Next.js Server Actions) calls these RPCs instead of
--- issuing broad PostgREST writes. The mobile app can call the same RPCs.
+-- Every function here is SECURITY DEFINER and starts with an is_admin()
+-- check, raising 42501 otherwise. The website's Server Actions call them, and
+-- the mobile app or a future admin tool can call the same functions, so the
+-- rules live here:
+--   * A worker can be listed (public) only with recorded consent.
+--   * A worker that customers have bought cannot be deleted, because deleting
+--     would cascade to contact_purchases and take away access customers paid
+--     for. Admins hide the profile instead (is_listed = false); customers keep
+--     the contact (see 0003).
+--   * Phone numbers are validated as E.164 and stored only in worker_contacts.
+--
+-- Categories need no functions: admins write the table directly and its RLS
+-- policies (0002) allow only admins. Deleting a category that still has
+-- workers fails on the foreign key (23503).
+--
+-- Error codes the app maps to messages:
+--   42501  not an admin            P0002  worker or category not found
+--   DW001  worker has purchases    DW002  listing needs consent
+--   DW003  invalid phone number    23514  a check constraint failed
 
 -- ---------------------------------------------------------------------------
--- Workers RPCs
+-- Indexes for the admin lists (newest first over all rows).
 -- ---------------------------------------------------------------------------
 
-create function public.admin_create_worker(
-  p_display_name       text,
+create index workers_created_idx on public.workers (created_at desc);
+create index payments_created_idx on public.payments (created_at desc);
+
+-- ---------------------------------------------------------------------------
+-- admin_list_workers: one page of workers (listed and hidden), newest first.
+--   p_search   matches name or profession (case-insensitive, literal text)
+--   p_status   'listed' | 'hidden' | a verification status | null for all
+-- total_count repeats the number of matches on every row.
+-- ---------------------------------------------------------------------------
+
+create function public.admin_list_workers(
+  p_search        text default null,
+  p_category_slug text default null,
+  p_status        text default null,
+  p_limit         integer default 20,
+  p_offset        integer default 0
+)
+returns table (
+  id                   uuid,
+  display_name         text,
+  profession           text,
+  category_slug        text,
+  category_name        text,
+  location             text,
+  years_experience     integer,
+  verification_status  text,
+  unlock_price_santim  integer,
+  photo_path           text,
+  is_listed            boolean,
+  has_phone            boolean,
+  created_at           timestamptz,
+  total_count          bigint
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  -- The search text is matched literally: escape the ilike wildcards.
+  v_pattern text := case
+    when nullif(btrim(p_search), '') is null then null
+    else '%' || replace(replace(replace(left(btrim(p_search), 80), '\', '\\'), '%', '\%'), '_', '\_') || '%'
+  end;
+begin
+  if not public.is_admin() then
+    raise exception 'Admin access required.' using errcode = '42501';
+  end if;
+
+  return query
+  select
+    w.id, w.display_name, w.profession, c.slug, c.name, w.location,
+    w.years_experience, w.verification_status, w.unlock_price_santim,
+    w.photo_path, w.is_listed,
+    exists (select 1 from public.worker_contacts wc where wc.worker_id = w.id),
+    w.created_at,
+    count(*) over ()
+  from public.workers w
+  join public.categories c on c.id = w.category_id
+  where (v_pattern is null or w.display_name ilike v_pattern or w.profession ilike v_pattern)
+    and (nullif(p_category_slug, '') is null or c.slug = p_category_slug)
+    and (
+      nullif(p_status, '') is null
+      or (p_status = 'listed' and w.is_listed)
+      or (p_status = 'hidden' and not w.is_listed)
+      or w.verification_status = p_status
+    )
+  order by w.created_at desc, w.id
+  limit least(greatest(coalesce(p_limit, 20), 1), 100)
+  offset least(greatest(coalesce(p_offset, 0), 0), 100000);
+end;
+$$;
+
+revoke execute on function public.admin_list_workers(text, text, text, integer, integer) from public, anon;
+grant execute on function public.admin_list_workers(text, text, text, integer, integer) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- admin_get_worker: everything the edit form needs, including the phone
+-- number and how many customers bought the contact. No row if not found.
+-- ---------------------------------------------------------------------------
+
+create function public.admin_get_worker(p_id uuid)
+returns table (
+  id                   uuid,
+  display_name         text,
+  profession           text,
+  category_slug        text,
+  location             text,
+  location_slug        text,
+  years_experience     integer,
+  bio                  text,
+  skills               text[],
+  languages            text[],
+  availability         text,
+  verification_status  text,
+  unlock_price_santim  integer,
+  photo_path           text,
+  is_listed            boolean,
+  consent_recorded_at  timestamptz,
+  phone_e164           text,
+  purchase_count       bigint,
+  created_at           timestamptz,
+  updated_at           timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Admin access required.' using errcode = '42501';
+  end if;
+
+  return query
+  select
+    w.id, w.display_name, w.profession, c.slug, w.location, w.location_slug,
+    w.years_experience, w.bio, w.skills, w.languages, w.availability,
+    w.verification_status, w.unlock_price_santim, w.photo_path, w.is_listed,
+    w.consent_recorded_at, wc.phone_e164,
+    (select count(*) from public.contact_purchases cp where cp.worker_id = w.id),
+    w.created_at, w.updated_at
+  from public.workers w
+  join public.categories c on c.id = w.category_id
+  left join public.worker_contacts wc on wc.worker_id = w.id
+  where w.id = p_id;
+end;
+$$;
+
+revoke execute on function public.admin_get_worker(uuid) from public, anon;
+grant execute on function public.admin_get_worker(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- admin_save_worker: create (p_id null) or replace a worker's details and
+-- phone number in one transaction. Returns the worker id.
+--   p_consent    the worker agreed to be listed. Turning it off clears the
+--                recorded consent time and hides the profile.
+--   p_is_listed  show the profile publicly. Needs consent (DW002).
+--   p_phone_e164 null or '' removes the number; otherwise must be E.164.
+-- Field limits are the table's check constraints (23514).
+-- ---------------------------------------------------------------------------
+
+create function public.admin_save_worker(
+  p_id                  uuid,
+  p_display_name        text,
   p_profession          text,
   p_category_slug       text,
   p_location            text,
   p_location_slug       text,
-  p_years_experience    integer default 0,
-  p_bio                 text default '',
-  p_skills              text[] default '{}',
-  p_languages           text[] default '{}',
-  p_availability        text default 'flexible',
-  p_verification_status text default 'pending',
-  p_unlock_price_santim integer default 5000,
-  p_consent             boolean default false,
-  p_phone_e164          text default null
+  p_years_experience    integer,
+  p_bio                 text,
+  p_skills              text[],
+  p_languages           text[],
+  p_availability        text,
+  p_verification_status text,
+  p_unlock_price_santim integer,
+  p_consent             boolean,
+  p_is_listed           boolean,
+  p_phone_e164          text
 )
 returns uuid
 language plpgsql
@@ -31,149 +192,116 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_worker_id uuid;
+  v_id uuid := p_id;
   v_category_id uuid;
+  v_phone text := nullif(btrim(p_phone_e164), '');
 begin
   if not public.is_admin() then
     raise exception 'Admin access required.' using errcode = '42501';
   end if;
 
-  select id into v_category_id from public.categories where slug = p_category_slug;
+  select c.id into v_category_id from public.categories c where c.slug = p_category_slug;
   if v_category_id is null then
     raise exception 'Category not found.' using errcode = 'P0002';
   end if;
 
-  insert into public.workers (
-    display_name, profession, category_id, location, location_slug,
-    years_experience, bio, skills, languages, availability,
-    verification_status, unlock_price_santim,
-    consent_recorded_at, is_listed
-  )
-  values (
-    btrim(p_display_name), btrim(p_profession), v_category_id,
-    btrim(p_location), p_location_slug,
-    greatest(0, least(p_years_experience, 60)),
-    left(btrim(p_bio), 2000),
-    p_skills, p_languages,
-    p_availability,
-    p_verification_status,
-    greatest(100, least(p_unlock_price_santim, 100000000)),
-    case when p_consent then now() else null end,
-    p_consent
-  )
-  returning id into v_worker_id;
+  if coalesce(p_is_listed, false) and not coalesce(p_consent, false) then
+    raise exception 'A worker can be listed only with recorded consent.' using errcode = 'DW002';
+  end if;
 
-  if p_phone_e164 is not null and p_phone_e164 ~ '^\+[1-9][0-9]{7,14}$' then
+  if v_phone is not null and v_phone !~ '^\+[1-9][0-9]{7,14}$' then
+    raise exception 'Phone number must be in E.164 format.' using errcode = 'DW003';
+  end if;
+
+  if v_id is null then
+    insert into public.workers (
+      display_name, profession, category_id, location, location_slug,
+      years_experience, bio, skills, languages, availability,
+      verification_status, unlock_price_santim, consent_recorded_at, is_listed
+    )
+    values (
+      btrim(p_display_name), btrim(p_profession), v_category_id,
+      btrim(p_location), p_location_slug, p_years_experience,
+      coalesce(btrim(p_bio), ''), coalesce(p_skills, '{}'), coalesce(p_languages, '{}'),
+      p_availability, p_verification_status, p_unlock_price_santim,
+      case when p_consent then now() end,
+      coalesce(p_is_listed, false)
+    )
+    returning workers.id into v_id;
+  else
+    update public.workers w set
+      display_name        = btrim(p_display_name),
+      profession          = btrim(p_profession),
+      category_id         = v_category_id,
+      location            = btrim(p_location),
+      location_slug       = p_location_slug,
+      years_experience    = p_years_experience,
+      bio                 = coalesce(btrim(p_bio), ''),
+      skills              = coalesce(p_skills, '{}'),
+      languages           = coalesce(p_languages, '{}'),
+      availability        = p_availability,
+      verification_status = p_verification_status,
+      unlock_price_santim = p_unlock_price_santim,
+      -- Keep the original consent time while consent stays on.
+      consent_recorded_at = case when p_consent then coalesce(w.consent_recorded_at, now()) end,
+      is_listed           = coalesce(p_is_listed, false)
+    where w.id = v_id;
+
+    if not found then
+      raise exception 'Worker not found.' using errcode = 'P0002';
+    end if;
+  end if;
+
+  if v_phone is null then
+    delete from public.worker_contacts wc where wc.worker_id = v_id;
+  else
     insert into public.worker_contacts (worker_id, phone_e164)
-    values (v_worker_id, p_phone_e164)
+    values (v_id, v_phone)
     on conflict (worker_id) do update set phone_e164 = excluded.phone_e164;
   end if;
 
-  return v_worker_id;
+  return v_id;
 end;
 $$;
 
-revoke execute on function public.admin_create_worker(...) from public, anon;
-grant execute on function public.admin_create_worker(...) to authenticated;
+revoke execute on function public.admin_save_worker(
+  uuid, text, text, text, text, text, integer, text, text[], text[], text, text, integer, boolean, boolean, text
+) from public, anon;
+grant execute on function public.admin_save_worker(
+  uuid, text, text, text, text, text, integer, text, text[], text[], text, text, integer, boolean, boolean, text
+) to authenticated;
 
 -- ---------------------------------------------------------------------------
+-- admin_delete_worker: delete a worker nobody has bought (DW001 otherwise).
+-- Returns the photo path so the caller can remove the stored file.
+-- ---------------------------------------------------------------------------
 
-create function public.admin_update_worker(
-  p_id                  uuid,
-  p_display_name        text default null,
-  p_profession          text default null,
-  p_category_slug       text default null,
-  p_location            text default null,
-  p_location_slug       text default null,
-  p_years_experience    integer default null,
-  p_bio                 text default null,
-  p_skills              text[] default null,
-  p_languages           text[] default null,
-  p_availability        text default null,
-  p_verification_status text default null,
-  p_unlock_price_santim integer default null,
-  p_consent             boolean default null,
-  p_phone_e164          text default null
-)
-returns uuid
+create function public.admin_delete_worker(p_id uuid)
+returns text
 language plpgsql
 volatile
 security definer
 set search_path = ''
 as $$
 declare
-  v_category_id uuid;
-  v_is_listed boolean;
+  v_photo text;
 begin
   if not public.is_admin() then
     raise exception 'Admin access required.' using errcode = '42501';
   end if;
 
-  select is_listed into v_is_listed from public.workers where id = p_id;
+  -- Lock the worker so a purchase cannot be recorded between check and delete.
+  select w.photo_path into v_photo from public.workers w where w.id = p_id for update;
   if not found then
     raise exception 'Worker not found.' using errcode = 'P0002';
   end if;
 
-  if p_category_slug is not null then
-    select id into v_category_id from public.categories where slug = p_category_slug;
-    if v_category_id is null then
-      raise exception 'Category not found.' using errcode = 'P0002';
-    end if;
+  if exists (select 1 from public.contact_purchases cp where cp.worker_id = p_id) then
+    raise exception 'Customers have bought this contact. Hide the profile instead.' using errcode = 'DW001';
   end if;
 
-  update public.workers set
-    display_name = coalesce(p_display_name, display_name),
-    profession   = coalesce(p_profession, profession),
-    category_id  = coalesce(v_category_id, category_id),
-    location     = coalesce(p_location, location),
-    location_slug = coalesce(p_location_slug, location_slug),
-    years_experience = coalesce(p_years_experience, years_experience),
-    bio = coalesce(p_bio, bio),
-    skills = coalesce(p_skills, skills),
-    languages = coalesce(p_languages, languages),
-    availability = coalesce(p_availability, availability),
-    verification_status = coalesce(p_verification_status, verification_status),
-    unlock_price_santim = coalesce(greatest(100, least(p_unlock_price_santim, 100000000)), unlock_price_santim),
-    is_listed = case
-      when p_consent is not null then (consent_recorded_at is not null)
-      else is_listed
-    end,
-    consent_recorded_at = case
-      when p_consent = true and consent_recorded_at is null then now()
-      when p_consent = false and consent_recorded_at is not null then null
-      else consent_recorded_at
-    end
-  where id = p_id;
-
-  if p_phone_e164 is not null and p_phone_e164 ~ '^\+[1-9][0-9]{7,14}$' then
-    insert into public.worker_contacts (worker_id, phone_e164)
-    values (p_id, p_phone_e164)
-    on conflict (worker_id) do update set phone_e164 = excluded.phone_e164;
-  elsif p_phone_e164 is not null and length(trim(p_phone_e164)) = 0 then
-    delete from public.worker_contacts where worker_id = p_id;
-  end if;
-
-  return p_id;
-end;
-$$;
-
-revoke execute on function public.admin_update_worker(...) from public, anon;
-grant execute on function public.admin_update_worker(...) to authenticated;
-
--- ---------------------------------------------------------------------------
-
-create function public.admin_delete_worker(p_id uuid)
-returns void
-language plpgsql
-volatile
-security definer
-set search_path = ''
-as $$
-begin
-  if not public.is_admin() then
-    raise exception 'Admin access required.' using errcode = '42501';
-  end if;
-  delete from public.workers where id = p_id;
+  delete from public.workers w where w.id = p_id;
+  return v_photo;
 end;
 $$;
 
@@ -181,131 +309,115 @@ revoke execute on function public.admin_delete_worker(uuid) from public, anon;
 grant execute on function public.admin_delete_worker(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------------
--- Categories RPCs
+-- admin_set_worker_photo: point a worker at an uploaded photo (or null to
+-- remove it). The path must be inside the worker's own folder. Returns the
+-- previous path so the caller can delete the old file.
 -- ---------------------------------------------------------------------------
 
-create function public.admin_create_category(p_slug text, p_name text)
-returns uuid
+create function public.admin_set_worker_photo(p_id uuid, p_path text)
+returns text
 language plpgsql
 volatile
 security definer
 set search_path = ''
 as $$
 declare
-  v_max integer;
+  v_old text;
 begin
   if not public.is_admin() then
     raise exception 'Admin access required.' using errcode = '42501';
   end if;
 
-  select coalesce(max(sort_order), 0) + 10 into v_max from public.categories;
+  if p_path is not null and p_path !~ ('^workers/' || p_id::text || '/[a-z0-9-]{1,64}\.(jpg|png|webp)$') then
+    raise exception 'Invalid photo path.' using errcode = '22023';
+  end if;
 
-  insert into public.categories (slug, name, sort_order)
-  values (lower(regexp_replace(btrim(p_slug), '[^a-z0-9]+', '-', 'g')), btrim(p_name), v_max)
-  returning id;
+  select w.photo_path into v_old from public.workers w where w.id = p_id for update;
+  if not found then
+    raise exception 'Worker not found.' using errcode = 'P0002';
+  end if;
+
+  update public.workers w set photo_path = p_path where w.id = p_id;
+  return v_old;
 end;
 $$;
 
-revoke execute on function public.admin_create_category(text, text) from public, anon;
-grant execute on function public.admin_create_category(text, text) to authenticated;
+revoke execute on function public.admin_set_worker_photo(uuid, text) from public, anon;
+grant execute on function public.admin_set_worker_photo(uuid, text) to authenticated;
 
 -- ---------------------------------------------------------------------------
-
-create function public.admin_update_category(p_id uuid, p_name text default null, p_is_active boolean default null)
-returns uuid
-language plpgsql
-volatile
-security definer
-set search_path = ''
-as $$
-begin
-  if not public.is_admin() then
-    raise exception 'Admin access required.' using errcode = '42501';
-  end if;
-
-  update public.categories set
-    name = coalesce(p_name, name),
-    is_active = coalesce(p_is_active, is_active)
-  where id = p_id;
-
-  return p_id;
-end;
-$$;
-
-revoke execute on function public.admin_update_category(uuid, text, boolean) from public, anon;
-grant execute on function public.admin_update_category(uuid, text, boolean) to authenticated;
-
--- ---------------------------------------------------------------------------
-
-create function public.admin_delete_category(p_id uuid)
-returns void
-language plpgsql
-volatile
-security definer
-set search_path = ''
-as $$
-declare
-  v_count integer;
-begin
-  if not public.is_admin() then
-    raise exception 'Admin access required.' using errcode = '42501';
-  end if;
-
-  select count(*) into v_count from public.workers where category_id = p_id;
-  if v_count > 0 then
-    raise exception 'Cannot delete a category that has workers. Reassign or remove them first.' using errcode = 'P0001';
-  end if;
-
-  delete from public.categories where id = p_id;
-end;
-$$;
-
-revoke execute on function public.admin_delete_category(uuid) from public, anon;
-grant execute on function public.admin_delete_category(uuid) to authenticated;
-
--- ---------------------------------------------------------------------------
--- Admin stats: one-stop function for the dashboard overview
+-- admin_stats: counts and recent activity for the overview page.
 -- ---------------------------------------------------------------------------
 
 create function public.admin_stats()
 returns jsonb
-language sql
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
-  select jsonb_build_object(
-    'totalWorkers', (select count(*) from public.workers),
-    'listedWorkers', (select count(*) from public.workers where is_listed),
-    'unlistedWorkers', (select count(*) from public.workers where not is_listed),
-    'categories', (select count(*) from public.categories),
-    'activeCategories', (select count(*) from public.categories where is_active),
-    'verifiedWorkers', (select count(*) from public.workers where verification_status = 'verified'),
-    'pendingWorkers', (select count(*) from public.workers where verification_status = 'pending'),
-    'totalCustomers', (select count(*) from public.profiles where role = 'customer'),
-    'recentWorkers', (
-      select coalesce(jsonb_agg(row_to_json(w)), '[]'::jsonb)
+begin
+  if not public.is_admin() then
+    raise exception 'Admin access required.' using errcode = '42501';
+  end if;
+
+  return jsonb_build_object(
+    'total_workers',     (select count(*) from public.workers),
+    'listed_workers',    (select count(*) from public.workers where is_listed),
+    'verified_workers',  (select count(*) from public.workers where verification_status = 'verified'),
+    'pending_workers',   (select count(*) from public.workers where verification_status = 'pending'),
+    'active_categories', (select count(*) from public.categories where is_active),
+    'total_customers',   (select count(*) from public.profiles where role = 'customer'),
+    'recent_workers', (
+      select coalesce(jsonb_agg(to_jsonb(r) order by r.created_at desc), '[]'::jsonb)
       from (
-        select id, display_name, profession, is_listed, verification_status, created_at
-        from public.workers
-        order by created_at desc
+        select w.id, w.display_name, w.profession, w.is_listed, w.verification_status, w.created_at
+        from public.workers w
+        order by w.created_at desc
         limit 5
-      ) w
+      ) r
     ),
-    'recentPayments', (
-      select coalesce(jsonb_agg(row_to_json(p)), '[]'::jsonb)
+    'recent_payments', (
+      select coalesce(jsonb_agg(to_jsonb(r) order by r.created_at desc), '[]'::jsonb)
       from (
-        select p.id, p.amount_santim, p.status, p.created_at,
-               w.display_name as worker_name
+        select p.id, p.amount_santim, p.status, p.created_at, w.display_name as worker_name
         from public.payments p
         left join public.workers w on w.id = p.worker_id
         order by p.created_at desc
         limit 10
-      ) p
+      ) r
     )
-  )
-  where public.is_admin();
+  );
+end;
 $$;
 
 revoke execute on function public.admin_stats() from public, anon;
 grant execute on function public.admin_stats() to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Worker photos: public bucket (photos appear on public profiles), admin-only
+-- writes. Files live at workers/<worker id>/<random>.<ext>; a new name per
+-- upload so CDN copies of an old photo are never served for a new one.
+-- Only upload a photo with the worker's consent.
+-- ---------------------------------------------------------------------------
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('worker-photos', 'worker-photos', true, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do nothing;
+
+create policy "worker-photos: admins read"
+  on storage.objects for select to authenticated
+  using (bucket_id = 'worker-photos' and (select public.is_admin()));
+
+create policy "worker-photos: admins insert"
+  on storage.objects for insert to authenticated
+  with check (bucket_id = 'worker-photos' and (select public.is_admin()));
+
+create policy "worker-photos: admins update"
+  on storage.objects for update to authenticated
+  using (bucket_id = 'worker-photos' and (select public.is_admin()))
+  with check (bucket_id = 'worker-photos' and (select public.is_admin()));
+
+create policy "worker-photos: admins delete"
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'worker-photos' and (select public.is_admin()));

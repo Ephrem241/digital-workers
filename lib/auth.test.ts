@@ -52,6 +52,9 @@ test("protected and guest-only paths", () => {
   assert.equal(isProtectedPath("/account"), true);
   assert.equal(isProtectedPath("/account/password"), true);
   assert.equal(isProtectedPath("/accounts"), false);
+  assert.equal(isProtectedPath("/admin"), true);
+  assert.equal(isProtectedPath("/admin/workers/new"), true);
+  assert.equal(isProtectedPath("/administrator"), false);
   assert.equal(isProtectedPath("/workers/1"), false);
   assert.equal(isGuestOnlyPath("/login"), true);
   assert.equal(isGuestOnlyPath("/signup"), true);
