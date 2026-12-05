@@ -34,6 +34,18 @@ export function ListingBadge({ listed }: { listed: boolean }) {
   );
 }
 
+export function AccountStatusBadge({ disabled }: { disabled: boolean }) {
+  return disabled ? (
+    <Badge tone="error" icon={<Ban />}>
+      {ADMIN_TEXT.customers.statuses.disabled}
+    </Badge>
+  ) : (
+    <Badge tone="success" icon={<CircleCheck />}>
+      {ADMIN_TEXT.customers.statuses.active}
+    </Badge>
+  );
+}
+
 const PAYMENT: Record<string, { tone: BadgeTone; icon: ReactNode }> = {
   pending: { tone: "warning", icon: <Clock /> },
   succeeded: { tone: "success", icon: <CircleCheck /> },

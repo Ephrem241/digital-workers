@@ -12,6 +12,7 @@ import {
   validateWorkerForm,
   type AdminFormState,
 } from "@/lib/admin";
+import { readDisableForm } from "@/lib/admin-customers";
 import { ADMIN_TEXT, CACHE_TAGS, ROUTES } from "@/lib/constants";
 import { isWorkerUuid } from "@/lib/contact-unlock";
 import { requireAdmin } from "@/lib/services/admin";
@@ -244,4 +245,37 @@ export async function deleteCategory(_prev: AdminFormState, formData: FormData):
   expireCategories();
   refresh();
   return { status: "success", message: T.categories.deleted };
+}
+
+/* ------------------------------------------------------------------------- */
+/* Customers                                                                 */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * Disable or re-enable a customer account. The database refuses admin
+ * accounts (DW004) and enforces the effect: a disabled account cannot start
+ * a contact unlock. Nothing public changes, so no cache tag is expired.
+ */
+export async function setCustomerDisabled(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
+  const customerId = String(formData.get("customerId") ?? "");
+  if (!isWorkerUuid(customerId)) return { status: "error", message: T.errors.notFound };
+
+  const parsed = readDisableForm(formData);
+  if (!parsed.ok) {
+    const reason = typeof formData.get("reason") === "string" ? String(formData.get("reason")) : "";
+    return parsed.error === "tooLong"
+      ? { status: "error", message: T.errors.fixFields, fieldErrors: { reason: T.fieldErrors.tooLong }, values: { reason } }
+      : { status: "error", message: T.errors.generic };
+  }
+
+  const { supabase } = await requireAdmin(ROUTES.adminCustomer(customerId));
+  const { error } = await supabase.rpc("admin_set_customer_disabled", {
+    p_id: customerId,
+    p_disabled: parsed.disable,
+    p_reason: parsed.reason,
+  });
+  if (error) return dbError(error.code);
+
+  refresh();
+  return { status: "success", message: parsed.disable ? T.customers.access.disabled : T.customers.access.enabled };
 }

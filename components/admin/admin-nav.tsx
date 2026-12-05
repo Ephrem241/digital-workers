@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FolderOpen, LayoutDashboard, UsersRound } from "lucide-react";
+import { FolderOpen, LayoutDashboard, UserRound, UsersRound } from "lucide-react";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +10,7 @@ const SECTIONS = [
   { key: "overview", href: ROUTES.admin, icon: LayoutDashboard },
   { key: "workers", href: ROUTES.adminWorkers, icon: UsersRound },
   { key: "categories", href: ROUTES.adminCategories, icon: FolderOpen },
+  { key: "customers", href: ROUTES.adminCustomers, icon: UserRound },
 ] as const;
 
 function isCurrent(pathname: string, href: string): boolean {

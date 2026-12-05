@@ -31,6 +31,8 @@ export type UnlockResult =
   | "already-unlocked"
   | "not-available"
   | "rate-limited"
+  /** An admin has disabled this account: no new unlocks. */
+  | "account-disabled"
   | "demo"
   | "error";
 
@@ -84,6 +86,8 @@ export function unlockResultFromRow(row: StartUnlockRow | null | undefined): Unl
       return "not-available";
     case "rate_limited":
       return "rate-limited";
+    case "account_disabled":
+      return "account-disabled";
     default:
       return "error";
   }
