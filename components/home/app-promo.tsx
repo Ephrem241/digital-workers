@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { CircleCheck, Play, Search, Smartphone } from "lucide-react";
+import { Apple, Check, MapPin, Play, Search, ShieldCheck } from "lucide-react";
 import { CategoryIcon } from "@/components/categories/category-icon";
 import { LogoMark } from "@/components/layout/logo";
 import { Container } from "@/components/ui/container";
 import { HOME_TEXT } from "@/lib/constants";
+import { cn } from "@/lib/utils";
 import type { Category } from "@/types";
 
 /**
@@ -14,29 +15,30 @@ import type { Category } from "@/types";
 export function AppPromo({ categories }: { categories: readonly Category[] }) {
   const t = HOME_TEXT.app;
   return (
-    <section id="get-the-app" aria-labelledby="app-title" className="scroll-mt-20 py-14 lg:py-20">
+    <section id="get-the-app" aria-labelledby="app-title" className="scroll-mt-20 pt-6 pb-12 lg:pt-10 lg:pb-16">
       <Container>
-        <div className="relative overflow-hidden rounded-2xl bg-navy px-6 py-10 sm:px-10 lg:px-14 lg:py-0">
-          <div aria-hidden="true" className="absolute -top-24 -left-24 size-96 rounded-full bg-green/50 blur-3xl" />
+        <div className="relative overflow-hidden rounded-2xl bg-linear-to-r from-green to-green-hover px-6 py-10 sm:px-10 lg:overflow-visible lg:px-12 lg:py-0">
+          <Wave />
+          <div className="relative grid items-center gap-8 lg:grid-cols-[300px_minmax(0,1fr)_auto] lg:gap-10">
+            <PhonePreviews categories={categories} />
 
-          <div className="relative grid items-center gap-10 lg:grid-cols-[280px_minmax(0,1fr)_auto] lg:gap-12">
-            <PhonePreview categories={categories} />
-
-            <div className="flex flex-col gap-4 lg:py-12">
-              <h2 id="app-title" className="text-h2 text-white">
+            <div className="flex flex-col gap-3 lg:py-10">
+              <h2 id="app-title" className="text-h3 font-extrabold text-white lg:text-[2rem]">
                 {t.title}
               </h2>
-              <p className="text-body-lg text-white/85">{t.description}</p>
-              <ul className="mt-2 flex flex-wrap gap-3">
-                <StoreBadge icon={<Play />} store={t.googlePlay} />
-                <StoreBadge icon={<Smartphone />} store={t.appStore} />
+              <p className="max-w-md text-body-lg text-white">{t.description}</p>
+              <ul aria-label={t.storesLabel} className="mt-3 flex flex-wrap gap-3">
+                <StoreBadge icon={<Play className="fill-current" />} store={t.googlePlay} />
+                <StoreBadge icon={<Apple />} store={t.appStore} />
               </ul>
             </div>
 
-            <ul className="flex flex-col gap-4 lg:py-12">
+            <ul aria-label={t.benefitsLabel} className="flex flex-col gap-4 lg:py-10 lg:pr-4">
               {t.benefits.map((b) => (
-                <li key={b} className="flex items-center gap-3 font-semibold text-white">
-                  <CircleCheck aria-hidden="true" className="size-6 shrink-0 text-accent" />
+                <li key={b} className="flex items-center gap-3 text-body-lg font-semibold text-white">
+                  <span aria-hidden="true" className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-white">
+                    <Check className="size-4 text-green" strokeWidth={3} />
+                  </span>
                   {b}
                 </li>
               ))}
@@ -48,55 +50,99 @@ export function AppPromo({ categories }: { categories: readonly Category[] }) {
   );
 }
 
+/** Not a link: the apps are not published yet. */
 function StoreBadge({ icon, store }: { icon: ReactNode; store: string }) {
   return (
-    <li className="inline-flex min-h-14 items-center gap-3 rounded-control border border-white/30 bg-white/10 px-4 py-2 text-white">
-      <span aria-hidden="true" className="[&_svg]:size-6">
+    <li className="inline-flex min-h-14 items-center gap-3 rounded-control bg-text px-4 py-2 text-white ring-1 ring-white/25">
+      <span aria-hidden="true" className="[&_svg]:size-7">
         {icon}
       </span>
       <span className="flex flex-col leading-tight">
-        <span className="text-caption text-white/80">{HOME_TEXT.app.comingSoon}</span>
-        <span className="text-body font-bold">{store}</span>
+        <span className="text-caption text-white/85">{HOME_TEXT.app.comingSoon}</span>
+        <span className="text-body-lg font-bold">{store}</span>
       </span>
     </li>
   );
 }
 
-/** A simple drawn preview of the app. Decorative, so hidden from screen readers. */
-function PhonePreview({ categories }: { categories: readonly Category[] }) {
+/** White sweep in the bottom-right corner, as in the brand design. Decorative. */
+function Wave() {
   return (
-    <div aria-hidden="true" className="hidden justify-center md:flex lg:-mb-10 lg:self-end lg:pt-8">
-      <div className="w-56 rotate-[-6deg] rounded-[2.25rem] border-[7px] border-text bg-text shadow-lg">
-        <div className="flex h-[400px] flex-col gap-3 overflow-hidden rounded-[1.75rem] bg-background p-4">
-          <div className="mx-auto h-1.5 w-14 rounded-full bg-border" />
-          <div className="flex items-center gap-2">
-            <LogoMark className="size-7" />
-            <span className="text-caption font-extrabold text-navy">Digital Workers</span>
-          </div>
-          <div className="flex h-9 items-center gap-2 rounded-full border border-border bg-surface px-3 text-muted">
-            <Search className="size-3.5" />
-            <span className="h-1.5 w-20 rounded-full bg-border" />
-          </div>
-          <div className="grid grid-cols-4 gap-2">
-            {categories.slice(0, 4).map((c) => (
-              <span
-                key={c.slug}
-                className="flex aspect-square items-center justify-center rounded-xl bg-green-50 text-green"
-              >
-                <CategoryIcon slug={c.slug} className="size-4" />
-              </span>
-            ))}
-          </div>
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center gap-3 rounded-xl border border-border bg-surface p-2">
-              <span className="size-10 shrink-0 rounded-lg bg-green-100" />
-              <span className="flex flex-1 flex-col gap-1.5">
-                <span className="h-1.5 w-3/4 rounded-full bg-navy/70" />
-                <span className="h-1.5 w-1/2 rounded-full bg-border" />
-              </span>
-            </div>
+    <svg
+      viewBox="0 0 400 120"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      focusable="false"
+      className="pointer-events-none absolute right-0 bottom-0 h-24 w-2/3 text-white lg:h-28 lg:w-1/2"
+    >
+      <path d="M0 120C150 110 300 80 400 0V120Z" className="fill-current opacity-10" />
+      <path d="M90 118C220 104 330 70 398 18" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Two drawn phones previewing the app. Decorative, so hidden from screen readers. */
+function PhonePreviews({ categories }: { categories: readonly Category[] }) {
+  return (
+    <div aria-hidden="true" className="relative mx-auto hidden h-[300px] w-[300px] md:block lg:-mt-12 lg:mb-0 lg:h-[330px]">
+      <Phone className="absolute top-0 left-0 -rotate-[10deg]">
+        <div className="flex items-center gap-1.5">
+          <LogoMark className="size-6" />
+          <span className="text-[0.625rem] leading-none font-extrabold text-navy">
+            Digital
+            <br />
+            Workers
+          </span>
+        </div>
+        <div className="flex h-6 items-center gap-1.5 rounded-full border border-border bg-surface px-2 text-muted">
+          <Search className="size-3" />
+          <span className="h-1 w-14 rounded-full bg-border" />
+        </div>
+        <div className="grid grid-cols-4 gap-1">
+          {categories.slice(0, 4).map((c) => (
+            <span key={c.slug} className="flex aspect-square items-center justify-center rounded-md bg-green-50 text-green">
+              <CategoryIcon slug={c.slug} className="size-3.5" />
+            </span>
           ))}
         </div>
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex items-center gap-2 rounded-lg border border-border bg-surface p-1.5">
+            <span className="size-7 shrink-0 rounded-md bg-green-100" />
+            <span className="flex flex-1 flex-col gap-1">
+              <span className="h-1 w-3/4 rounded-full bg-navy/70" />
+              <span className="h-1 w-1/2 rounded-full bg-border" />
+            </span>
+          </div>
+        ))}
+      </Phone>
+
+      <Phone className="absolute top-10 right-0 rotate-[6deg]">
+        <div className="h-20 rounded-lg bg-green-100" />
+        <div className="flex items-center justify-between">
+          <span className="h-1.5 w-16 rounded-full bg-navy/80" />
+          <span className="inline-flex items-center gap-0.5 rounded-full bg-green-100 px-1.5 py-0.5 text-[0.5rem] font-bold text-green-700">
+            <ShieldCheck className="size-2.5" />
+            Verified
+          </span>
+        </div>
+        <span className="flex items-center gap-1 text-muted">
+          <MapPin className="size-2.5 text-green" />
+          <span className="h-1 w-12 rounded-full bg-border" />
+        </span>
+        <span className="h-1 w-full rounded-full bg-border" />
+        <span className="h-1 w-5/6 rounded-full bg-border" />
+        <span className="mt-auto h-6 rounded-md bg-green" />
+      </Phone>
+    </div>
+  );
+}
+
+function Phone({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={cn("w-[150px] rounded-[1.75rem] border-[5px] border-text bg-text shadow-lg", className)}>
+      <div className="flex h-[280px] flex-col gap-2 overflow-hidden rounded-[1.35rem] bg-background p-2.5">
+        <div className="mx-auto h-1 w-10 rounded-full bg-border" />
+        {children}
       </div>
     </div>
   );

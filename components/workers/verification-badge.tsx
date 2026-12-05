@@ -11,10 +11,16 @@ const config: Record<VerificationStatus, { tone: BadgeTone; Icon: typeof ShieldC
 };
 
 /** Icon plus text label: status is never shown by colour alone. */
-export function VerificationBadge({ status }: { status: VerificationStatus }) {
+export function VerificationBadge({
+  status,
+  className,
+}: {
+  status: VerificationStatus;
+  className?: string;
+}) {
   const { tone, Icon } = config[status];
   return (
-    <Badge tone={tone} icon={<Icon />}>
+    <Badge tone={tone} icon={<Icon />} className={className}>
       {UI_TEXT.verification[status]}
     </Badge>
   );

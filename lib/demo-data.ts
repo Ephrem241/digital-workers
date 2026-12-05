@@ -276,23 +276,34 @@ export const DEMO_WORKER_PROFILES: readonly WorkerProfile[] = DEMO_WORKERS.map((
   return { ...w, ...details };
 });
 
+/*
+ * Demo testimonials: invented quotes and ratings, shown only in development
+ * and always marked as demo. Photos are Unsplash stock models (Unsplash
+ * License), credited in supabase/seed/README.md; not real customers.
+ */
 export const DEMO_TESTIMONIALS: readonly Testimonial[] = [
   {
     id: "demo-t1",
     quote: "Digital Workers helped me find a reliable nanny for my child. The process was easy.",
     author: "Fitsum A.",
+    photoUrl: "/images/demo/testimonial-fitsum-a.jpg",
+    rating: 5,
     isDemo: true,
   },
   {
     id: "demo-t2",
     quote: "I found a driver quickly and could see his experience before paying for the contact.",
-    author: "Hana K.",
+    author: "Daniel K.",
+    photoUrl: "/images/demo/testimonial-daniel-k.jpg",
+    rating: 5,
     isDemo: true,
   },
   {
     id: "demo-t3",
     quote: "Simple and clear. I only paid for the one contact I needed.",
-    author: "Yonas D.",
+    author: "Selam D.",
+    photoUrl: "/images/demo/testimonial-selam-d.jpg",
+    rating: 5,
     isDemo: true,
   },
 ];

@@ -18,7 +18,7 @@ export function WorkerSearchForm({ className }: { className?: string }) {
       role="search"
       aria-label={t.formLabel}
       className={cn(
-        "flex flex-col gap-2 rounded-card border border-border bg-surface p-2 shadow-md sm:flex-row sm:items-center sm:gap-0 sm:rounded-full sm:pl-2",
+        "flex flex-col gap-2 rounded-card border border-border/70 bg-surface p-2 shadow-lg sm:flex-row sm:items-center sm:gap-0 sm:rounded-full sm:pl-2",
         className,
       )}
     >
@@ -36,7 +36,7 @@ export function WorkerSearchForm({ className }: { className?: string }) {
         />
       </div>
       <span aria-hidden="true" className="hidden h-8 w-px bg-border sm:block" />
-      <div className="sm:w-52">
+      <div className="sm:w-48">
         <Select
           id="hero-search-location"
           name="location"
@@ -48,7 +48,7 @@ export function WorkerSearchForm({ className }: { className?: string }) {
           className="border-transparent shadow-none sm:rounded-full"
         />
       </div>
-      <Button type="submit" size="lg" className="sm:rounded-full sm:px-8">
+      <Button type="submit" size="lg" className="sm:rounded-full sm:px-6">
         {t.submit}
       </Button>
     </Form>

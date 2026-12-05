@@ -46,6 +46,10 @@ export type Testimonial = {
   id: string;
   quote: string;
   author: string;
+  /** Customer photo, only with their permission. Null shows initials. */
+  photoUrl: string | null;
+  /** 1–5 stars as given by the customer, or null when they gave none. */
+  rating: number | null;
   isDemo: boolean;
 };
 

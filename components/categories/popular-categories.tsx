@@ -8,17 +8,18 @@ export function PopularCategories({ categories }: { categories: readonly Categor
   const t = HOME_TEXT.categories;
   if (categories.length === 0) return null;
   return (
-    <section aria-labelledby="categories-title" className="py-14 lg:py-20">
+    <section aria-labelledby="categories-title" className="py-12 lg:py-16">
       <Container className="flex flex-col gap-8">
         <SectionHeading
           id="categories-title"
           title={t.title}
           description={t.description}
           align="center"
+          rules
         />
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 xl:grid-cols-8">
           {categories.map((c) => (
-            <li key={c.slug} className="grid">
+            <li key={c.slug}>
               <CategoryCard slug={c.slug} name={c.name} href={ROUTES.browseCategory(c.slug)} />
             </li>
           ))}

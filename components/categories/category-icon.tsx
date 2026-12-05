@@ -1,12 +1,13 @@
 import {
   Baby,
-  BookOpen,
+  Bike,
   Briefcase,
-  Car,
+  CarFront,
   ChefHat,
+  GraduationCap,
   HeartHandshake,
   House,
-  Truck,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 
@@ -16,13 +17,13 @@ import {
  */
 const icons: Record<string, LucideIcon> = {
   nannies: Baby,
-  drivers: Car,
-  "delivery-workers": Truck,
+  drivers: CarFront,
+  "delivery-workers": Bike,
   houseworkers: House,
   chefs: ChefHat,
-  tutors: BookOpen,
+  tutors: GraduationCap,
   caregivers: HeartHandshake,
-  "other-professionals": Briefcase,
+  "other-professionals": Wrench,
 };
 
 export function CategoryIcon({ slug, className }: { slug: string; className?: string }) {
