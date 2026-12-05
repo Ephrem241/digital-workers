@@ -13,6 +13,10 @@ function workerPhotoPatterns(): URL[] {
 
 const nextConfig: NextConfig = {
   images: {
+    // Served as-is, without Vercel image optimisation: the Hobby plan's
+    // optimisation quota ran out and every /_next/image request returned 402.
+    // Photos are already cropped and small (under 300 KB).
+    unoptimized: true,
     remotePatterns: workerPhotoPatterns(),
   },
   experimental: {
