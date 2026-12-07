@@ -68,7 +68,7 @@ async function BrowseContent({ searchParams }: BrowsePageProps) {
   return (
     <div className="grid gap-6 lg:grid-cols-[18rem_1fr] lg:items-start lg:gap-8">
       {/* Remount when the URL changes so the form shows the current filters. */}
-      <BrowseFilters key={browseHref(params)} params={params} categories={categories} />
+      <BrowseFilters key={browseHref(params)} params={params} />
       <WorkerResults result={result} params={params} categories={categories} />
     </div>
   );
