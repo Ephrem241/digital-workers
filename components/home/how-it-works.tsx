@@ -1,43 +1,53 @@
-import { ChevronRight, CreditCard, Phone, Search } from "lucide-react";
+import { ChevronRight, Handshake, LockKeyhole, Search } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { HOME_TEXT } from "@/lib/constants";
 
-const icons = [Search, CreditCard, Phone] as const;
+const icons = [Search, LockKeyhole, Handshake] as const;
 
+/*
+ * Phones and tablets: the three steps side by side in one row, each with its
+ * number on top and chevrons between them, as in the approved mobile design.
+ * The step descriptions appear from lg up, where the steps have room.
+ */
 export function HowItWorks() {
   const t = HOME_TEXT.howItWorks;
   return (
-    <section id="how-it-works" aria-labelledby="how-title" className="scroll-mt-20 pb-10 sm:pb-12 lg:pb-16">
-      <Container className="flex flex-col gap-5 sm:gap-8 lg:gap-10">
+    <section id="how-it-works" aria-labelledby="how-title" className="scroll-mt-20 pb-8 sm:pb-12 lg:pb-16">
+      <Container className="flex flex-col gap-4 sm:gap-8 lg:gap-10">
         <SectionHeading id="how-title" title={t.title} align="center" rules />
-        {/* Phones and tablets: one card, steps joined by a line. From lg up: three columns. */}
-        <ol className="grid rounded-card bg-surface p-5 shadow-md ring-1 ring-border/60 sm:p-6 lg:grid-cols-3 lg:gap-4 lg:bg-transparent lg:p-0 lg:shadow-none lg:ring-0">
+        <ol className="grid grid-cols-3 gap-2 sm:gap-4">
           {t.steps.map((step, i) => {
             const Icon = icons[i];
             return (
-              <li key={step.title} className="relative flex items-start gap-4 pb-6 last:pb-0 lg:justify-center lg:pr-8 lg:pb-0">
+              <li
+                key={step.title}
+                className="relative flex flex-col items-center gap-2 px-1 text-center sm:gap-3 lg:px-6"
+              >
                 <span
                   aria-hidden="true"
-                  className="mt-1 inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-green text-body font-extrabold text-white"
+                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-green text-small font-extrabold text-white sm:size-9 sm:text-body"
                 >
                   {i + 1}
                 </span>
-                <Icon aria-hidden="true" className="mt-1.5 size-7 shrink-0 text-navy sm:mt-1 sm:size-9" strokeWidth={2.25} />
-                <div className="flex min-w-0 flex-col gap-1 lg:max-w-56">
-                  <h3 className="text-body font-bold text-navy">{step.title}</h3>
-                  <p className="text-small text-muted">{step.text}</p>
-                </div>
-                {i < t.steps.length - 1 && (
+                <div className="flex flex-col items-center gap-2 sm:flex-row sm:gap-3 sm:text-left">
                   <span
                     aria-hidden="true"
-                    className="absolute top-11 bottom-1 left-[17px] w-0.5 rounded-full bg-green-100 lg:hidden"
-                  />
-                )}
+                    className={
+                      i === 0
+                        ? "inline-flex size-10 shrink-0 items-center justify-center text-green"
+                        : "inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-green text-white"
+                    }
+                  >
+                    <Icon className={i === 0 ? "size-8" : "size-5"} strokeWidth={2.5} />
+                  </span>
+                  <h3 className="text-small leading-tight font-bold text-navy sm:text-body">{step.title}</h3>
+                </div>
+                <p className="hidden max-w-60 text-small text-muted lg:block">{step.text}</p>
                 {i < t.steps.length - 1 && (
                   <ChevronRight
                     aria-hidden="true"
-                    className="absolute top-3 right-0 hidden size-6 text-navy lg:block"
+                    className="absolute top-12 -right-2.5 size-5 text-muted sm:top-14 sm:-right-3 sm:size-6"
                   />
                 )}
               </li>

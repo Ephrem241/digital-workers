@@ -8,14 +8,16 @@ import { HOME_TEXT } from "./constants.ts";
  * Trust indicators under the hero search. Every item is true: the first is
  * the real number of verified public workers when there are any; otherwise
  * only factual statements about how the platform works. Never an invented
- * number.
+ * number. `short` gives the same statements in fewer words, for phones.
  */
-export function heroTrustItems(verifiedCount: number | null): readonly string[] {
+export function heroTrustItems(verifiedCount: number | null, { short = false } = {}): readonly string[] {
   const t = HOME_TEXT.hero;
+  const items = short ? t.trustShort : t.trust;
   if (verifiedCount === null || !Number.isSafeInteger(verifiedCount) || verifiedCount <= 0) {
-    return t.trust;
+    return items;
   }
-  return [t.verifiedCount(verifiedCount), ...t.trust.slice(1)];
+  const count = short ? t.verifiedCountShort(verifiedCount) : t.verifiedCount(verifiedCount);
+  return [count, ...items.slice(1)];
 }
 
 /** A whole star rating from 1 to 5, or null if the value is not one. */

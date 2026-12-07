@@ -20,6 +20,18 @@ test("hero trust items never show zero, negative or unknown counts", () => {
   }
 });
 
+test("short hero trust items say the same things in fewer words", () => {
+  assert.deepEqual(heroTrustItems(12, { short: true }), [
+    "12 Verified Workers",
+    ...HOME_TEXT.hero.trustShort.slice(1),
+  ]);
+  assert.equal(heroTrustItems(1, { short: true })[0], "1 Verified Worker");
+  assert.equal(heroTrustItems(12, { short: true }).length, heroTrustItems(12).length);
+  for (const n of [null, 0, -3, 2.5]) {
+    assert.deepEqual(heroTrustItems(n, { short: true }), HOME_TEXT.hero.trustShort);
+  }
+});
+
 test("star ratings accept whole numbers from 1 to 5 only", () => {
   assert.equal(starRating(5), 5);
   assert.equal(starRating(1), 1);

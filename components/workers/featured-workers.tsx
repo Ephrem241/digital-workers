@@ -13,12 +13,13 @@ export function FeaturedWorkers({ workers }: { workers: readonly WorkerSummary[]
   const t = HOME_TEXT.featured;
 
   return (
-    <section aria-labelledby="featured-title" className="pb-12 sm:pb-14 lg:pb-20">
-      <Container className="flex flex-col gap-5 sm:gap-6">
+    <section aria-labelledby="featured-title" className="pb-8 sm:pb-14 lg:pb-20">
+      <Container className="flex flex-col gap-3 sm:gap-6">
         <SectionHeading
           id="featured-title"
           title={t.title}
           description={t.description}
+          descriptionClassName="max-sm:hidden"
           size="md"
           action={
             <div className="hidden sm:block">
@@ -35,24 +36,17 @@ export function FeaturedWorkers({ workers }: { workers: readonly WorkerSummary[]
           }
         />
         {workers.some((w) => w.isDemo) && <DemoNote />}
-        <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 lg:gap-5">
+        {/*
+         * Phones: one card at a time in a row that scrolls sideways (the next
+         * card peeks in), as in the approved design. From sm up: a grid.
+         */}
+        <ul className="relative -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-3 [scrollbar-width:none] sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:p-0 lg:grid-cols-4 lg:gap-5 [&::-webkit-scrollbar]:hidden">
           {workers.map((w) => (
-            <li key={w.id} className="grid">
+            <li key={w.id} className="grid w-[93%] shrink-0 snap-start sm:w-auto">
               <WorkerCard worker={w} layout="row" />
             </li>
           ))}
         </ul>
-        {/* Phones: the "view all" action comes after the list, full width. */}
-        <ButtonLink
-          href={ROUTES.browse}
-          variant="outline"
-          size="lg"
-          fullWidth
-          className="sm:hidden"
-          trailingIcon={<ArrowRight aria-hidden="true" className="size-4" />}
-        >
-          {t.viewAll}
-        </ButtonLink>
       </Container>
     </section>
   );

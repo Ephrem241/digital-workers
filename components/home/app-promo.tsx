@@ -15,19 +15,36 @@ import type { Category } from "@/types";
 export function AppPromo({ categories }: { categories: readonly Category[] }) {
   const t = HOME_TEXT.app;
   return (
-    <section id="get-the-app" aria-labelledby="app-title" className="scroll-mt-20 pt-2 pb-10 sm:pt-6 sm:pb-12 lg:pt-10 lg:pb-16">
+    <section
+      id="get-the-app"
+      aria-labelledby="app-title"
+      className="scroll-mt-20 pt-2 pb-10 sm:pt-6 sm:pb-12 lg:pt-10 lg:pb-16"
+    >
       <Container>
-        <div className="relative overflow-hidden rounded-card bg-linear-to-r from-green to-green-hover px-5 py-7 sm:rounded-2xl sm:px-10 sm:py-10 lg:overflow-visible lg:px-12 lg:py-0">
+        {/* Phones: the darker navy-to-green card of the approved mobile design. */}
+        <div className="relative overflow-hidden rounded-card bg-linear-to-r from-green to-green-hover px-4 pt-5 pb-4 max-sm:bg-linear-to-br max-sm:from-navy max-sm:to-green-hover sm:rounded-2xl sm:px-10 sm:py-10 lg:overflow-visible lg:px-12 lg:py-0">
           <Wave />
-          <div className="relative grid items-center gap-5 sm:gap-8 lg:grid-cols-[300px_minmax(0,1fr)_auto] lg:gap-10">
+          {/*
+           * Phones: a two-column grid (drawn phones | title and text) with the
+           * store badges across both columns below. The text column uses
+           * display:contents there so its parts can join that grid.
+           */}
+          <div className="relative grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 sm:grid-cols-1 sm:gap-8 lg:grid-cols-[300px_minmax(0,1fr)_auto] lg:gap-10">
+            <SmallPhonePreviews categories={categories} />
             <PhonePreviews categories={categories} />
 
-            <div className="flex flex-col gap-2 sm:gap-3 lg:py-10">
-              <h2 id="app-title" className="text-h3 font-extrabold text-white max-sm:text-h4 lg:text-[2rem]">
+            <div className="max-sm:contents sm:flex sm:flex-col sm:gap-3 lg:py-10">
+              <h2
+                id="app-title"
+                className="self-end text-h4 leading-tight font-extrabold text-white sm:self-auto sm:text-h3 lg:text-[2rem]"
+              >
                 {t.title}
               </h2>
-              <p className="max-w-md text-body text-white sm:text-body-lg">{t.description}</p>
-              <ul aria-label={t.storesLabel} className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
+              <p className="max-w-md self-start text-small text-white sm:self-auto sm:text-body-lg">{t.description}</p>
+              <ul
+                aria-label={t.storesLabel}
+                className="col-span-2 mt-2 grid grid-cols-2 gap-2 sm:mt-3 sm:flex sm:flex-wrap sm:gap-3"
+              >
                 <StoreBadge icon={<Play className="fill-current" />} store={t.googlePlay} />
                 <StoreBadge icon={<Apple />} store={t.appStore} />
               </ul>
@@ -35,11 +52,17 @@ export function AppPromo({ categories }: { categories: readonly Category[] }) {
 
             <ul
               aria-label={t.benefitsLabel}
-              className="flex flex-wrap gap-x-4 gap-y-2 sm:flex-col sm:flex-nowrap sm:gap-4 lg:py-10 lg:pr-4"
+              className="hidden flex-wrap sm:flex gap-x-4 gap-y-2 sm:flex-col sm:flex-nowrap sm:gap-4 lg:py-10 lg:pr-4"
             >
               {t.benefits.map((b) => (
-                <li key={b} className="flex items-center gap-2 text-small font-semibold text-white sm:gap-3 sm:text-body-lg">
-                  <span aria-hidden="true" className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-white sm:size-6">
+                <li
+                  key={b}
+                  className="flex items-center gap-2 text-small font-semibold text-white sm:gap-3 sm:text-body-lg"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-white sm:size-6"
+                  >
                     <Check className="size-3.5 text-green sm:size-4" strokeWidth={3} />
                   </span>
                   {b}
@@ -87,7 +110,29 @@ function Wave() {
 /** Two drawn phones previewing the app. Decorative, so hidden from screen readers. */
 function PhonePreviews({ categories }: { categories: readonly Category[] }) {
   return (
-    <div aria-hidden="true" className="relative mx-auto hidden h-[300px] w-[300px] md:block lg:-mt-12 lg:mb-0 lg:h-[330px]">
+    <div
+      aria-hidden="true"
+      className="relative mx-auto hidden h-[300px] w-[300px] md:block lg:-mt-12 lg:mb-0 lg:h-[330px]"
+    >
+      <PhonePair categories={categories} />
+    </div>
+  );
+}
+
+/** Phones: the same drawing at 40% scale, beside the title. Decorative. */
+function SmallPhonePreviews({ categories }: { categories: readonly Category[] }) {
+  return (
+    <div aria-hidden="true" className="relative row-span-2 h-[132px] w-[120px] sm:hidden">
+      <div className="absolute top-0 left-0 h-[330px] w-[300px] origin-top-left scale-[0.4]">
+        <PhonePair categories={categories} />
+      </div>
+    </div>
+  );
+}
+
+function PhonePair({ categories }: { categories: readonly Category[] }) {
+  return (
+    <>
       <Phone className="absolute top-0 left-0 -rotate-[10deg]">
         <div className="flex items-center gap-1.5">
           <LogoMark className="size-6" />
@@ -103,7 +148,10 @@ function PhonePreviews({ categories }: { categories: readonly Category[] }) {
         </div>
         <div className="grid grid-cols-4 gap-1">
           {categories.slice(0, 4).map((c) => (
-            <span key={c.slug} className="flex aspect-square items-center justify-center rounded-md bg-green-50 text-green">
+            <span
+              key={c.slug}
+              className="flex aspect-square items-center justify-center rounded-md bg-green-50 text-green"
+            >
               <CategoryIcon slug={c.slug} className="size-3.5" />
             </span>
           ))}
@@ -136,7 +184,7 @@ function PhonePreviews({ categories }: { categories: readonly Category[] }) {
         <span className="h-1 w-5/6 rounded-full bg-border" />
         <span className="mt-auto h-6 rounded-md bg-green" />
       </Phone>
-    </div>
+    </>
   );
 }
 

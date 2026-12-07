@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils";
 export type SectionHeadingProps = {
   title: string;
   description?: string;
+  /** Extra classes for the description, for example to hide it on phones. */
+  descriptionClassName?: string;
   /** Heading level; defaults to h2 so pages keep one h1. */
   as?: "h2" | "h3";
   align?: "left" | "center";
@@ -25,6 +27,7 @@ export type SectionHeadingProps = {
 export function SectionHeading({
   title,
   description,
+  descriptionClassName,
   as: Tag = "h2",
   align = "left",
   centerFrom = "base",
@@ -37,7 +40,13 @@ export function SectionHeading({
   const centred = align === "center";
   const centredLg = centred && centerFrom === "lg";
   const headingSize =
-    size === "md" ? "text-h3 font-bold" : Tag === "h3" ? "text-h3" : centredLg ? "text-h3 font-bold lg:text-h2" : "text-h2";
+    size === "md"
+      ? "text-h3 font-bold"
+      : Tag === "h3"
+        ? "text-h3"
+        : centredLg
+          ? "text-h3 font-bold lg:text-h2"
+          : "text-h2";
   const heading = (
     <Tag id={id} className={headingSize}>
       {title}
@@ -64,15 +73,17 @@ export function SectionHeading({
       >
         {rules && centred ? (
           <div className="flex items-center gap-4 sm:gap-6">
-            <Rule side="left" from={centredLg ? "lg" : "sm"} />
+            <Rule side="left" from={centredLg ? "lg" : "base"} />
             {heading}
-            <Rule side="right" from={centredLg ? "lg" : "sm"} />
+            <Rule side="right" from={centredLg ? "lg" : "base"} />
           </div>
         ) : (
           heading
         )}
         {description && (
-          <p className={cn(size === "lg" ? "text-body-lg" : "text-body", "text-muted")}>{description}</p>
+          <p className={cn(size === "lg" ? "text-body-lg" : "text-body", "text-muted", descriptionClassName)}>
+            {description}
+          </p>
         )}
       </div>
       {action}
@@ -81,13 +92,13 @@ export function SectionHeading({
 }
 
 /** A thin line that fades out away from the title. Decorative. */
-function Rule({ side, from }: { side: "left" | "right"; from: "sm" | "lg" }) {
+function Rule({ side, from }: { side: "left" | "right"; from: "base" | "lg" }) {
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "hidden h-0.5 w-16 rounded-full md:w-28",
-        from === "lg" ? "lg:block" : "sm:block",
+        "h-0.5 w-10 shrink-0 rounded-full sm:w-16 md:w-28",
+        from === "lg" ? "hidden lg:block" : "block",
         side === "left" ? "bg-linear-to-l from-green to-transparent" : "bg-linear-to-r from-green to-transparent",
       )}
     />
