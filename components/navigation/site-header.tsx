@@ -7,6 +7,7 @@ import { NAV_TEXT, ROUTES } from "@/lib/constants";
 import { getSessionSummary } from "@/lib/services/auth";
 import { cn } from "@/lib/utils";
 import { MobileMenu } from "./mobile-menu";
+import { MobileTabBar } from "./mobile-tab-bar";
 
 export type SiteHeaderProps = {
   /** href of the current page, to mark it in the navigation. */
@@ -15,46 +16,49 @@ export type SiteHeaderProps = {
 
 export function SiteHeader({ currentHref = ROUTES.home }: SiteHeaderProps) {
   return (
-    <header className="sticky top-0 z-40 border-b border-border/70 bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/85">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-navy focus:px-4 focus:py-3 focus:font-semibold focus:text-white"
-      >
-        {NAV_TEXT.skipToContent}
-      </a>
-      <div className="relative mx-auto flex h-16 w-full max-w-content items-center justify-between gap-4 px-4 md:px-6 lg:h-18 lg:gap-6 lg:px-10">
-        <Logo href={ROUTES.home} />
+    <>
+      <header className="sticky top-0 z-40 lg:border-b lg:border-border/70 bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/85">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-navy focus:px-4 focus:py-3 focus:font-semibold focus:text-white"
+        >
+          {NAV_TEXT.skipToContent}
+        </a>
+        <div className="relative mx-auto flex h-16 w-full max-w-content items-center justify-between gap-4 px-4 md:px-6 lg:h-18 lg:gap-6 lg:px-10">
+          <Logo href={ROUTES.home} />
 
-        <nav aria-label={NAV_TEXT.primaryLabel} className="hidden lg:block">
-          <ul className="flex items-center gap-1">
-            {NAV_TEXT.links.map((link) => {
-              const current = link.href === currentHref;
-              return (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    aria-current={current ? "page" : undefined}
-                    className={cn(
-                      "relative inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold transition-colors hover:text-green",
-                      current
-                        ? "text-green after:absolute after:inset-x-3 after:bottom-1 after:h-0.5 after:rounded-full after:bg-green"
-                        : "text-navy",
-                    )}
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+          <nav aria-label={NAV_TEXT.primaryLabel} className="hidden lg:block">
+            <ul className="flex items-center gap-1">
+              {NAV_TEXT.links.map((link) => {
+                const current = link.href === currentHref;
+                return (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      aria-current={current ? "page" : undefined}
+                      className={cn(
+                        "relative inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold transition-colors hover:text-green",
+                        current
+                          ? "text-green after:absolute after:inset-x-3 after:bottom-1 after:h-0.5 after:rounded-full after:bg-green"
+                          : "text-navy",
+                      )}
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
 
-        {/* Reads the session cookie, so it streams in; the rest of the header is static. */}
-        <Suspense fallback={<HeaderAccount signedIn={null} />}>
-          <SessionHeaderAccount />
-        </Suspense>
-      </div>
-    </header>
+          {/* Reads the session cookie, so it streams in; the rest of the header is static. */}
+          <Suspense fallback={<HeaderAccount signedIn={null} />}>
+            <SessionHeaderAccount />
+          </Suspense>
+        </div>
+      </header>
+      <MobileTabBar currentHref={currentHref} />
+    </>
   );
 }
 
@@ -99,16 +103,8 @@ function HeaderAccount({ signedIn }: { signedIn: boolean | null }) {
           </>
         )}
       </div>
+      {/* Phones and tablets: account links live in the bottom tab bar and the menu. */}
       <div className="flex items-center gap-2 lg:hidden">
-        {signedIn !== null && (
-          <Link
-            href={signedIn ? ROUTES.account : ROUTES.login}
-            aria-label={signedIn ? NAV_TEXT.account : NAV_TEXT.login}
-            className="inline-flex size-11 items-center justify-center rounded-full bg-surface-muted text-navy transition-colors hover:bg-green-50 hover:text-green"
-          >
-            <UserRound aria-hidden="true" className="size-5" />
-          </Link>
-        )}
         <MobileMenu signedIn={signedIn} />
       </div>
     </>

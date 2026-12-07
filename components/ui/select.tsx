@@ -15,6 +15,8 @@ export type SelectProps = Omit<ComponentProps<"select">, "id" | "children"> & {
   /** Decorative icon shown inside the field on the left (for example MapPin). */
   icon?: ReactNode;
   error?: string;
+  /** Tighter padding and smaller text on phones, for fields packed into one row. */
+  compact?: boolean;
 };
 
 /** Native select: keyboard, screen reader and mobile pickers work for free. */
@@ -26,6 +28,7 @@ export function Select({
   placeholder,
   icon,
   error,
+  compact = false,
   className,
   ...props
 }: SelectProps) {
@@ -33,17 +36,17 @@ export function Select({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label
-        htmlFor={id}
-        className={cn("text-small font-medium text-text", hideLabel && "sr-only")}
-      >
+      <label htmlFor={id} className={cn("text-small font-medium text-text", hideLabel && "sr-only")}>
         {label}
       </label>
       <div className="relative">
         {icon && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-green [&_svg]:size-5"
+            className={cn(
+              "pointer-events-none absolute inset-y-0 left-4 flex items-center text-green [&_svg]:size-5",
+              compact && "max-sm:left-3 max-sm:[&_svg]:size-4",
+            )}
           >
             {icon}
           </span>
@@ -56,6 +59,8 @@ export function Select({
             fieldClasses,
             "cursor-pointer appearance-none pr-11 font-medium",
             icon ? "pl-12" : undefined,
+            compact &&
+              (icon ? "max-sm:pr-7 max-sm:pl-9 max-sm:text-small" : "max-sm:pr-7 max-sm:pl-3 max-sm:text-small"),
             className,
           )}
           {...props}
@@ -69,7 +74,10 @@ export function Select({
         </select>
         <ChevronDown
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 text-navy"
+          className={cn(
+            "pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 text-navy",
+            compact && "max-sm:right-2.5 max-sm:size-4",
+          )}
         />
       </div>
       {error && (

@@ -13,7 +13,7 @@ export function SiteFooter() {
     "inline-flex min-h-11 items-center text-small text-white/85 transition-colors hover:text-white sm:min-h-8";
 
   return (
-    <footer className="relative mt-auto overflow-hidden bg-navy text-white">
+    <footer className="relative mt-auto overflow-hidden bg-navy pb-[calc(4rem+env(safe-area-inset-bottom))] text-white lg:pb-0">
       <Skyline />
       <Container className="relative grid grid-cols-2 gap-x-6 gap-y-8 py-10 sm:gap-10 sm:py-12 md:grid-cols-[minmax(0,1.4fr)_1fr_1fr] lg:grid-cols-[minmax(0,1.2fr)_1fr_1fr_minmax(0,1.3fr)] lg:py-14">
         <div className="col-span-2 flex max-w-xs flex-col gap-3 md:col-span-1">

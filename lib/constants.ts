@@ -124,6 +124,14 @@ export const NAV_TEXT = {
   account: "My account",
   openMenu: "Open menu",
   closeMenu: "Close menu",
+  /** Bottom tab bar on phones. */
+  tabsLabel: "Quick navigation",
+  tabs: {
+    home: "Home",
+    search: "Search",
+    contacts: "Contacts",
+    profile: "Profile",
+  },
 } as const;
 
 export const HOME_TEXT = {
@@ -137,19 +145,24 @@ export const HOME_TEXT = {
     // The count comes from the database (see lib/home.ts).
     verifiedCount: (n: number) => `${n} Verified ${n === 1 ? "Professional" : "Professionals"}`,
     trust: ["Profiles Checked by Our Team", "Pay Per Contact", "Unlocked Contacts Stay Yours"],
+    // Shorter wording of the same statements, for the one-row strip on phones.
+    verifiedCountShort: (n: number) => `${n} Verified ${n === 1 ? "Worker" : "Workers"}`,
+    trustShort: ["Checked Profiles", "Pay Per Contact", "Contacts Stay Yours"],
   },
   search: {
     formLabel: "Search for workers",
     professionLabel: "Profession or name",
     professionPlaceholder: "Search for a profession...",
     locationLabel: "Location",
-    locationPlaceholder: "All locations",
+    locationPlaceholder: "All areas",
     submit: "Search",
   },
   categories: {
     title: "Popular Categories",
     description: "Find the right professional for your needs.",
     viewAll: "View all",
+    more: "More",
+    moreLabel: "See all categories",
   },
   featured: {
     title: "Featured Professionals",

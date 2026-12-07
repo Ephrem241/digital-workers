@@ -18,6 +18,8 @@ export type InputProps = Omit<ComponentProps<"input">, "id"> & {
   icon?: ReactNode;
   hint?: string;
   error?: string;
+  /** Tighter padding and smaller text on phones, for fields packed into one row. */
+  compact?: boolean;
 };
 
 export function Input({
@@ -27,6 +29,7 @@ export function Input({
   icon,
   hint,
   error,
+  compact = false,
   className,
   ...props
 }: InputProps) {
@@ -36,17 +39,17 @@ export function Input({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label
-        htmlFor={id}
-        className={cn("text-small font-medium text-text", hideLabel && "sr-only")}
-      >
+      <label htmlFor={id} className={cn("text-small font-medium text-text", hideLabel && "sr-only")}>
         {label}
       </label>
       <div className="relative">
         {icon && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-muted [&_svg]:size-5"
+            className={cn(
+              "pointer-events-none absolute inset-y-0 left-4 flex items-center text-muted [&_svg]:size-5",
+              compact && "max-sm:left-3 max-sm:[&_svg]:size-4",
+            )}
           >
             {icon}
           </span>
@@ -55,7 +58,12 @@ export function Input({
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={cn(fieldClasses, icon ? "pl-12" : undefined, className)}
+          className={cn(
+            fieldClasses,
+            icon ? "pl-12" : undefined,
+            compact && (icon ? "max-sm:pr-2 max-sm:pl-9 max-sm:text-small" : "max-sm:px-3 max-sm:text-small"),
+            className,
+          )}
           {...props}
         />
       </div>

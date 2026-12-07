@@ -10,8 +10,8 @@ import { cn } from "@/lib/utils";
  * Profession + location search. A GET form to /browse, so it works without
  * JavaScript and the filters end up in the URL (?q=...&location=...).
  *
- * Phones: the profession field on its own row, then location and Search side
- * by side, all full width. From sm up: one pill-shaped row.
+ * One pill-shaped row at every width, as in the approved design: profession,
+ * location, then Search. On phones the fields use their compact padding.
  */
 export function WorkerSearchForm({ className }: { className?: string }) {
   const t = HOME_TEXT.search;
@@ -21,11 +21,11 @@ export function WorkerSearchForm({ className }: { className?: string }) {
       role="search"
       aria-label={t.formLabel}
       className={cn(
-        "grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-card border border-border/70 bg-surface p-2 shadow-lg sm:flex sm:flex-row sm:items-center sm:gap-0 sm:rounded-full sm:pl-2",
+        "flex items-center rounded-full border border-border/70 bg-surface p-1.5 shadow-lg sm:p-2",
         className,
       )}
     >
-      <div className="col-span-2 min-w-0 flex-1 border-b border-border sm:border-b-0">
+      <div className="min-w-0 flex-1">
         <Input
           id="hero-search-q"
           name="q"
@@ -35,11 +35,12 @@ export function WorkerSearchForm({ className }: { className?: string }) {
           placeholder={t.professionPlaceholder}
           autoComplete="off"
           icon={<Search />}
-          className="border-transparent shadow-none sm:rounded-full"
+          compact
+          className="text-ellipsis border-transparent shadow-none max-sm:rounded-full sm:rounded-full"
         />
       </div>
-      <span aria-hidden="true" className="hidden h-8 w-px bg-border sm:block" />
-      <div className="min-w-0 sm:w-48">
+      <span aria-hidden="true" className="h-7 w-px shrink-0 bg-border sm:h-8" />
+      <div className="w-[7.75rem] shrink-0 min-[400px]:w-36 sm:w-48">
         <Select
           id="hero-search-location"
           name="location"
@@ -48,10 +49,11 @@ export function WorkerSearchForm({ className }: { className?: string }) {
           placeholder={t.locationPlaceholder}
           options={LOCATIONS}
           icon={<MapPin />}
-          className="border-transparent shadow-none sm:rounded-full"
+          compact
+          className="border-transparent shadow-none max-sm:rounded-full sm:rounded-full"
         />
       </div>
-      <Button type="submit" size="lg" className="sm:rounded-full sm:px-6">
+      <Button type="submit" size="lg" className="shrink-0 rounded-full max-sm:px-4">
         {t.submit}
       </Button>
     </Form>
