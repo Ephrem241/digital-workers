@@ -22,7 +22,7 @@ export function SiteHeader({ currentHref = ROUTES.home }: SiteHeaderProps) {
       >
         {NAV_TEXT.skipToContent}
       </a>
-      <div className="relative mx-auto flex h-18 w-full max-w-content items-center justify-between gap-6 px-4 md:px-6 lg:px-10">
+      <div className="relative mx-auto flex h-16 w-full max-w-content items-center justify-between gap-4 px-4 md:px-6 lg:h-18 lg:gap-6 lg:px-10">
         <Logo href={ROUTES.home} />
 
         <nav aria-label={NAV_TEXT.primaryLabel} className="hidden lg:block">
@@ -99,7 +99,18 @@ function HeaderAccount({ signedIn }: { signedIn: boolean | null }) {
           </>
         )}
       </div>
-      <MobileMenu signedIn={signedIn} />
+      <div className="flex items-center gap-2 lg:hidden">
+        {signedIn !== null && (
+          <Link
+            href={signedIn ? ROUTES.account : ROUTES.login}
+            aria-label={signedIn ? NAV_TEXT.account : NAV_TEXT.login}
+            className="inline-flex size-11 items-center justify-center rounded-full bg-surface-muted text-navy transition-colors hover:bg-green-50 hover:text-green"
+          >
+            <UserRound aria-hidden="true" className="size-5" />
+          </Link>
+        )}
+        <MobileMenu signedIn={signedIn} />
+      </div>
     </>
   );
 }

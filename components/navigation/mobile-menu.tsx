@@ -31,7 +31,7 @@ export function MobileMenu({ signedIn }: { signedIn: boolean | null }) {
         aria-controls={panelId}
         aria-label={open ? NAV_TEXT.closeMenu : NAV_TEXT.openMenu}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex size-11 items-center justify-center rounded-control text-navy hover:bg-surface-muted"
+        className="inline-flex size-11 items-center justify-center rounded-full bg-surface-muted text-navy transition-colors hover:bg-green-50 hover:text-green"
       >
         {open ? <X aria-hidden="true" className="size-6" /> : <Menu aria-hidden="true" className="size-6" />}
       </button>

@@ -149,6 +149,7 @@ export const HOME_TEXT = {
   categories: {
     title: "Popular Categories",
     description: "Find the right professional for your needs.",
+    viewAll: "View all",
   },
   featured: {
     title: "Featured Professionals",

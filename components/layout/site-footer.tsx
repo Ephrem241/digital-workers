@@ -15,8 +15,8 @@ export function SiteFooter() {
   return (
     <footer className="relative mt-auto overflow-hidden bg-navy text-white">
       <Skyline />
-      <Container className="relative grid gap-10 py-12 md:grid-cols-[minmax(0,1.4fr)_1fr_1fr] lg:grid-cols-[minmax(0,1.2fr)_1fr_1fr_minmax(0,1.3fr)] lg:py-14">
-        <div className="flex max-w-xs flex-col gap-3">
+      <Container className="relative grid grid-cols-2 gap-x-6 gap-y-8 py-10 sm:gap-10 sm:py-12 md:grid-cols-[minmax(0,1.4fr)_1fr_1fr] lg:grid-cols-[minmax(0,1.2fr)_1fr_1fr_minmax(0,1.3fr)] lg:py-14">
+        <div className="col-span-2 flex max-w-xs flex-col gap-3 md:col-span-1">
           <Logo theme="dark" href={ROUTES.home} />
           <p className="text-small font-semibold text-white">
             {t.slogan}
@@ -60,7 +60,7 @@ export function SiteFooter() {
       </Container>
 
       <div className="relative border-t border-white/15">
-        <Container className="py-5 text-small text-white/75">
+        <Container className="py-5 text-center text-small text-white/75 sm:text-left">
           <p>
             © {SITE.name}. {t.rights}
           </p>
