@@ -12,15 +12,16 @@ import type { Testimonial } from "@/types";
 export function Testimonials({ items }: { items: readonly Testimonial[] }) {
   if (items.length === 0) return null;
   return (
-    <section aria-labelledby="testimonials-title" className="pb-14 lg:pb-20">
-      <Container className="flex flex-col gap-6">
+    <section aria-labelledby="testimonials-title" className="pb-12 sm:pb-14 lg:pb-20">
+      <Container className="flex flex-col gap-5 sm:gap-6">
         <div className="flex flex-col items-center gap-3">
           <SectionHeading id="testimonials-title" title={HOME_TEXT.testimonials.title} align="center" size="md" />
           {items.some((t) => t.isDemo) && <DemoNote />}
         </div>
-        <ul className="grid gap-4 md:grid-cols-3 lg:gap-6">
+        {/* Phones: cards in one row that scrolls sideways. From lg up: three columns. */}
+        <ul className="relative -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 [scrollbar-width:none] md:-mx-6 md:scroll-px-6 md:px-6 lg:mx-0 lg:grid lg:snap-none lg:grid-cols-3 lg:gap-6 lg:overflow-visible lg:p-0 [&::-webkit-scrollbar]:hidden">
           {items.map((t) => (
-            <li key={t.id} className="grid">
+            <li key={t.id} className="grid w-[85%] max-w-sm shrink-0 snap-start lg:w-auto lg:max-w-none">
               <TestimonialCard item={t} />
             </li>
           ))}
@@ -33,19 +34,19 @@ export function Testimonials({ items }: { items: readonly Testimonial[] }) {
 function TestimonialCard({ item }: { item: Testimonial }) {
   const rating = starRating(item.rating);
   return (
-    <figure className="flex gap-4 rounded-card bg-surface p-5 shadow-md ring-1 ring-border/60">
+    <figure className="flex gap-3 rounded-card bg-surface p-4 shadow-md ring-1 ring-border/60 sm:gap-4 sm:p-5">
       {item.photoUrl ? (
         <Image
           src={item.photoUrl}
           alt=""
           width={64}
           height={64}
-          className="size-16 shrink-0 rounded-full object-cover"
+          className="size-12 shrink-0 rounded-full object-cover sm:size-16"
         />
       ) : (
         <span
           aria-hidden="true"
-          className="inline-flex size-16 shrink-0 items-center justify-center rounded-full bg-green-50 text-h4 font-extrabold text-green"
+          className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-green-50 text-h4 font-extrabold text-green sm:size-16"
         >
           {initials(item.author)}
         </span>

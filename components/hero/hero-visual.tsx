@@ -1,21 +1,26 @@
 import Image from "next/image";
 import { HERO_PHOTO, HOME_TEXT } from "@/lib/constants";
+import { cn } from "@/lib/utils";
 
 /*
  * Large screens: the photo fills the right half of the hero, edge to edge,
- * with a curved left edge traced by a green line. Small screens: a rounded
- * photo under the search. Uses HERO_PHOTO (a licensed stock photo, never a
- * listed worker); without one, a plain navy panel takes its place.
+ * with a curved left edge traced by a green line (HeroVisual). Small screens:
+ * a smaller photo with the same curve, beside the subtitle (HeroMobilePhoto).
+ * Both use HERO_PHOTO (a licensed stock photo, never a listed worker);
+ * without one, a plain navy panel takes its place.
+ *
+ * Images are served unoptimised (next.config.ts), so both components request
+ * the same URL and the browser downloads the photo once.
  */
 
 // One curve for the photo and the green line behind it.
-const curve = "rounded-t-[32px] rounded-b-[32px] lg:rounded-none lg:rounded-l-[48%_60%]";
+const curve = "lg:rounded-l-[48%_60%]";
 
 export function HeroVisual() {
   return (
-    <div className="relative mt-10 aspect-[4/3] w-full sm:aspect-[16/10] lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:aspect-auto lg:w-[42%] xl:w-[50%]">
+    <div className="hidden lg:absolute lg:inset-y-0 lg:right-0 lg:block lg:w-[42%] xl:w-[50%]">
       {/* Green line along the curve: a slightly larger copy of the shape behind the photo. */}
-      <div aria-hidden="true" className={`absolute inset-0 hidden bg-green lg:block lg:-translate-x-2 ${curve}`} />
+      <div aria-hidden="true" className={`absolute inset-0 bg-green lg:-translate-x-2 ${curve}`} />
 
       <figure className={`absolute inset-0 overflow-hidden bg-navy ${curve}`}>
         {HERO_PHOTO && (
@@ -39,6 +44,36 @@ export function HeroVisual() {
           </svg>
           {HERO_PHOTO && <span className="sr-only">{HERO_PHOTO.credit}</span>}
         </figcaption>
+      </figure>
+    </div>
+  );
+}
+
+// Same curve as the desktop photo, sized for a small box.
+const mobileCurve = "rounded-l-[50%_45%]";
+
+/**
+ * Mobile and tablet hero photo. Bleeds to the right edge of the screen (the
+ * caller sets the negative margin) and is hidden from lg up.
+ */
+export function HeroMobilePhoto({ className }: { className?: string }) {
+  return (
+    <div className={cn("relative aspect-square sm:aspect-[4/3]", className)}>
+      <div aria-hidden="true" className={`absolute inset-0 -translate-x-1.5 bg-green ${mobileCurve}`} />
+      <figure className={`absolute inset-0 overflow-hidden bg-navy ${mobileCurve}`}>
+        {HERO_PHOTO && (
+          <>
+            <Image
+              src={HERO_PHOTO.src}
+              alt={HERO_PHOTO.alt}
+              fill
+              sizes="(min-width: 1024px) 1px, 50vw"
+              // Keeps both faces (the baby and the woman) in the square crop.
+              className="object-cover object-[64%_center]"
+            />
+            <figcaption className="sr-only">{HERO_PHOTO.credit}</figcaption>
+          </>
+        )}
       </figure>
     </div>
   );

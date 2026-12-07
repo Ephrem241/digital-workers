@@ -7,6 +7,11 @@ export type SectionHeadingProps = {
   /** Heading level; defaults to h2 so pages keep one h1. */
   as?: "h2" | "h3";
   align?: "left" | "center";
+  /**
+   * With align="center": "lg" keeps the heading left-aligned, with the action
+   * beside it, below the lg breakpoint, and centres it from lg up.
+   */
+  centerFrom?: "base" | "lg";
   /** "lg" is the H2 scale; "md" the H3 scale, for denser sections. */
   size?: "lg" | "md";
   /** Decorative lines either side of a centred title. */
@@ -22,6 +27,7 @@ export function SectionHeading({
   description,
   as: Tag = "h2",
   align = "left",
+  centerFrom = "base",
   size = "lg",
   rules = false,
   action,
@@ -29,11 +35,11 @@ export function SectionHeading({
   className,
 }: SectionHeadingProps) {
   const centred = align === "center";
+  const centredLg = centred && centerFrom === "lg";
+  const headingSize =
+    size === "md" ? "text-h3 font-bold" : Tag === "h3" ? "text-h3" : centredLg ? "text-h3 font-bold lg:text-h2" : "text-h2";
   const heading = (
-    <Tag
-      id={id}
-      className={size === "md" ? "text-h3 font-bold" : Tag === "h3" ? "text-h3" : "text-h2"}
-    >
+    <Tag id={id} className={headingSize}>
       {title}
     </Tag>
   );
@@ -42,16 +48,25 @@ export function SectionHeading({
     <div
       className={cn(
         "flex flex-col gap-4",
-        centred ? "items-center text-center" : "sm:flex-row sm:items-end sm:justify-between",
+        centredLg
+          ? "flex-row items-end justify-between lg:flex-col lg:items-center lg:text-center"
+          : centred
+            ? "items-center text-center"
+            : "sm:flex-row sm:items-end sm:justify-between",
         className,
       )}
     >
-      <div className={cn("flex max-w-3xl flex-col gap-2", centred && "items-center")}>
+      <div
+        className={cn(
+          "flex max-w-3xl flex-col gap-2",
+          centredLg ? "min-w-0 lg:items-center" : centred && "items-center",
+        )}
+      >
         {rules && centred ? (
           <div className="flex items-center gap-4 sm:gap-6">
-            <Rule side="left" />
+            <Rule side="left" from={centredLg ? "lg" : "sm"} />
             {heading}
-            <Rule side="right" />
+            <Rule side="right" from={centredLg ? "lg" : "sm"} />
           </div>
         ) : (
           heading
@@ -66,12 +81,13 @@ export function SectionHeading({
 }
 
 /** A thin line that fades out away from the title. Decorative. */
-function Rule({ side }: { side: "left" | "right" }) {
+function Rule({ side, from }: { side: "left" | "right"; from: "sm" | "lg" }) {
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "hidden h-0.5 w-16 rounded-full sm:block md:w-28",
+        "hidden h-0.5 w-16 rounded-full md:w-28",
+        from === "lg" ? "lg:block" : "sm:block",
         side === "left" ? "bg-linear-to-l from-green to-transparent" : "bg-linear-to-r from-green to-transparent",
       )}
     />

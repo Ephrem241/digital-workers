@@ -15,29 +15,32 @@ import type { Category } from "@/types";
 export function AppPromo({ categories }: { categories: readonly Category[] }) {
   const t = HOME_TEXT.app;
   return (
-    <section id="get-the-app" aria-labelledby="app-title" className="scroll-mt-20 pt-6 pb-12 lg:pt-10 lg:pb-16">
+    <section id="get-the-app" aria-labelledby="app-title" className="scroll-mt-20 pt-2 pb-10 sm:pt-6 sm:pb-12 lg:pt-10 lg:pb-16">
       <Container>
-        <div className="relative overflow-hidden rounded-2xl bg-linear-to-r from-green to-green-hover px-6 py-10 sm:px-10 lg:overflow-visible lg:px-12 lg:py-0">
+        <div className="relative overflow-hidden rounded-card bg-linear-to-r from-green to-green-hover px-5 py-7 sm:rounded-2xl sm:px-10 sm:py-10 lg:overflow-visible lg:px-12 lg:py-0">
           <Wave />
-          <div className="relative grid items-center gap-8 lg:grid-cols-[300px_minmax(0,1fr)_auto] lg:gap-10">
+          <div className="relative grid items-center gap-5 sm:gap-8 lg:grid-cols-[300px_minmax(0,1fr)_auto] lg:gap-10">
             <PhonePreviews categories={categories} />
 
-            <div className="flex flex-col gap-3 lg:py-10">
-              <h2 id="app-title" className="text-h3 font-extrabold text-white lg:text-[2rem]">
+            <div className="flex flex-col gap-2 sm:gap-3 lg:py-10">
+              <h2 id="app-title" className="text-h3 font-extrabold text-white max-sm:text-h4 lg:text-[2rem]">
                 {t.title}
               </h2>
-              <p className="max-w-md text-body-lg text-white">{t.description}</p>
-              <ul aria-label={t.storesLabel} className="mt-3 flex flex-wrap gap-3">
+              <p className="max-w-md text-body text-white sm:text-body-lg">{t.description}</p>
+              <ul aria-label={t.storesLabel} className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
                 <StoreBadge icon={<Play className="fill-current" />} store={t.googlePlay} />
                 <StoreBadge icon={<Apple />} store={t.appStore} />
               </ul>
             </div>
 
-            <ul aria-label={t.benefitsLabel} className="flex flex-col gap-4 lg:py-10 lg:pr-4">
+            <ul
+              aria-label={t.benefitsLabel}
+              className="flex flex-wrap gap-x-4 gap-y-2 sm:flex-col sm:flex-nowrap sm:gap-4 lg:py-10 lg:pr-4"
+            >
               {t.benefits.map((b) => (
-                <li key={b} className="flex items-center gap-3 text-body-lg font-semibold text-white">
-                  <span aria-hidden="true" className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-white">
-                    <Check className="size-4 text-green" strokeWidth={3} />
+                <li key={b} className="flex items-center gap-2 text-small font-semibold text-white sm:gap-3 sm:text-body-lg">
+                  <span aria-hidden="true" className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-white sm:size-6">
+                    <Check className="size-3.5 text-green sm:size-4" strokeWidth={3} />
                   </span>
                   {b}
                 </li>
@@ -53,13 +56,13 @@ export function AppPromo({ categories }: { categories: readonly Category[] }) {
 /** Not a link: the apps are not published yet. */
 function StoreBadge({ icon, store }: { icon: ReactNode; store: string }) {
   return (
-    <li className="inline-flex min-h-14 items-center gap-3 rounded-control bg-text px-4 py-2 text-white ring-1 ring-white/25">
-      <span aria-hidden="true" className="[&_svg]:size-7">
+    <li className="inline-flex min-h-12 min-w-0 items-center gap-2 rounded-control bg-text px-3 py-2 text-white ring-1 ring-white/25 sm:min-h-14 sm:gap-3 sm:px-4">
+      <span aria-hidden="true" className="[&_svg]:size-6 sm:[&_svg]:size-7">
         {icon}
       </span>
-      <span className="flex flex-col leading-tight">
+      <span className="flex min-w-0 flex-col leading-tight">
         <span className="text-caption text-white/85">{HOME_TEXT.app.comingSoon}</span>
-        <span className="text-body-lg font-bold">{store}</span>
+        <span className="text-body font-bold whitespace-nowrap sm:text-body-lg">{store}</span>
       </span>
     </li>
   );
