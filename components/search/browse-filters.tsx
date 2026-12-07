@@ -6,23 +6,25 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { BROWSE_TEXT, LOCATIONS, ROUTES } from "@/lib/constants";
-import { hasActiveFilters, type WorkerSearchParams } from "@/lib/worker-search";
-import type { Category } from "@/types";
+import { DEFAULT_SEARCH, hasActiveFilters, type WorkerSearchParams } from "@/lib/worker-search";
 
 export type BrowseFiltersProps = {
   params: WorkerSearchParams;
-  categories: readonly Category[];
 };
 
 /**
  * Filter form for /browse. A plain GET form: it works without JavaScript and
  * keeps every filter in the URL, so results can be shared and bookmarked.
  */
-export function BrowseFilters({ params, categories }: BrowseFiltersProps) {
+export function BrowseFilters({ params }: BrowseFiltersProps) {
   const t = BROWSE_TEXT.filters;
   return (
     <Card padding="md" className="lg:sticky lg:top-24">
       <Form action={ROUTES.browse} role="search" aria-label={t.formLabel} className="flex flex-col gap-5">
+        {/* No category or sort controls here, but keep any set by a link
+            (for example a landing-page category card) when filters are applied. */}
+        {params.category && <input type="hidden" name="category" value={params.category} />}
+        {params.sort !== DEFAULT_SEARCH.sort && <input type="hidden" name="sort" value={params.sort} />}
         <div className="flex items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 text-h4">
             <SlidersHorizontal aria-hidden="true" className="size-5 text-green" />
@@ -53,14 +55,6 @@ export function BrowseFilters({ params, categories }: BrowseFiltersProps) {
             />
           </div>
           <Select
-            id="browse-category"
-            name="category"
-            label={t.categoryLabel}
-            placeholder={t.categoryPlaceholder}
-            options={categories.map((c) => ({ value: c.slug, label: c.name }))}
-            defaultValue={params.category ?? ""}
-          />
-          <Select
             id="browse-location"
             name="location"
             label={t.locationLabel}
@@ -68,13 +62,6 @@ export function BrowseFilters({ params, categories }: BrowseFiltersProps) {
             options={LOCATIONS}
             defaultValue={params.location ?? ""}
             icon={<MapPin />}
-          />
-          <Select
-            id="browse-sort"
-            name="sort"
-            label={t.sortLabel}
-            options={BROWSE_TEXT.sorts}
-            defaultValue={params.sort}
           />
           <label
             htmlFor="browse-verified"
