@@ -37,7 +37,7 @@ export function WorkerCard({ worker, layout = "stacked" }: WorkerCardProps) {
         className={cn(
           "relative bg-green-50",
           row
-            ? "m-2 w-[31%] shrink-0 overflow-hidden rounded-xl sm:m-0 sm:aspect-[4/3] sm:w-auto sm:rounded-none"
+            ? "m-2 w-[28%] max-w-[104px] shrink-0 overflow-hidden rounded-xl sm:m-0 sm:aspect-[4/3] sm:w-auto sm:max-w-none sm:rounded-none"
             : "aspect-[4/3]",
         )}
       >
@@ -64,14 +64,17 @@ export function WorkerCard({ worker, layout = "stacked" }: WorkerCardProps) {
         )}
         <div
           className={cn(
-            "absolute flex gap-2",
+            "absolute flex gap-1 sm:gap-2",
             row
               ? "inset-x-1.5 top-1.5 flex-col items-end sm:inset-x-3 sm:top-3 sm:flex-row sm:items-start sm:justify-between"
               : "inset-x-3 top-3 items-start justify-between",
           )}
         >
           {worker.isDemo ? (
-            <Badge tone="info" className={cn(row && "max-sm:order-last")}>
+            <Badge
+              tone="info"
+              className={cn(row && "max-sm:order-last max-sm:px-2 max-sm:py-0.5 max-sm:text-[0.6875rem]")}
+            >
               {UI_TEXT.demo.badge}
             </Badge>
           ) : (
@@ -79,7 +82,10 @@ export function WorkerCard({ worker, layout = "stacked" }: WorkerCardProps) {
           )}
           <VerificationBadge
             status={worker.verificationStatus}
-            className={cn("bg-surface shadow-sm ring-1 ring-current", row && "max-sm:px-2")}
+            className={cn(
+              "bg-surface shadow-sm ring-1 ring-current",
+              row && "max-sm:px-2 max-sm:py-0.5 max-sm:text-[0.6875rem]",
+            )}
           />
         </div>
       </div>
@@ -88,7 +94,7 @@ export function WorkerCard({ worker, layout = "stacked" }: WorkerCardProps) {
         className={cn(
           "flex min-w-0 flex-1",
           row
-            ? "items-center gap-2 py-3 pr-3 pl-1.5 sm:flex-col sm:items-stretch sm:gap-2.5 sm:p-4"
+            ? "items-center gap-2 py-2.5 pr-2.5 pl-1 max-[359px]:flex-col max-[359px]:items-stretch sm:flex-col sm:items-stretch sm:gap-2.5 sm:p-4"
             : "flex-col gap-2.5 p-4",
         )}
       >
@@ -136,9 +142,9 @@ export function WorkerCard({ worker, layout = "stacked" }: WorkerCardProps) {
             href={ROUTES.workerContact(worker.id)}
             aria-label={t.unlockFor(worker.displayName)}
             // Own classes rather than buttonClasses: a two-line label needs a flexible height.
-            className="inline-flex min-h-12 w-[5.75rem] shrink-0 items-center gap-1.5 rounded-control bg-green px-2.5 py-2 text-left text-small leading-tight font-semibold text-white transition-colors hover:bg-green-hover sm:hidden"
+            className="inline-flex min-h-12 w-[6.25rem] shrink-0 items-center justify-center gap-1.5 rounded-control bg-green px-2.5 py-2 text-left text-small leading-tight font-semibold text-white transition-colors hover:bg-green-hover max-[359px]:w-full sm:hidden"
           >
-            <Lock aria-hidden="true" className="size-5 shrink-0" />
+            <Lock aria-hidden="true" className="size-4 shrink-0" />
             {t.unlock}
           </Link>
         )}

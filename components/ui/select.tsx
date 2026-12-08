@@ -45,7 +45,7 @@ export function Select({
             aria-hidden="true"
             className={cn(
               "pointer-events-none absolute inset-y-0 left-4 flex items-center text-green [&_svg]:size-5",
-              compact && "max-sm:left-3 max-sm:[&_svg]:size-4",
+              compact && "max-sm:left-2 max-sm:[&_svg]:size-4",
             )}
           >
             {icon}
@@ -60,7 +60,7 @@ export function Select({
             "cursor-pointer appearance-none pr-11 font-medium",
             icon ? "pl-12" : undefined,
             compact &&
-              (icon ? "max-sm:pr-7 max-sm:pl-9 max-sm:text-small" : "max-sm:pr-7 max-sm:pl-3 max-sm:text-small"),
+              (icon ? "max-sm:pr-5 max-sm:pl-7 max-sm:text-small" : "max-sm:pr-5 max-sm:pl-2.5 max-sm:text-small"),
             className,
           )}
           {...props}
@@ -76,7 +76,7 @@ export function Select({
           aria-hidden="true"
           className={cn(
             "pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 text-navy",
-            compact && "max-sm:right-2.5 max-sm:size-4",
+            compact && "max-sm:right-1.5 max-sm:size-4",
           )}
         />
       </div>

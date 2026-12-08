@@ -42,13 +42,13 @@ export function PopularCategories({ categories }: { categories: readonly Categor
           {categories.map((c, i) => (
             <li
               key={c.slug}
-              className={cn("w-[5.25rem] shrink-0 snap-start sm:w-auto", i >= PHONE_COUNT && "max-sm:hidden")}
+              className={cn("w-[4.625rem] shrink-0 snap-start sm:w-auto", i >= PHONE_COUNT && "max-sm:hidden")}
             >
               <CategoryCard slug={c.slug} name={c.name} href={ROUTES.browseCategory(c.slug)} />
             </li>
           ))}
           {categories.length > PHONE_COUNT && (
-            <li className="w-[5.25rem] shrink-0 snap-start sm:hidden">
+            <li className="w-[4.625rem] shrink-0 snap-start sm:hidden">
               <CategoryCard
                 slug="more"
                 name={t.more}

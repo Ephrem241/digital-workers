@@ -31,7 +31,7 @@ export function Hero({ verifiedCount }: HeroProps) {
             <HeroMobilePhoto className="absolute -top-6 -right-4 -bottom-10 w-[54%] md:-top-12 md:-right-6 md:w-[46%] lg:hidden" />
             <h1
               id="hero-title"
-              className="relative max-w-[64%] text-[clamp(1.875rem,8.6vw,2.5rem)] leading-[1.08] font-extrabold tracking-[-0.03em] text-navy sm:max-w-[60%] sm:text-[3.25rem] lg:max-w-none lg:text-[3.75rem] xl:text-[4rem]"
+              className="relative max-w-[65%] text-[clamp(1.625rem,7.8vw,2.5rem)] leading-[1.08] font-extrabold tracking-[-0.03em] text-navy sm:max-w-[60%] sm:text-[3.25rem] lg:max-w-none lg:text-[3.75rem] xl:text-[4rem]"
             >
               {t.titleStart}{" "}
               <span className="relative inline-block whitespace-nowrap pb-2 text-green">

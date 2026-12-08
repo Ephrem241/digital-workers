@@ -152,7 +152,7 @@ export const HOME_TEXT = {
   search: {
     formLabel: "Search for workers",
     professionLabel: "Profession or name",
-    professionPlaceholder: "Profession or name...",
+    professionPlaceholder: "Profession...",
     locationLabel: "Location",
     locationPlaceholder: "All areas",
     submit: "Search",

@@ -72,7 +72,7 @@ export function SectionHeading({
         )}
       >
         {rules && centred ? (
-          <div className="flex items-center gap-4 sm:gap-6">
+          <div className="flex items-center gap-3 sm:gap-6">
             <Rule side="left" from={centredLg ? "lg" : "base"} />
             {heading}
             <Rule side="right" from={centredLg ? "lg" : "base"} />
@@ -97,7 +97,7 @@ function Rule({ side, from }: { side: "left" | "right"; from: "base" | "lg" }) {
     <span
       aria-hidden="true"
       className={cn(
-        "h-0.5 w-10 shrink-0 rounded-full sm:w-16 md:w-28",
+        "h-0.5 w-7 shrink-0 rounded-full sm:w-16 md:w-28",
         from === "lg" ? "hidden lg:block" : "block",
         side === "left" ? "bg-linear-to-l from-green to-transparent" : "bg-linear-to-r from-green to-transparent",
       )}

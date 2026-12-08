@@ -48,7 +48,7 @@ export function Input({
             aria-hidden="true"
             className={cn(
               "pointer-events-none absolute inset-y-0 left-4 flex items-center text-muted [&_svg]:size-5",
-              compact && "max-sm:left-3 max-sm:[&_svg]:size-4",
+              compact && "max-sm:left-2.5 max-sm:[&_svg]:size-4",
             )}
           >
             {icon}
@@ -61,7 +61,7 @@ export function Input({
           className={cn(
             fieldClasses,
             icon ? "pl-12" : undefined,
-            compact && (icon ? "max-sm:pr-2 max-sm:pl-9 max-sm:text-small" : "max-sm:px-3 max-sm:text-small"),
+            compact && (icon ? "max-sm:pr-1 max-sm:pl-8 max-sm:text-small" : "max-sm:px-3 max-sm:text-small"),
             className,
           )}
           {...props}

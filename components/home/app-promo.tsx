@@ -42,7 +42,7 @@ export function AppPromo({ categories }: { categories: readonly Category[] }) {
               <p className="max-w-md self-start text-small text-white md:self-auto md:text-body-lg">{t.description}</p>
               <ul
                 aria-label={t.storesLabel}
-                className="col-span-2 mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3 md:mt-3"
+                className="col-span-2 mt-2 grid grid-cols-2 gap-2 max-[359px]:grid-cols-1 sm:flex sm:flex-wrap sm:gap-3 md:mt-3"
               >
                 <StoreBadge icon={<Play className="fill-current" />} store={t.googlePlay} />
                 <StoreBadge icon={<Apple />} store={t.appStore} />
@@ -78,13 +78,13 @@ export function AppPromo({ categories }: { categories: readonly Category[] }) {
 /** Not a link: the apps are not published yet. */
 function StoreBadge({ icon, store }: { icon: ReactNode; store: string }) {
   return (
-    <li className="inline-flex min-h-12 min-w-0 items-center gap-2 rounded-control bg-text px-3 py-2 text-white ring-1 ring-white/25 sm:min-h-14 sm:gap-3 sm:px-4">
-      <span aria-hidden="true" className="[&_svg]:size-6 sm:[&_svg]:size-7">
+    <li className="inline-flex min-h-12 min-w-0 items-center gap-2 rounded-control bg-text px-2.5 py-2 text-white ring-1 ring-white/25 sm:min-h-14 sm:gap-3 sm:px-4">
+      <span aria-hidden="true" className="[&_svg]:size-5 sm:[&_svg]:size-7">
         {icon}
       </span>
       <span className="flex min-w-0 flex-col leading-tight">
         <span className="text-caption text-white/85">{HOME_TEXT.app.comingSoon}</span>
-        <span className="text-body font-bold whitespace-nowrap sm:text-body-lg">{store}</span>
+        <span className="text-small font-bold whitespace-nowrap sm:text-body-lg">{store}</span>
       </span>
     </li>
   );
