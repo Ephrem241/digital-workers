@@ -152,7 +152,7 @@ export const HOME_TEXT = {
   search: {
     formLabel: "Search for workers",
     professionLabel: "Profession or name",
-    professionPlaceholder: "Search for a profession...",
+    professionPlaceholder: "Profession or name...",
     locationLabel: "Location",
     locationPlaceholder: "All areas",
     submit: "Search",
@@ -168,6 +168,7 @@ export const HOME_TEXT = {
     title: "Featured Professionals",
     description: "Qualified, experienced and ready to help you.",
     viewAll: "View All Workers",
+    viewAllShort: "View all",
     professionLabel: "Profession",
     locationLabel: "Location",
     experience: (years: number) => `${years} ${years === 1 ? "year" : "years"} exp.`,

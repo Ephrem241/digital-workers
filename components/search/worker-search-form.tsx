@@ -40,7 +40,7 @@ export function WorkerSearchForm({ className }: { className?: string }) {
         />
       </div>
       <span aria-hidden="true" className="h-7 w-px shrink-0 bg-border sm:h-8" />
-      <div className="w-[7.75rem] shrink-0 min-[400px]:w-36 sm:w-48">
+      <div className="w-[6.75rem] shrink-0 min-[400px]:w-36 sm:w-48">
         <Select
           id="hero-search-location"
           name="location"
@@ -53,7 +53,7 @@ export function WorkerSearchForm({ className }: { className?: string }) {
           className="border-transparent shadow-none max-sm:rounded-full sm:rounded-full"
         />
       </div>
-      <Button type="submit" size="lg" className="shrink-0 rounded-full max-sm:px-4">
+      <Button type="submit" size="lg" className="shrink-0 rounded-full max-sm:px-3.5">
         {t.submit}
       </Button>
     </Form>

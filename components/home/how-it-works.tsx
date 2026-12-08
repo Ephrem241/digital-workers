@@ -8,7 +8,7 @@ const icons = [Search, LockKeyhole, Handshake] as const;
 /*
  * Phones and tablets: the three steps side by side in one row, each with its
  * number on top and chevrons between them, as in the approved mobile design.
- * The step descriptions appear from lg up, where the steps have room.
+ * Step descriptions appear from md up, where columns have room.
  */
 export function HowItWorks() {
   const t = HOME_TEXT.howItWorks;
@@ -43,7 +43,7 @@ export function HowItWorks() {
                   </span>
                   <h3 className="text-small leading-tight font-bold text-navy sm:text-body">{step.title}</h3>
                 </div>
-                <p className="hidden max-w-60 text-small text-muted lg:block">{step.text}</p>
+                <p className="hidden max-w-60 text-small text-muted md:block">{step.text}</p>
                 {i < t.steps.length - 1 && (
                   <ChevronRight
                     aria-hidden="true"

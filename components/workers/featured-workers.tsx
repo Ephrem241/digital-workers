@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { DemoNote } from "@/components/ui/demo-note";
 import { ButtonLink } from "@/components/ui/button";
@@ -21,18 +22,26 @@ export function FeaturedWorkers({ workers }: { workers: readonly WorkerSummary[]
           description={t.description}
           descriptionClassName="max-sm:hidden"
           size="md"
+          className="max-sm:flex-row max-sm:items-end max-sm:justify-between"
           action={
-            <div className="hidden sm:block">
+            <>
+              <Link
+                href={ROUTES.browse}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-control text-small font-bold text-green hover:text-green-hover sm:hidden"
+              >
+                {t.viewAllShort}
+                <ArrowRight aria-hidden="true" className="size-4" />
+              </Link>
               <ButtonLink
                 href={ROUTES.browse}
                 variant="outline"
                 size="md"
-                className="rounded-full"
+                className="hidden rounded-full sm:inline-flex"
                 trailingIcon={<ArrowRight aria-hidden="true" className="size-4" />}
               >
                 {t.viewAll}
               </ButtonLink>
-            </div>
+            </>
           }
         />
         {workers.some((w) => w.isDemo) && <DemoNote />}

@@ -119,12 +119,12 @@ export function WorkerCard({ worker, layout = "stacked" }: WorkerCardProps) {
 
           {/* Phones, row layout: the price ends the details column; the button sits beside it. */}
           {row && <PriceLabel amountSantim={worker.unlockPriceSantim} size="lg" tone="green" className="sm:hidden" />}
-          <div className={cn("mt-auto flex items-center justify-between gap-3 pt-2", row && "max-sm:hidden")}>
+          <div className={cn("mt-auto flex flex-wrap items-center justify-between gap-2 pt-2", row && "max-sm:hidden")}>
             <PriceLabel amountSantim={worker.unlockPriceSantim} size="lg" tone="green" />
             <Link
               href={ROUTES.workerContact(worker.id)}
               aria-label={t.unlockFor(worker.displayName)}
-              className={buttonClasses({ variant: "secondary", size: "sm", className: "rounded-full px-3.5" })}
+              className={buttonClasses({ variant: "secondary", size: "sm", className: "ml-auto rounded-full px-3" })}
             >
               <Lock aria-hidden="true" className="size-4" />
               {t.unlock}

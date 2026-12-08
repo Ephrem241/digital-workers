@@ -18,10 +18,10 @@ export type CategoryCardProps = {
  * category name carries the meaning. Unknown categories use navy.
  */
 const iconTone: Record<string, string> = {
-  nannies: "text-warning",
+  nannies: "text-green",
   drivers: "text-info",
-  "delivery-workers": "text-error",
-  houseworkers: "text-green",
+  "delivery-workers": "text-navy",
+  houseworkers: "text-green-700",
   chefs: "text-info",
   tutors: "text-navy",
   caregivers: "text-accent",

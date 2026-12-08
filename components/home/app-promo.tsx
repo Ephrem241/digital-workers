@@ -25,25 +25,24 @@ export function AppPromo({ categories }: { categories: readonly Category[] }) {
         <div className="relative overflow-hidden rounded-card bg-linear-to-r from-green to-green-hover px-4 pt-5 pb-4 max-sm:bg-linear-to-br max-sm:from-navy max-sm:to-green-hover sm:rounded-2xl sm:px-10 sm:py-10 lg:overflow-visible lg:px-12 lg:py-0">
           <Wave />
           {/*
-           * Phones: a two-column grid (drawn phones | title and text) with the
-           * store badges across both columns below. The text column uses
-           * display:contents there so its parts can join that grid.
+           * Phones & small tablets (< md): two-column grid (drawn phones | title and text)
+           * with the store badges across both columns below. From md up: full-size previews.
            */}
-          <div className="relative grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 sm:grid-cols-1 sm:gap-8 lg:grid-cols-[300px_minmax(0,1fr)_auto] lg:gap-10">
+          <div className="relative grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 md:grid-cols-1 md:gap-8 lg:grid-cols-[300px_minmax(0,1fr)_auto] lg:gap-10">
             <SmallPhonePreviews categories={categories} />
             <PhonePreviews categories={categories} />
 
-            <div className="max-sm:contents sm:flex sm:flex-col sm:gap-3 lg:py-10">
+            <div className="max-md:contents md:flex md:flex-col md:gap-3 lg:py-10">
               <h2
                 id="app-title"
-                className="self-end text-h4 leading-tight font-extrabold text-white sm:self-auto sm:text-h3 lg:text-[2rem]"
+                className="self-end text-h4 leading-tight font-extrabold text-white md:self-auto md:text-h3 lg:text-[2rem]"
               >
                 {t.title}
               </h2>
-              <p className="max-w-md self-start text-small text-white sm:self-auto sm:text-body-lg">{t.description}</p>
+              <p className="max-w-md self-start text-small text-white md:self-auto md:text-body-lg">{t.description}</p>
               <ul
                 aria-label={t.storesLabel}
-                className="col-span-2 mt-2 grid grid-cols-2 gap-2 sm:mt-3 sm:flex sm:flex-wrap sm:gap-3"
+                className="col-span-2 mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3 md:mt-3"
               >
                 <StoreBadge icon={<Play className="fill-current" />} store={t.googlePlay} />
                 <StoreBadge icon={<Apple />} store={t.appStore} />
@@ -52,7 +51,7 @@ export function AppPromo({ categories }: { categories: readonly Category[] }) {
 
             <ul
               aria-label={t.benefitsLabel}
-              className="hidden flex-wrap sm:flex gap-x-4 gap-y-2 sm:flex-col sm:flex-nowrap sm:gap-4 lg:py-10 lg:pr-4"
+              className="hidden flex-wrap gap-x-4 gap-y-2 md:flex md:flex-col md:flex-nowrap md:gap-4 lg:py-10 lg:pr-4"
             >
               {t.benefits.map((b) => (
                 <li
@@ -119,10 +118,10 @@ function PhonePreviews({ categories }: { categories: readonly Category[] }) {
   );
 }
 
-/** Phones: the same drawing at 40% scale, beside the title. Decorative. */
+/** Phones and small tablets: the same drawing at 40% scale, beside the title. Decorative. */
 function SmallPhonePreviews({ categories }: { categories: readonly Category[] }) {
   return (
-    <div aria-hidden="true" className="relative row-span-2 h-[132px] w-[120px] sm:hidden">
+    <div aria-hidden="true" className="relative row-span-2 h-[132px] w-[120px] md:hidden">
       <div className="absolute top-0 left-0 h-[330px] w-[300px] origin-top-left scale-[0.4]">
         <PhonePair categories={categories} />
       </div>

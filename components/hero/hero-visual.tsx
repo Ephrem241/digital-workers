@@ -80,10 +80,13 @@ export function HeroMobilePhoto({ className }: { className?: string }) {
           <figcaption className="sr-only">{HERO_PHOTO.credit}</figcaption>
         </>
       )}
-      <div aria-hidden="true" className="absolute inset-y-0 left-0 w-2/5 bg-linear-to-r from-surface to-transparent" />
       <div
         aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 h-1/4 bg-linear-to-t from-surface/80 to-transparent"
+        className="absolute inset-y-0 left-0 w-3/5 bg-linear-to-r from-surface via-surface/85 to-transparent"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0 h-1/3 bg-linear-to-t from-surface via-surface/70 to-transparent"
       />
       {/* Green sweep on the bottom-right edge, as in the approved design. */}
       <div
