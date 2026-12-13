@@ -46,7 +46,7 @@ next-env.d.ts
 /design/
 
 # example env file has no secrets
-.env.example
+!.env.example
 
 # supabase cli local state
 supabase/.temp/
