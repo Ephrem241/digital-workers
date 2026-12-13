@@ -42,14 +42,11 @@ next-env.d.ts
 /.playwright-mcp
 
 # project docs kept local
-/AGENTS.md
 /DESIGN_SYSTEM.md
-/claude/skills/
 /design/
 
 # example env file has no secrets
 .env.example
-docs
 
 # supabase cli local state
 supabase/.temp/
