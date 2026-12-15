@@ -49,6 +49,20 @@
       "source": "JavaScript-Mastery-Pro/skills",
       "sourceType": "github"
     },
+    "clerk-nextjs-patterns": {
+      "commit": "f25dff657c833aba94556b4b117272c1975e04f5",
+      "computedHash": "838c8b8f8b127bfe967d2429381f7d4bf77f37506e17b9bd2499bce4805a4a63",
+      "skillPath": "skills/clerk-nextjs-patterns/SKILL.md",
+      "source": "clerk/skills",
+      "sourceType": "github"
+    },
+    "clerk-webhooks": {
+      "commit": "f25dff657c833aba94556b4b117272c1975e04f5",
+      "computedHash": "b50cef6155462607f633da76c99f761a80eeae52819c6ba0b4ce0293561f165f",
+      "skillPath": "skills/clerk-webhooks/SKILL.md",
+      "source": "clerk/skills",
+      "sourceType": "github"
+    },
     "cloudflare": {
       "commit": "8ebf273daf72906e3f9b2cef5ec3c3e3e3fe7d96",
       "computedHash": "1692d872996df256a4895ed5995c87af82d544c1164f6a5aa2a6806bd6da4109",
@@ -180,6 +194,20 @@
       "computedHash": "384dbf12c45824c6a4f676b954ce2fd9b9746fa714f781a25c567ef32400298e",
       "skillPath": "skills/scope/SKILL.md",
       "source": "JavaScript-Mastery-Pro/skills",
+      "sourceType": "github"
+    },
+    "supabase": {
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "computedHash": "2fbff32fd63b7d31585cacf0ed43e5bf8d05dd20d6c0c751d256cb967a00eec1",
+      "skillPath": "skills/supabase/SKILL.md",
+      "source": "supabase/agent-skills",
+      "sourceType": "github"
+    },
+    "supabase-postgres-best-practices": {
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "computedHash": "3eb972c2d7c818e544e35cc33ea8d7147d4d78ae08142ef40037b0fbac7a2505",
+      "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
+      "source": "supabase/agent-skills",
       "sourceType": "github"
     },
     "sync": {
