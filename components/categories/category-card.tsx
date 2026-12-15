@@ -28,14 +28,14 @@ export type CategoryCardProps = {
  * category name carries the meaning. Unknown categories use navy.
  */
 const iconTone: Record<string, string> = {
-  nannies: "text-green",
+  nannies: "text-accent",
   drivers: "text-info",
-  "delivery-workers": "text-navy",
-  houseworkers: "text-green-700",
+  "delivery-workers": "text-accent",
+  houseworkers: "text-green",
   chefs: "text-info",
   tutors: "text-navy",
-  caregivers: "text-green-bright",
-  "other-professionals": "text-navy",
+  caregivers: "text-green",
+  "other-professionals": "text-green-bright",
 };
 
 const lift =
@@ -84,7 +84,7 @@ export function CategoryCard({
       aria-current={current ? "page" : undefined}
       data-state={forceState}
       className={cn(
-        "group flex h-full min-h-24 flex-col items-center justify-center gap-2 rounded-card bg-surface px-0.5 py-3 text-center shadow-card ring-1 sm:min-h-32 sm:gap-3 sm:px-3 sm:py-5",
+        "group flex h-full min-h-24 flex-col items-center justify-center gap-2 rounded-card bg-surface px-0.5 py-3 text-center shadow-card ring-1 sm:min-h-28 sm:gap-3 sm:px-3 sm:py-4",
         "hover:shadow-card-hover hover:ring-green/40 data-[state=hover]:shadow-card-hover data-[state=hover]:ring-green/40",
         current ? "ring-green" : "ring-border/60",
         lift,

@@ -28,10 +28,22 @@ export type WorkerCardProps = {
   action?: ReactNode;
   /** Design system page only: show the hover look. */
   forceState?: "hover";
+  /**
+   * Tighter padding and smaller details from xl up, for the five-column
+   * featured row, so price and Unlock Contact stay on one line.
+   */
+  compact?: boolean;
 };
 
 /** Public worker card. Never receives or shows a phone number. */
-export function WorkerCard({ worker, layout = "stacked", size = "md", action, forceState }: WorkerCardProps) {
+export function WorkerCard({
+  worker,
+  layout = "stacked",
+  size = "md",
+  action,
+  forceState,
+  compact = false,
+}: WorkerCardProps) {
   const t = HOME_TEXT.featured;
   const href = ROUTES.worker(worker.id);
   const row = layout === "row";
@@ -109,6 +121,7 @@ export function WorkerCard({ worker, layout = "stacked", size = "md", action, fo
           row
             ? "items-center gap-2 py-2.5 pr-2.5 pl-1 max-[359px]:flex-col max-[359px]:items-stretch sm:flex-col sm:items-stretch sm:gap-2.5 sm:p-4"
             : cn("flex-col gap-2.5", lg ? "p-5" : "p-4"),
+          compact && "xl:px-3",
         )}
       >
         <div className="flex min-w-0 flex-1 flex-col gap-2 sm:gap-2.5">
@@ -132,6 +145,7 @@ export function WorkerCard({ worker, layout = "stacked", size = "md", action, fo
             className={cn(
               "flex flex-col gap-1.5 text-text",
               row ? "text-caption sm:text-small" : lg ? "text-body" : "text-small",
+              compact && "xl:text-caption",
             )}
           >
             <div className="flex items-start gap-2">
@@ -155,11 +169,20 @@ export function WorkerCard({ worker, layout = "stacked", size = "md", action, fo
           {/* Phones, row layout: the price ends the details column; the button sits beside it. */}
           {row && <PriceLabel amountSantim={worker.unlockPriceSantim} size="lg" tone="green" className="sm:hidden" />}
           <div className={cn("mt-auto flex flex-wrap items-center justify-between gap-2 pt-2", row && "max-sm:hidden")}>
-            <PriceLabel amountSantim={worker.unlockPriceSantim} size={lg ? "xl" : "lg"} tone="green" />
+            <PriceLabel
+              amountSantim={worker.unlockPriceSantim}
+              size={lg ? "xl" : "lg"}
+              tone="green"
+              className={cn(compact && "xl:[&>span]:text-body")}
+            />
             <Link
               href={ROUTES.workerContact(worker.id)}
               aria-label={t.unlockFor(worker.displayName)}
-              className={buttonClasses({ variant: "secondary", size: "sm", className: "ml-auto px-3" })}
+              className={buttonClasses({
+                variant: "secondary",
+                size: "sm",
+                className: cn("ml-auto px-3", compact && "xl:gap-1 xl:px-2.5 xl:text-caption"),
+              })}
             >
               <Lock aria-hidden="true" className="size-4" />
               {t.unlock}

@@ -5,7 +5,10 @@ import { Logo } from "@/components/layout/logo";
 import { ButtonLink } from "@/components/ui/button";
 import { NAV_TEXT, ROUTES } from "@/lib/constants";
 import { getSessionSummary } from "@/lib/services/auth";
+import { getPopularCategories } from "@/lib/services/categories";
 import { cn } from "@/lib/utils";
+import type { Category } from "@/types";
+import { BrowseMenu } from "./browse-menu";
 import { MobileMenu } from "./mobile-menu";
 import { MobileTabBar } from "./mobile-tab-bar";
 
@@ -17,7 +20,7 @@ export type SiteHeaderProps = {
 export function SiteHeader({ currentHref = ROUTES.home }: SiteHeaderProps) {
   return (
     <>
-      <header className="sticky top-0 z-40 lg:border-b lg:border-border/70 bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/85">
+      <header id="top" className="sticky top-0 z-40 lg:border-b lg:border-border/70 bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/85">
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-navy focus:px-4 focus:py-3 focus:font-semibold focus:text-white"
@@ -27,7 +30,10 @@ export function SiteHeader({ currentHref = ROUTES.home }: SiteHeaderProps) {
         <div className="relative mx-auto flex h-16 w-full max-w-content items-center justify-between gap-4 px-4 md:px-6 lg:h-18 lg:gap-6 lg:px-10">
           <Logo href={ROUTES.home} />
 
-          <NavLinks currentHref={currentHref} className="hidden lg:block" />
+          {/* Categories for the Browse dropdown stream in; until then it is a plain link. */}
+          <Suspense fallback={<NavLinks currentHref={currentHref} className="hidden lg:block" />}>
+            <HeaderNav currentHref={currentHref} />
+          </Suspense>
 
           {/* Reads the session cookie, so it streams in; the rest of the header is static. */}
           <Suspense fallback={<HeaderAccount signedIn={null} />}>
@@ -38,6 +44,12 @@ export function SiteHeader({ currentHref = ROUTES.home }: SiteHeaderProps) {
       <MobileTabBar currentHref={currentHref} />
     </>
   );
+}
+
+async function HeaderNav({ currentHref }: { currentHref: string }) {
+  // Empty when the database fails: the dropdown still offers "All workers".
+  const categories = await getPopularCategories();
+  return <NavLinks currentHref={currentHref} categories={categories} className="hidden lg:block" />;
 }
 
 async function SessionHeaderAccount() {
@@ -73,13 +85,18 @@ function HeaderAccount({ signedIn }: { signedIn: boolean | null }) {
   );
 }
 
-/** Primary navigation links; the current page is green with an underline. */
+/**
+ * Primary navigation links; the current page is green with an underline.
+ * With `categories`, "Browse Workers" becomes a dropdown of categories.
+ */
 export function NavLinks({
   currentHref,
+  categories,
   dense = false,
   className,
 }: {
   currentHref: string;
+  categories?: readonly Category[];
   /** Tighter link padding, for narrow previews. */
   dense?: boolean;
   className?: string;
@@ -89,19 +106,23 @@ export function NavLinks({
       <ul className="flex items-center gap-1">
         {NAV_TEXT.links.map((link) => {
           const current = link.href === currentHref;
+          const linkClass = cn(
+            "relative inline-flex min-h-11 items-center rounded-control text-small font-semibold whitespace-nowrap transition-colors hover:text-green",
+            dense ? "px-2 after:inset-x-2" : "px-3 after:inset-x-3",
+            current
+              ? "text-green after:absolute after:bottom-1 after:h-0.5 after:rounded-full after:bg-green"
+              : "text-navy",
+          );
+          if (categories && link.href === ROUTES.browse) {
+            return (
+              <li key={link.href}>
+                <BrowseMenu label={link.label} categories={categories} current={current} linkClassName={linkClass} />
+              </li>
+            );
+          }
           return (
             <li key={link.href}>
-              <Link
-                href={link.href}
-                aria-current={current ? "page" : undefined}
-                className={cn(
-                  "relative inline-flex min-h-11 items-center rounded-control text-small font-semibold whitespace-nowrap transition-colors hover:text-green",
-                  dense ? "px-2 after:inset-x-2" : "px-3 after:inset-x-3",
-                  current
-                    ? "text-green after:absolute after:bottom-1 after:h-0.5 after:rounded-full after:bg-green"
-                    : "text-navy",
-                )}
-              >
+              <Link href={link.href} aria-current={current ? "page" : undefined} className={linkClass}>
                 {link.label}
               </Link>
             </li>

@@ -36,11 +36,11 @@ export function WorkerSearchForm({ className }: { className?: string }) {
           autoComplete="off"
           icon={<Search />}
           compact
-          className="text-ellipsis border-transparent shadow-none max-sm:rounded-full sm:rounded-full"
+          className="text-ellipsis border-transparent shadow-none max-sm:rounded-full sm:rounded-full sm:placeholder:text-small"
         />
       </div>
       <span aria-hidden="true" className="h-7 w-px shrink-0 bg-border sm:h-8" />
-      <div className="w-[6.35rem] shrink-0 min-[400px]:w-36 sm:w-48">
+      <div className="w-[6.35rem] shrink-0 min-[400px]:w-36 sm:w-44 lg:w-40">
         <Select
           id="hero-search-location"
           name="location"
