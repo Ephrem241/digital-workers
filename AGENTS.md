@@ -560,6 +560,11 @@ bytes.
 - Never cache phone numbers, purchase status, payment status, prices being
   charged, or anything per customer. Those are always read live and checked by
   the database.
+- A "use cache" read awaited outside `<Suspense>` needs `cacheLife`
+  `stale` of at least 300 s (`revalidate` may stay lower, for example
+  60 s). Reason: Next.js leaves entries with a shorter `stale` out of the
+  App Shell and reports them as URL data (`instant-shell-url-data`); see
+  `HOME_WORKERS_CACHE_LIFE` in `lib/home.ts`.
 
 ### Slow work goes to a queue
 - The customer waits only for what they need now. Receipts, emails, SMS,

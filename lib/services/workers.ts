@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { isWorkerUuid } from "@/lib/contact-unlock";
 import { CACHE_TAGS } from "@/lib/constants";
+import { HOME_WORKERS_CACHE_LIFE } from "@/lib/home";
 import { DEMO_WORKER_PROFILES, DEMO_WORKERS, isDemoContentEnabled } from "@/lib/demo-data";
 import {
   lastPage,
@@ -39,6 +40,10 @@ import type { Category, WorkerProfile, WorkerSummary } from "@/types";
  * Caching (public, the same for every visitor):
  * - Up to 60 s stale; 0 s after an admin edit, because every admin worker
  *   write calls updateTag(CACHE_TAGS.workers).
+ * - Landing page reads (featured workers, verified count) use
+ *   HOME_WORKERS_CACHE_LIFE instead: the server still refreshes them every
+ *   60 s, but a browser may reuse them for up to 5 minutes, which keeps them
+ *   in the App Shell of / (see lib/home.ts).
  * - Cached functions throw on database errors, so a failure is never cached.
  */
 
@@ -66,7 +71,7 @@ async function runSearch(args: RpcArgs): Promise<{ items: WorkerSummary[]; total
 
 async function featuredWorkersCached(): Promise<WorkerSummary[]> {
   "use cache";
-  cacheLife(WORKERS_CACHE_LIFE);
+  cacheLife(HOME_WORKERS_CACHE_LIFE);
   cacheTag(CACHE_TAGS.workers);
   const { items } = await runSearch(searchRpcArgs(DEFAULT_SEARCH, 1, FEATURED_COUNT));
   return items;
@@ -90,7 +95,7 @@ export async function getFeaturedWorkers(): Promise<readonly WorkerSummary[]> {
 
 async function verifiedWorkerCountCached(): Promise<number> {
   "use cache";
-  cacheLife(WORKERS_CACHE_LIFE);
+  cacheLife(HOME_WORKERS_CACHE_LIFE);
   cacheTag(CACHE_TAGS.workers);
   // One row is enough: the RPC reports the total number of matches.
   const { total } = await runSearch(searchRpcArgs({ ...DEFAULT_SEARCH, verifiedOnly: true }, 1, 1));
