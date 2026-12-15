@@ -17,6 +17,8 @@ export type SelectProps = Omit<ComponentProps<"select">, "id" | "children"> & {
   error?: string;
   /** Tighter padding and smaller text on phones, for fields packed into one row. */
   compact?: boolean;
+  /** Design system page only: show the focus look without focusing. */
+  forceState?: "focus";
 };
 
 /** Native select: keyboard, screen reader and mobile pickers work for free. */
@@ -29,6 +31,7 @@ export function Select({
   icon,
   error,
   compact = false,
+  forceState,
   className,
   ...props
 }: SelectProps) {
@@ -55,9 +58,10 @@ export function Select({
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={errorId}
+          data-state={forceState}
           className={cn(
             fieldClasses,
-            "cursor-pointer appearance-none pr-11 font-medium",
+            "h-13 cursor-pointer appearance-none pr-11 font-semibold text-navy",
             icon ? "pl-12" : undefined,
             compact &&
               (icon ? "max-sm:pr-5 max-sm:pl-7 max-sm:text-small" : "max-sm:pr-5 max-sm:pl-2.5 max-sm:text-small"),

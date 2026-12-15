@@ -2,27 +2,33 @@
 
 /*
  * Digital Workers design tokens.
+ * Source: design/pc/Digital Workers Design System Showcase.png
+ * Spec:   docs/specs/0001-design-system-showcase.md
  *
  * This file is the ONLY place colour values live. Components use the Tailwind
- * names exposed in @theme below (bg-navy, text-muted, border-border, ...), never
- * raw hex values. Tailwind's default palette is switched off so that
+ * names exposed in @theme below (bg-navy, text-muted, shadow-glow-green, ...),
+ * never raw hex values. Tailwind's default palette is switched off so that
  * bg-emerald-500 and friends cannot creep in.
  *
- * Contrast (WCAG AA), measured for this palette:
+ * Contrast (WCAG AA), measured for this palette (lib/contrast.test.ts):
  *   pass  white on navy (15.7), on green (4.65), on error (4.8)
- *   fail  white on accent (2.5), on warning (2.2), on success (3.3)
- *         -> use navy text on those, or use them for icons/borders only
- *   edge  green as small text on background (4.44) -> on white only
+ *         green-700 on green-50 (5.96), navy on background (15.1)
+ *   fail  white on accent/warning (2.2), on success-bright (2.3),
+ *         on error-bright (3.8), on success (3.3)
+ *         -> bright colours are for icons, fills and borders only
+ *   edge  green as small text on background (4.48) or on green-50 (4.19)
+ *         -> green text on white only; on tints use green-700
  */
 :root {
   /* Brand */
   --dw-navy: #0b2345;
-  --dw-green: #07864b;
+  --dw-green: #07864b; /* Emerald */
   --dw-green-hover: #066b3c;
-  --dw-accent: #10b981;
+  --dw-green-bright: #10b981; /* logo mark, decorative icons */
+  --dw-accent: #f59e0b; /* highlights: swoosh, rules. Never behind white text */
 
   /* Surfaces and text */
-  --dw-background: #f8fafc;
+  --dw-background: #fafbfc; /* Warm White */
   --dw-surface: #ffffff;
   --dw-surface-muted: #f1f5f9;
   --dw-text: #1f2937;
@@ -30,19 +36,22 @@
   --dw-subtle: #94a3b8; /* disabled text and placeholders only */
   --dw-border: #e2e8f0;
 
-  /* Status */
+  /* Status: the plain names are safe for text, -bright is icons/fills only */
   --dw-success: #16a34a;
+  --dw-success-bright: #22c55e;
   --dw-warning: #f59e0b;
   --dw-error: #dc2626;
-  --dw-info: #2563eb;
+  --dw-error-bright: #ef4444;
+  --dw-info: #3b82f6;
 
-  /* Tints (badge and secondary-button backgrounds) */
+  /* Tints */
   --dw-navy-50: #eff6ff;
   --dw-navy-100: #dbeafe;
-  --dw-green-50: #f0fdf4;
-  --dw-green-100: #dcfce7;
-  --dw-green-700: #15803d;
-  --dw-warning-50: #fffbeb;
+  --dw-green-50: #e6f7f1; /* Light Green */
+  --dw-green-100: #cfefe2;
+  --dw-green-700: #066b3c; /* green text on tints */
+  --dw-info-50: #eef4ff;
+  --dw-warning-50: #fff7e6;
   --dw-error-50: #fef2f2;
 }
 
@@ -55,6 +64,7 @@
   --color-navy-100: var(--dw-navy-100);
   --color-green: var(--dw-green);
   --color-green-hover: var(--dw-green-hover);
+  --color-green-bright: var(--dw-green-bright);
   --color-green-50: var(--dw-green-50);
   --color-green-100: var(--dw-green-100);
   --color-green-700: var(--dw-green-700);
@@ -67,72 +77,108 @@
   --color-subtle: var(--dw-subtle);
   --color-border: var(--dw-border);
   --color-success: var(--dw-success);
+  --color-success-bright: var(--dw-success-bright);
   --color-warning: var(--dw-warning);
   --color-warning-50: var(--dw-warning-50);
   --color-error: var(--dw-error);
+  --color-error-bright: var(--dw-error-bright);
   --color-error-50: var(--dw-error-50);
   --color-info: var(--dw-info);
+  --color-info-50: var(--dw-info-50);
 
   /* Manrope is loaded by next/font in app/layout.tsx. */
   --font-sans: var(--font-manrope), Arial, sans-serif;
 
-  /* Radius scale (DESIGN_SYSTEM.md section 7) */
+  /* Radius. Buttons, inputs, chips and the search bar are pills (rounded-full). */
   --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px; /* buttons, inputs */
-  --radius-xl: 16px; /* cards */
-  --radius-2xl: 24px; /* large feature sections */
-  --radius-control: 12px;
-  --radius-card: 16px;
+  --radius-md: 8px; /* store badges */
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-control: 12px; /* select, small tiles */
+  --radius-swatch: 14px; /* colour swatches */
+  --radius-card: 16px; /* cards */
+  --radius-panel: 24px; /* brand panel, banner */
 
-  /* Elevation: use sparingly */
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
-  --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.12);
+  /* Elevation and glow (values estimated from the image) */
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow-md: 0 4px 12px rgb(15 23 42 / 0.08);
+  --shadow-lg: 0 12px 32px rgb(15 23 42 / 0.12);
+  --shadow-card: 0 12px 32px -12px rgb(11 35 69 / 0.16);
+  --shadow-card-hover: 0 18px 40px -12px rgb(11 35 69 / 0.22);
+  --shadow-glow-green: 0 8px 20px -6px rgb(7 134 75 / 0.45);
+  --shadow-glow-green-strong: 0 10px 26px -6px rgb(7 134 75 / 0.6);
+  --shadow-glow-navy: 0 8px 20px -6px rgb(11 35 69 / 0.4);
+  --shadow-glow-navy-strong: 0 10px 26px -6px rgb(11 35 69 / 0.55);
+  --shadow-glow-success: 0 8px 24px -10px rgb(34 197 94 / 0.35);
+  --shadow-glow-info: 0 8px 24px -10px rgb(59 130 246 / 0.35);
+  --shadow-glow-warning: 0 8px 24px -10px rgb(245 158 11 / 0.35);
+  --shadow-glow-error: 0 8px 24px -10px rgb(239 68 68 / 0.35);
+  --shadow-focus: 0 0 0 4px rgb(7 134 75 / 0.18);
+  --shadow-focus-error: 0 0 0 4px rgb(239 68 68 / 0.15);
+
+  /* Icon sizes (size-icon-md and so on) */
+  --spacing-icon-sm: 16px;
+  --spacing-icon-md: 20px;
+  --spacing-icon-lg: 24px;
+  --spacing-icon-xl: 28px;
 
   /* Layout */
   --container-content: 1280px;
+  --container-board: 1536px; /* the design system showcase */
 }
 
-/* Type scale: mobile size first, desktop from the lg breakpoint (1024px). */
-@utility text-display {
-  font-size: 2.5rem;
-  line-height: 1.15;
+/*
+ * Type scale (spec 0001): mobile size first, desktop from the lg breakpoint
+ * (1024px). Display is for hero headlines; H1 to H3 follow the showcase image.
+ */
+@utility text-specimen {
+  font-size: 4rem;
+  line-height: 1;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   @media (width >= 64rem) {
-    font-size: 4rem;
+    font-size: 6rem;
   }
 }
-@utility text-h1 {
+@utility text-display {
   font-size: 2.25rem;
-  line-height: 1.15;
-  font-weight: 700;
+  line-height: 1.12;
+  font-weight: 800;
   letter-spacing: -0.02em;
   @media (width >= 64rem) {
     font-size: 3.5rem;
   }
 }
-@utility text-h2 {
+@utility text-h1 {
   font-size: 1.875rem;
   line-height: 1.2;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   @media (width >= 64rem) {
     font-size: 2.5rem;
   }
 }
-@utility text-h3 {
-  font-size: 1.5rem;
+@utility text-h2 {
+  font-size: 1.625rem;
   line-height: 1.25;
   font-weight: 600;
+  letter-spacing: -0.01em;
   @media (width >= 64rem) {
-    font-size: 1.75rem;
+    font-size: 2rem;
+  }
+}
+@utility text-h3 {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 600;
+  @media (width >= 64rem) {
+    font-size: 1.5rem;
   }
 }
 @utility text-h4 {
   font-size: 1.125rem;
-  line-height: 1.3;
+  line-height: 1.35;
   font-weight: 600;
   @media (width >= 64rem) {
     font-size: 1.25rem;

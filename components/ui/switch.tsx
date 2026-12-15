@@ -12,6 +12,8 @@ export type SwitchProps = {
   onCheckedChange?: (checked: boolean) => void;
   disabled?: boolean;
   hideLabel?: boolean;
+  /** Design system page only: show the focus look without focusing. */
+  forceState?: "focus";
 };
 
 export function Switch({
@@ -22,6 +24,7 @@ export function Switch({
   onCheckedChange,
   disabled = false,
   hideLabel = false,
+  forceState,
 }: SwitchProps) {
   const [internal, setInternal] = useState(defaultChecked);
   const on = checked ?? internal;
@@ -42,18 +45,19 @@ export function Switch({
         aria-labelledby={`${id}-label`}
         disabled={disabled}
         onClick={toggle}
-        // 44px tall hit area around a 28px track.
-        className="group inline-flex h-11 items-center disabled:cursor-not-allowed disabled:opacity-50"
+        data-state={forceState}
+        // 44px tall hit area around a 24px track.
+        className="group inline-flex h-11 items-center rounded-full disabled:cursor-not-allowed disabled:opacity-50 data-[state=focus]:outline-2 data-[state=focus]:outline-offset-2 data-[state=focus]:outline-green"
       >
         <span
           className={cn(
-            "relative inline-flex h-7 w-12 items-center rounded-full border-2 transition-colors",
-            on ? "border-green bg-green" : "border-subtle bg-surface-muted",
+            "relative inline-flex h-6 w-11 items-center rounded-full transition-[background-color,box-shadow] duration-150",
+            on ? "bg-green shadow-glow-green" : "bg-border group-hover:bg-subtle",
           )}
         >
           <span
             className={cn(
-              "inline-block size-5 rounded-full bg-white shadow-sm transition-transform",
+              "inline-block size-5 rounded-full bg-white shadow-md transition-transform duration-150",
               on ? "translate-x-5.5" : "translate-x-0.5",
             )}
           />
@@ -61,7 +65,7 @@ export function Switch({
       </button>
       <span
         id={`${id}-label`}
-        className={cn("text-small font-medium text-text", hideLabel && "sr-only")}
+        className={cn("text-small font-medium text-navy", hideLabel && "sr-only")}
       >
         {label}
       </span>

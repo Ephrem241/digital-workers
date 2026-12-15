@@ -1,5 +1,6 @@
 import { Check, LockKeyhole, ShieldCheck, Star } from "lucide-react";
 import { WorkerSearchForm } from "@/components/search/worker-search-form";
+import { Swoosh } from "@/components/ui/swoosh";
 import { HOME_TEXT } from "@/lib/constants";
 import { heroTrustItems } from "@/lib/home";
 import { HeroMobilePhoto, HeroVisual } from "./hero-visual";
@@ -79,14 +80,5 @@ export function Hero({ verifiedCount }: HeroProps) {
         <HeroVisual />
       </div>
     </section>
-  );
-}
-
-/** Brush-stroke underline under "Near You.". Decorative. */
-function Swoosh({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 300 18" preserveAspectRatio="none" aria-hidden="true" focusable="false" className={className}>
-      <path d="M3 13C70 5 170 2 297 6" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
-    </svg>
   );
 }

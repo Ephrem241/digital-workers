@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { Apple, Check, MapPin, Play, Search, ShieldCheck } from "lucide-react";
+import { Check, MapPin, Search, ShieldCheck } from "lucide-react";
 import { CategoryIcon } from "@/components/categories/category-icon";
 import { LogoMark } from "@/components/layout/logo";
 import { Container } from "@/components/ui/container";
+import { StoreBadge } from "@/components/ui/store-badge";
 import { HOME_TEXT } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { Category } from "@/types";
@@ -44,8 +45,12 @@ export function AppPromo({ categories }: { categories: readonly Category[] }) {
                 aria-label={t.storesLabel}
                 className="col-span-2 mt-2 grid grid-cols-2 gap-2 max-[359px]:grid-cols-1 sm:flex sm:flex-wrap sm:gap-3 md:mt-3"
               >
-                <StoreBadge icon={<Play className="fill-current" />} store={t.googlePlay} />
-                <StoreBadge icon={<Apple />} store={t.appStore} />
+                <li>
+                  <StoreBadge store="googlePlay" className="w-full sm:w-auto" />
+                </li>
+                <li>
+                  <StoreBadge store="appStore" className="w-full sm:w-auto" />
+                </li>
               </ul>
             </div>
 
@@ -72,21 +77,6 @@ export function AppPromo({ categories }: { categories: readonly Category[] }) {
         </div>
       </Container>
     </section>
-  );
-}
-
-/** Not a link: the apps are not published yet. */
-function StoreBadge({ icon, store }: { icon: ReactNode; store: string }) {
-  return (
-    <li className="inline-flex min-h-12 min-w-0 items-center gap-2 rounded-control bg-text px-2.5 py-2 text-white ring-1 ring-white/25 sm:min-h-14 sm:gap-3 sm:px-4">
-      <span aria-hidden="true" className="[&_svg]:size-5 sm:[&_svg]:size-7">
-        {icon}
-      </span>
-      <span className="flex min-w-0 flex-col leading-tight">
-        <span className="text-caption text-white/85">{HOME_TEXT.app.comingSoon}</span>
-        <span className="text-small font-bold whitespace-nowrap sm:text-body-lg">{store}</span>
-      </span>
-    </li>
   );
 }
 

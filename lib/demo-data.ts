@@ -307,3 +307,45 @@ export const DEMO_TESTIMONIALS: readonly Testimonial[] = [
     isDemo: true,
   },
 ];
+
+/**
+ * Sample content for the design system board (/design-system, development
+ * only, spec 0001). Copied from the showcase image. Demo only: the "10K+"
+ * figure is not a real count and must never be shown on a public page.
+ */
+export const DEMO_SHOWCASE = {
+  isDemo: true,
+  worker: {
+    id: "demo-selam-a",
+    displayName: "Selam A.",
+    profession: "Houseworker",
+    categorySlug: "houseworkers",
+    location: "Addis Ababa",
+    locationSlug: "addis-ababa",
+    yearsExperience: 6,
+    verificationStatus: "verified",
+    unlockPriceSantim: 5000,
+    // Unsplash stock photo, credited in supabase/seed/README.md.
+    photoUrl: "/images/demo/worker-selam-a.jpg",
+    isDemo: true,
+  } satisfies WorkerSummary,
+  feature: {
+    title: "Verified Professionals",
+    description: "All our workers are verified and trusted.",
+    linkLabel: "Learn More",
+  },
+  stat: { value: "10K+", label: "Happy Customers" },
+  alerts: [
+    { tone: "success", title: "Payment Successful!", body: "You can now view the phone number." },
+    { tone: "info", title: "Welcome to Digital Workers!", body: "Find the right professional easily." },
+    { tone: "warning", title: "Please complete your profile", body: "to unlock more features." },
+    { tone: "error", title: "Payment Failed", body: "Please try again later." },
+  ],
+  chips: ["Nanny", "Driver", "Chef", "Tutor"],
+  category: { slug: "houseworkers", name: "Houseworkers" },
+  location: "addis-ababa",
+  emailPlaceholder: "Enter your email",
+  verifiedOnly: "Verified Only",
+  buttons: { getStarted: "Get Started", search: "Search", unlock: "Unlock Contact", learnMore: "Learn More" },
+  iconButtons: { next: "Next", save: "Save worker", share: "Share", add: "Add" },
+} as const;

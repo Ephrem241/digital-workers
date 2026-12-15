@@ -11,6 +11,13 @@ export const SITE = {
     "Discover skilled and reliable workers for your home, business, and everyday needs.",
 } as const;
 
+/** Brand panel and banner copy (design system board, spec 0001). */
+export const BRAND_TEXT = {
+  promise: "Skilled. Verified. Reliable.",
+  partner: "Your trusted partner for professional services in Ethiopia.",
+  downloadApp: "Download Our App",
+} as const;
+
 export const UI_TEXT = {
   logoHomeLabel: "Digital Workers home",
   pagination: {
@@ -31,6 +38,23 @@ export const UI_TEXT = {
   demo: {
     badge: "Demo",
     sectionNote: "Demo content for development. Not shown in production.",
+  },
+  loading: "Loading…",
+  dismiss: "Dismiss",
+  more: "More",
+  search: {
+    label: "Search for a profession",
+    placeholder: "Search for a profession…",
+    submit: "Search",
+  },
+  stores: {
+    comingSoon: "Coming soon",
+    googlePlay: { name: "Google Play" },
+    appStore: { name: "App Store" },
+    label: (store: string) => `${store}, coming soon`,
+  },
+  placeholder: {
+    skyline: "Skyline illustration (asset needed)",
   },
 } as const;
 
@@ -198,9 +222,6 @@ export const HOME_TEXT = {
     description: "Find and contact trusted professionals anywhere, anytime.",
     benefitsLabel: "App features",
     benefits: ["Easy Search", "Access Your Contacts", "Built for Your Phone"],
-    comingSoon: "Coming soon",
-    googlePlay: "Google Play",
-    appStore: "App Store",
     storesLabel: "App stores",
   },
   testimonials: {

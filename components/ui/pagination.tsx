@@ -11,10 +11,19 @@ export type PaginationProps = {
   className?: string;
 };
 
+// 36px circles; on touch screens they grow to 44px.
 const item =
-  "inline-flex size-11 items-center justify-center rounded-full border text-small font-semibold transition-colors";
+  "inline-flex size-9 items-center justify-center rounded-full text-small font-semibold transition-[background-color,border-color,color,box-shadow] duration-150 pointer-coarse:size-11 [&_svg]:size-icon-md";
+const arrow = cn(item, "border border-border bg-surface text-navy shadow-sm hover:border-green hover:text-green");
+const arrowDisabled = cn(item, "border border-border bg-surface text-subtle");
+const page = cn(item, "text-navy hover:bg-green-50 hover:text-green-700");
+const current = cn(item, "bg-green text-white shadow-glow-green");
 
-/** Server-rendered pagination: plain links, works without JavaScript. */
+/**
+ * Server-rendered pagination: plain links, works without JavaScript.
+ * At the first or last page the arrow stays visible but disabled, so the
+ * control does not shift.
+ */
 export function Pagination({
   currentPage,
   totalPages,
@@ -24,52 +33,49 @@ export function Pagination({
   if (totalPages <= 1) return null;
   const t = UI_TEXT.pagination;
   const pages = Array.from({ length: totalPages }, (_, i) => i + 1);
+  const hasPrev = currentPage > 1;
+  const hasNext = currentPage < totalPages;
 
   return (
     <nav aria-label={t.label} className={className}>
-      <ul className="flex flex-wrap items-center gap-2">
-        {currentPage > 1 && (
-          <li>
-            <Link
-              href={hrefForPage(currentPage - 1)}
-              aria-label={t.previous}
-              className={cn(item, "border-border bg-surface text-navy hover:border-green")}
-            >
-              <ChevronLeft aria-hidden="true" className="size-5" />
+      <ul className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <li>
+          {hasPrev ? (
+            <Link href={hrefForPage(currentPage - 1)} aria-label={t.previous} className={arrow}>
+              <ChevronLeft aria-hidden="true" />
             </Link>
-          </li>
-        )}
-        {pages.map((page) => {
-          const current = page === currentPage;
+          ) : (
+            <span aria-disabled="true" aria-label={t.previous} role="link" className={arrowDisabled}>
+              <ChevronLeft aria-hidden="true" />
+            </span>
+          )}
+        </li>
+        {pages.map((p) => {
+          const isCurrent = p === currentPage;
           return (
-            <li key={page}>
+            <li key={p}>
               <Link
-                href={hrefForPage(page)}
-                aria-label={t.page(page)}
-                aria-current={current ? "page" : undefined}
-                className={cn(
-                  item,
-                  current
-                    ? "border-green bg-green text-white"
-                    : "border-border bg-surface text-navy hover:border-green",
-                )}
+                href={hrefForPage(p)}
+                aria-label={t.page(p)}
+                aria-current={isCurrent ? "page" : undefined}
+                className={isCurrent ? current : page}
               >
-                {page}
+                {p}
               </Link>
             </li>
           );
         })}
-        {currentPage < totalPages && (
-          <li>
-            <Link
-              href={hrefForPage(currentPage + 1)}
-              aria-label={t.next}
-              className={cn(item, "border-border bg-surface text-navy hover:border-green")}
-            >
-              <ChevronRight aria-hidden="true" className="size-5" />
+        <li>
+          {hasNext ? (
+            <Link href={hrefForPage(currentPage + 1)} aria-label={t.next} className={arrow}>
+              <ChevronRight aria-hidden="true" />
             </Link>
-          </li>
-        )}
+          ) : (
+            <span aria-disabled="true" aria-label={t.next} role="link" className={arrowDisabled}>
+              <ChevronRight aria-hidden="true" />
+            </span>
+          )}
+        </li>
       </ul>
     </nav>
   );

@@ -18,6 +18,8 @@ export type SectionHeadingProps = {
   size?: "lg" | "md";
   /** Decorative lines either side of a centred title. */
   rules?: boolean;
+  /** A 4px green bar before a left-aligned title, as on the design system board. */
+  bar?: boolean;
   /** Optional action on the right (for example a "See all" link). */
   action?: ReactNode;
   id?: string;
@@ -33,6 +35,7 @@ export function SectionHeading({
   centerFrom = "base",
   size = "lg",
   rules = false,
+  bar = false,
   action,
   id,
   className,
@@ -48,7 +51,14 @@ export function SectionHeading({
           ? "text-h3 font-bold lg:text-h2"
           : "text-h2";
   const heading = (
-    <Tag id={id} className={headingSize}>
+    <Tag
+      id={id}
+      className={cn(
+        headingSize,
+        bar &&
+          "relative pl-3.5 before:absolute before:inset-y-[0.2em] before:left-0 before:w-1 before:rounded-full before:bg-green before:content-['']",
+      )}
+    >
       {title}
     </Tag>
   );
