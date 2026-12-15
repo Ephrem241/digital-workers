@@ -78,6 +78,11 @@ export const ROUTES = {
   signupThen: (next: string) => `/signup?next=${encodeURIComponent(next)}`,
   howItWorks: "/#how-it-works",
   getTheApp: "/#get-the-app",
+  about: "/about",
+  faqs: "/faqs",
+  contact: "/contact",
+  privacy: "/privacy",
+  terms: "/terms",
   worker: (id: string) => `/workers/${encodeURIComponent(id)}`,
   /** The contact panel on a worker profile. */
   workerContact: (id: string) => `/workers/${encodeURIComponent(id)}#contact`,
@@ -140,9 +145,15 @@ export const NAV_TEXT = {
   links: [
     { label: "Home", href: ROUTES.home },
     { label: "Browse Workers", href: ROUTES.browse },
-    { label: "How It Works", href: ROUTES.howItWorks },
-    { label: "Get the App", href: ROUTES.getTheApp },
+    { label: "About", href: ROUTES.about },
+    { label: "FAQs", href: ROUTES.faqs },
+    { label: "Contact", href: ROUTES.contact },
   ],
+  /** The "Browse Workers" dropdown in the desktop header. */
+  browseMenu: {
+    toggle: (label: string) => `${label}: show categories`,
+    all: "All workers",
+  },
   login: "Log in",
   signup: "Sign up",
   account: "My account",
@@ -160,6 +171,7 @@ export const NAV_TEXT = {
 
 export const HOME_TEXT = {
   hero: {
+    badge: "Verified Professionals in Ethiopia",
     titleStart: "Find Trusted Professionals",
     titleHighlight: "Near You.",
     subtitle: SITE.description,
@@ -168,7 +180,7 @@ export const HOME_TEXT = {
     // Each statement is true of how the platform works; no invented numbers.
     // The count comes from the database (see lib/home.ts).
     verifiedCount: (n: number) => `${n} Verified ${n === 1 ? "Professional" : "Professionals"}`,
-    trust: ["Profiles Checked by Our Team", "Pay Per Contact", "Unlocked Contacts Stay Yours"],
+    trust: ["Profiles Checked by Our Team", "Pay Per Contact", "Contacts Stay Yours"],
     // Shorter wording of the same statements, for the one-row strip on phones.
     verifiedCountShort: (n: number) => `${n} Verified ${n === 1 ? "Worker" : "Workers"}`,
     trustShort: ["Checked Profiles", "Pay Per Contact", "Contacts Stay Yours"],
@@ -176,7 +188,7 @@ export const HOME_TEXT = {
   search: {
     formLabel: "Search for workers",
     professionLabel: "Profession or name",
-    professionPlaceholder: "Profession...",
+    professionPlaceholder: "Search for a profession or name…",
     locationLabel: "Location",
     locationPlaceholder: "All areas",
     submit: "Search",
@@ -187,6 +199,8 @@ export const HOME_TEXT = {
     viewAll: "View all",
     more: "More",
     moreLabel: "See all categories",
+    /** Shorter tile labels for long category names (display only). */
+    shortNames: { "other-professionals": "Others" } as Record<string, string>,
   },
   featured: {
     title: "Featured Professionals",
@@ -199,6 +213,16 @@ export const HOME_TEXT = {
     unlock: "Unlock Contact",
     unlockFor: (name: string) => `Unlock contact for ${name}`,
     photoAlt: (name: string, profession: string) => `${name}, ${profession}`,
+  },
+  whyChoose: {
+    title: "Why Choose Digital Workers?",
+    // Each claim is true of how the platform works today.
+    items: [
+      { title: "Profiles Checked by Our Team", text: "Our team checks each worker's information before marking it verified." },
+      { title: "Browse for Free", text: "Search by profession and location without an account." },
+      { title: "Pay Per Contact", text: "Pay only for the contacts you choose. No subscription." },
+      { title: "Contacts Stay Yours", text: "Every contact you unlock stays in your account." },
+    ],
   },
   howItWorks: {
     title: "How It Works",
@@ -221,20 +245,30 @@ export const HOME_TEXT = {
     title: "Get the Digital Workers App",
     description: "Find and contact trusted professionals anywhere, anytime.",
     benefitsLabel: "App features",
-    benefits: ["Easy Search", "Access Your Contacts", "Built for Your Phone"],
+    benefits: ["Easy Search", "Pay Per Contact", "Access Your Contacts"],
     storesLabel: "App stores",
   },
   testimonials: {
-    title: "What Our Users Say",
+    title: "What Our Customers Say",
     rating: (n: number) => `Rated ${n} out of 5`,
   },
   footer: {
     slogan: "Work Smart. Live Better.",
-    description:
-      "Connecting households and businesses in Ethiopia with skilled, reliable workers.",
     linksTitle: "Quick Links",
-    accountTitle: "Account",
-    rights: "All rights reserved.",
+    links: [
+      { label: "Home", href: ROUTES.home },
+      { label: "Browse Workers", href: ROUTES.browse },
+      { label: "About Us", href: ROUTES.about },
+      { label: "FAQs", href: ROUTES.faqs },
+      { label: "Contact", href: ROUTES.contact },
+    ],
+    contactTitle: "Contact Us",
+    address: "Addis Ababa, Ethiopia",
+    legalLabel: "Legal",
+    privacy: "Privacy Policy",
+    terms: "Terms of Service",
+    backToTop: "Back to top",
+    rights: (year: number) => `© ${year} Digital Workers. All rights reserved.`,
   },
 } as const;
 
@@ -848,5 +882,141 @@ export const ADMIN_TEXT = {
     invalid: "Some values are not allowed. Check the form and try again.",
     loadTitle: "Could not load this page",
     loadText: "Please refresh the page. If it keeps happening, check the database connection.",
+  },
+} as const;
+
+/**
+ * Text for the simple information pages (spec 0002). Every statement
+ * describes how the platform works today. Privacy and Terms are plain
+ * language drafts until the owner approves the final text.
+ */
+export type PageSection = { heading: string; paragraphs: readonly string[] };
+
+export const PAGES_TEXT = {
+  draftTitle: "Draft",
+  draftText: "This page is a draft and is under review. The final text may change.",
+  lastUpdated: (date: string) => `Last updated: ${date}`,
+  about: {
+    metaTitle: "About Us",
+    title: "About Digital Workers",
+    intro:
+      "Digital Workers helps households and businesses in Ethiopia find skilled, reliable professionals.",
+    sections: [
+      {
+        heading: "What we do",
+        paragraphs: [
+          "We list nannies, drivers, delivery workers, houseworkers, chefs, tutors, caregivers and other professionals, so you can compare them in one place.",
+          "Our team adds every worker profile. Workers do not create their own accounts, and each worker has agreed to be listed.",
+        ],
+      },
+      {
+        heading: "How it works",
+        paragraphs: [
+          "Browsing profiles is free. You can see each worker's profession, location, experience and verification status without an account.",
+          "When you find the right person, you pay once to unlock their phone number. That contact stays in your account, so you never pay for the same person twice.",
+        ],
+      },
+      {
+        heading: "What “Verified” means",
+        paragraphs: [
+          "A Verified badge means our team has checked the worker's information. Profiles we have not finished checking are not marked as verified.",
+        ],
+      },
+    ] satisfies readonly PageSection[],
+  },
+  faqs: {
+    metaTitle: "FAQs",
+    title: "Frequently Asked Questions",
+    intro: "Quick answers about browsing workers and unlocking contacts.",
+    items: [
+      {
+        q: "Is browsing workers free?",
+        a: "Yes. You can search and view every public worker profile for free, without an account.",
+      },
+      {
+        q: "How does unlocking a contact work?",
+        a: "Open a worker's profile and choose Unlock Contact. You'll be asked to log in or create an account, then pay the price shown on the profile to see the worker's phone number.",
+      },
+      {
+        q: "Can I pay to unlock contacts today?",
+        a: "Not yet. Payments are not available yet, so contacts can't be unlocked. You can keep browsing for free in the meantime.",
+      },
+      {
+        q: "Do I keep a contact after I unlock it?",
+        a: "Yes. Every contact you unlock stays in your account, and you are never charged twice for the same worker.",
+      },
+      {
+        q: "What does “Verified” mean?",
+        a: "Our team has checked the worker's information. Profiles we have not finished checking are not marked as verified.",
+      },
+      {
+        q: "Can workers sign up themselves?",
+        a: "No. Our team adds and manages every worker profile. Workers do not have accounts.",
+      },
+      {
+        q: "What happens if something goes wrong with a payment?",
+        a: "Our team reviews payment issues and refunds case by case.",
+      },
+    ],
+  },
+  contact: {
+    metaTitle: "Contact",
+    title: "Contact Us",
+    intro: "We're based in Addis Ababa, Ethiopia.",
+    locationLabel: "Location",
+    soonTitle: "Phone and email coming soon",
+    soonText: "We'll list our phone number and email address here once our support line is ready.",
+  },
+  privacy: {
+    metaTitle: "Privacy Policy",
+    title: "Privacy Policy",
+    intro: "How Digital Workers handles your information.",
+    sections: [
+      {
+        heading: "What we store",
+        paragraphs: [
+          "For customers: your name, email address, the contacts you unlock and your payment records.",
+          "For workers: the profile details shown on the site, their phone number, and a record that they agreed to be listed.",
+        ],
+      },
+      {
+        heading: "How phone numbers are protected",
+        paragraphs: [
+          "Worker phone numbers are never shown on public pages. Only customers who unlocked a contact, and our team, can see it.",
+        ],
+      },
+      {
+        heading: "Your choices",
+        paragraphs: [
+          "You can update your name and password from your account at any time. Workers can ask our team to hide or delete their profile.",
+        ],
+      },
+    ] satisfies readonly PageSection[],
+  },
+  terms: {
+    metaTitle: "Terms of Service",
+    title: "Terms of Service",
+    intro: "The basic rules for using Digital Workers.",
+    sections: [
+      {
+        heading: "Using the site",
+        paragraphs: [
+          "Anyone can browse worker profiles for free. You need an account to unlock a contact.",
+        ],
+      },
+      {
+        heading: "Unlocking contacts",
+        paragraphs: [
+          "Each unlock is paid individually at the price shown on the worker's profile, in Ethiopian Birr. An unlocked contact stays in your account.",
+          "Use unlocked contacts only to discuss work with that worker. Do not share or resell them.",
+        ],
+      },
+      {
+        heading: "Agreements with workers",
+        paragraphs: [
+          "Digital Workers helps you find and contact workers. Any work agreement is between you and the worker directly.",
+        ],
+      },
+    ] satisfies readonly PageSection[],
   },
 } as const;

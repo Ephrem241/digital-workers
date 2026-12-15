@@ -23,7 +23,7 @@ export function AppPromo({ categories }: { categories: readonly Category[] }) {
     >
       <Container>
         {/* Phones: the darker navy-to-green card of the approved mobile design. */}
-        <div className="relative overflow-hidden rounded-card bg-linear-to-r from-green to-green-hover px-4 pt-5 pb-4 max-sm:bg-linear-to-br max-sm:from-navy max-sm:to-green-hover sm:rounded-2xl sm:px-10 sm:py-10 lg:overflow-visible lg:px-12 lg:py-0">
+        <div className="relative overflow-hidden rounded-card bg-linear-to-r from-green to-navy px-4 pt-5 pb-4 max-sm:bg-linear-to-br max-sm:from-navy max-sm:to-green-hover sm:rounded-2xl sm:px-10 sm:py-10 lg:overflow-visible lg:px-12 lg:py-0">
           <Wave />
           {/*
            * Phones & small tablets (< md): two-column grid (drawn phones | title and text)
@@ -65,9 +65,9 @@ export function AppPromo({ categories }: { categories: readonly Category[] }) {
                 >
                   <span
                     aria-hidden="true"
-                    className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-white sm:size-6"
+                    className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-green ring-2 ring-white/70 sm:size-6"
                   >
-                    <Check className="size-3.5 text-green sm:size-4" strokeWidth={3} />
+                    <Check className="size-3.5 text-white sm:size-4" strokeWidth={3} />
                   </span>
                   {b}
                 </li>

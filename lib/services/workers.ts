@@ -43,7 +43,7 @@ import type { Category, WorkerProfile, WorkerSummary } from "@/types";
  */
 
 const WORKERS_CACHE_LIFE = { stale: 60, revalidate: 60, expire: 3600 } as const;
-const FEATURED_COUNT = 4;
+const FEATURED_COUNT = 5;
 
 /** Demo workers when Supabase is not configured and demo content is allowed. */
 function demoWorkers(): readonly WorkerSummary[] | null {

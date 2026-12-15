@@ -7,7 +7,7 @@ import {
   GraduationCap,
   HeartHandshake,
   House,
-  Wrench,
+  LayoutGrid,
   type LucideIcon,
 } from "lucide-react";
 
@@ -23,7 +23,7 @@ const icons: Record<string, LucideIcon> = {
   chefs: ChefHat,
   tutors: GraduationCap,
   caregivers: HeartHandshake,
-  "other-professionals": Wrench,
+  "other-professionals": LayoutGrid,
 };
 
 export function CategoryIcon({ slug, className }: { slug: string; className?: string }) {

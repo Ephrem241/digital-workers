@@ -44,7 +44,12 @@ export function PopularCategories({ categories }: { categories: readonly Categor
               key={c.slug}
               className={cn("w-[4.625rem] shrink-0 snap-start sm:w-auto", i >= PHONE_COUNT && "max-sm:hidden")}
             >
-              <CategoryCard slug={c.slug} name={c.name} href={ROUTES.browseCategory(c.slug)} />
+              <CategoryCard
+                slug={c.slug}
+                name={t.shortNames[c.slug] ?? c.name}
+                ariaLabel={t.shortNames[c.slug] ? c.name : undefined}
+                href={ROUTES.browseCategory(c.slug)}
+              />
             </li>
           ))}
           {categories.length > PHONE_COUNT && (

@@ -274,6 +274,10 @@ The initial website must include:
 8. Testimonials
 9. Footer
 
+A "Why Choose Digital Workers?" strip sits after the featured workers and
+before How It Works; both stay, and its claims must be true today
+([spec 0002](docs/specs/0002-homepage-from-design.md)).
+
 ### Hero
 Headline: "Find Trusted Professionals Near You."
 
@@ -635,6 +639,12 @@ Whenever you need input from the user, ask through your tool's built-in
 question panel, so they pick from options instead of typing. Give two to four
 clear options with the recommended one first. Fall back to plain text only if
 no such panel exists.
+
+The footer and the Contact page show a phone number, email or social links
+only once the user supplies real ones, and the Privacy and Terms pages keep
+their "Draft" notice until the user approves the text. Reason: no invented
+contact details or unreviewed legal text
+([spec 0002](docs/specs/0002-homepage-from-design.md)).
 
 Use realistic sample content for UI development. Keep demo data in one place
 (for example `lib/demo-data.ts`), mark every record as demo, never include

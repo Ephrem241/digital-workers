@@ -3,6 +3,7 @@ import { Hero } from "@/components/hero/hero";
 import { AppPromo } from "@/components/home/app-promo";
 import { HowItWorks } from "@/components/home/how-it-works";
 import { Testimonials } from "@/components/home/testimonials";
+import { WhyChoose } from "@/components/home/why-choose";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/navigation/site-header";
 import { FeaturedWorkers } from "@/components/workers/featured-workers";
@@ -25,6 +26,7 @@ export default async function HomePage() {
         <Hero verifiedCount={verifiedCount} />
         <PopularCategories categories={categories} />
         <FeaturedWorkers workers={featuredWorkers} />
+        <WhyChoose />
         <HowItWorks />
         <AppPromo categories={categories} />
         <Testimonials items={testimonials} />

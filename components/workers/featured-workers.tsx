@@ -5,6 +5,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { HOME_TEXT, ROUTES } from "@/lib/constants";
+import { cn } from "@/lib/utils";
 import type { WorkerSummary } from "@/types";
 import { WorkerCard } from "./worker-card";
 
@@ -36,7 +37,7 @@ export function FeaturedWorkers({ workers }: { workers: readonly WorkerSummary[]
                 href={ROUTES.browse}
                 variant="outline"
                 size="md"
-                className="hidden rounded-full sm:inline-flex"
+                className="rounded-full max-sm:hidden"
                 trailingIcon={<ArrowRight aria-hidden="true" className="size-4" />}
               >
                 {t.viewAll}
@@ -49,10 +50,14 @@ export function FeaturedWorkers({ workers }: { workers: readonly WorkerSummary[]
          * Phones: one card at a time in a row that scrolls sideways (the next
          * card peeks in), as in the approved design. From sm up: a grid.
          */}
-        <ul className="relative -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-3 [scrollbar-width:none] sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:p-0 lg:grid-cols-4 lg:gap-5 [&::-webkit-scrollbar]:hidden">
-          {workers.map((w) => (
-            <li key={w.id} className="grid w-[93%] shrink-0 snap-start sm:w-auto">
-              <WorkerCard worker={w} layout="row" />
+        <ul className="relative -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-3 [scrollbar-width:none] sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:p-0 lg:grid-cols-4 lg:gap-5 xl:grid-cols-5 [&::-webkit-scrollbar]:hidden">
+          {workers.map((w, i) => (
+            <li
+              key={w.id}
+              // The fifth card shows only where the grid has five columns (and in the phone row).
+              className={cn("grid w-[93%] shrink-0 snap-start sm:w-auto", i >= 4 && "sm:max-xl:hidden")}
+            >
+              <WorkerCard worker={w} layout="row" compact />
             </li>
           ))}
         </ul>

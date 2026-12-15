@@ -15,7 +15,7 @@ export function Testimonials({ items }: { items: readonly Testimonial[] }) {
     <section aria-labelledby="testimonials-title" className="pb-10 sm:pb-14 lg:pb-20">
       <Container className="flex flex-col gap-4 sm:gap-6">
         <div className="flex flex-col items-center gap-3">
-          <SectionHeading id="testimonials-title" title={HOME_TEXT.testimonials.title} align="center" size="md" rules />
+          <SectionHeading id="testimonials-title" title={HOME_TEXT.testimonials.title} align="center" size="md" />
           {items.some((t) => t.isDemo) && <DemoNote />}
         </div>
         {/* Phones: cards in one row that scrolls sideways. From lg up: three columns. */}
@@ -34,7 +34,7 @@ export function Testimonials({ items }: { items: readonly Testimonial[] }) {
 function TestimonialCard({ item }: { item: Testimonial }) {
   const rating = starRating(item.rating);
   return (
-    <figure className="flex gap-3 rounded-card bg-surface p-4 shadow-md ring-1 ring-border/60 sm:gap-4 sm:p-5">
+    <figure className="flex gap-3 rounded-card bg-surface p-4 shadow-card ring-1 ring-border/60 sm:gap-4 sm:p-5">
       {item.photoUrl ? (
         <Image
           src={item.photoUrl}
@@ -52,7 +52,7 @@ function TestimonialCard({ item }: { item: Testimonial }) {
         </span>
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <blockquote className="text-small text-text">
+        <blockquote className="text-small text-navy">
           <p>“{item.quote}”</p>
         </blockquote>
         <figcaption className="mt-auto flex flex-wrap items-center justify-between gap-2">
