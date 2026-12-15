@@ -72,19 +72,26 @@ have to copy it.
 - Framer Motion
 
 ### Backend
-- Supabase: PostgreSQL, Supabase Auth, Edge Functions
-- Cloudflare R2: worker photos and all other media files (see section 8,
+- Supabase: PostgreSQL, Edge Functions, Cron (the database and every
+  business rule)
+- Clerk: sign in and sessions for customers and admins, connected to
+  Supabase as a third party auth provider
+  ([spec 0004](docs/specs/0004-clerk-auth-r2-media/index.md))
+- Cloudflare R2: worker photos and all other media files; Cloudflare
+  delivers and resizes public photos from our media domain (see section 8,
   "Media storage")
 
-Supabase Storage is not used. Never store image or video files in Postgres;
-the database stores only each file's object key.
+Supabase Auth and Supabase Storage are not used (spec 0004 removes the old
+`worker-photos` bucket). Never store image or video files in Postgres; the
+database stores only each file's R2 object key.
 
 ### Mobile Application
 - React Native
 - Expo
 - Talks to the same Supabase project with `@supabase/supabase-js`, under the
-  same RLS policies. It never holds a server secret (no service-role key, no
-  R2 keys).
+  same RLS policies, signing in with Clerk's Expo SDK and passing the Clerk
+  token through supabase-js `accessToken`. It never holds a server secret (no
+  service-role key, no R2 keys, no Clerk secret).
 - Shares types with the website: generate database types with
   `supabase gen types typescript` into `types/`.
 - Push notifications, when they are needed: Expo Notifications, sent by the
@@ -123,19 +130,27 @@ for unlocking digital content inside an app. Do not assume either way.
 ### Who owns what
 Each tool has one job. Ask before moving a responsibility to a different tool.
 
-- **Auth:** Supabase Auth is the source of truth for customers and admins,
-  on the website and in the mobile app. Workers have no accounts.
+- **Auth:** Clerk is the source of truth for sign in and sessions, on the
+  website and in the mobile app. Supabase verifies Clerk tokens and RLS reads
+  the user id with `public.current_user_id()` (`auth.jwt()->>'sub'`, text),
+  never `auth.uid()`. Roles live in `profiles.role` in Postgres, never in
+  Clerk metadata. A Clerk webhook (Edge Function) syncs email and first name
+  into `profiles`; `ensure_profile()` covers a late webhook; deleted Clerk
+  users are soft deleted (`deleted_at`) so purchase history stays
+  ([spec 0004](docs/specs/0004-clerk-auth-r2-media/index.md)).
+  Workers have no accounts.
 - **Data:** Supabase Postgres. Categories, workers, prices, purchases and
   payments all live here.
 - **Business rules:** Postgres (RLS policies and functions) and Supabase Edge
   Functions, so the website and the mobile app share them. Never only in a
   Next.js component, Server Action or React Native screen.
-- **Media files:** Cloudflare R2 (section 8, "Media storage"). The database
-  stores object keys only.
+- **Media files:** Cloudflare R2, delivered and resized by Cloudflare
+  (section 8, "Media storage"). The database stores object keys only.
 - **Website and admin dashboard:** Next.js, hosted on Vercel.
 - **Mobile app:** React Native with Expo, using the same Supabase backend.
-- **Background jobs** (emails, SMS, push, R2 clean-up, payment
-  reconciliation): the outbox table and its worker (section 8).
+- **Background jobs** (emails, SMS, push, R2 clean-up and cache purge, payment
+  reconciliation): `private.outbox_jobs` and the `outbox-worker` Edge
+  Function, run every minute by Supabase Cron (section 8).
 - **Payments:** not chosen yet (see Payments above).
 - **Analytics and error tracking:** not chosen yet. Ask before adding one.
 - **AI decisions:** not used yet. When a feature needs one, it follows "AI
@@ -435,8 +450,9 @@ components/
 
 lib/
   services/        # all data access (server queries, browser clients)
-  supabase/        # client.ts (browser), server.ts (server), public.ts (no session)
+  supabase/        # server.ts (Clerk token per request), public.ts (no session)
   media.ts         # builds public media URLs from R2 object keys (pure, no secrets)
+  media-loader.ts  # next/image loader: Cloudflare resizing URLs from object keys (pure)
   utils.ts
   constants.ts
 
@@ -463,8 +479,10 @@ docs/
 - RLS is on for every table. A new table needs its RLS policies in the same
   migration.
 - Never use the Supabase service-role key in the app. Never give a server
-  secret a `NEXT_PUBLIC_` prefix. R2 access keys are server secrets too: they
-  live only in Edge Function secrets.
+  secret a `NEXT_PUBLIC_` prefix. R2 keys, the cache purge token and the
+  Clerk webhook secret live
+  only in Edge Function secrets; `CLERK_SECRET_KEY` is a server only Vercel
+  variable.
 
 ### Scaling: start simple, grow one bottleneck at a time
 - Version 1 is one Next.js app on the host (for example Vercel) and one
@@ -487,7 +505,7 @@ docs/
   request. Nothing about a user may live in a module variable or in server
   memory between requests: no sessions, counters, rate limits or payment
   status.
-- Sessions are Supabase Auth cookies. Rate limits and counters live in
+- Sessions are Clerk cookies. Rate limits and counters live in
   Postgres. In-memory state is allowed only as a labelled fallback.
 
 ### Database
@@ -505,47 +523,66 @@ docs/
 ### Media storage (Cloudflare R2)
 R2 is file storage, not a database. Files go in R2; the database stores each
 file's object key (for example `workers.photo_key`) and nothing else about the
-bytes.
+bytes ([spec 0004](docs/specs/0004-clerk-auth-r2-media/index.md)).
 
 - Two buckets:
   - **Public media** (`R2_PUBLIC_BUCKET`): worker profile photos shown on
-    public pages. Served through a Cloudflare custom domain (for example
-    `media.<domain>`). Never use the rate-limited `r2.dev` URL in production.
+    public pages, keys `workers/<worker_id>/<uuid>.webp`. Served through a
+    Cloudflare custom domain (for example `media.<domain>`). Never use the
+    rate-limited `r2.dev` URL in production.
   - **Private documents** (`R2_PRIVATE_BUCKET`): ID scans, verification
-    documents and consent records. Never public. Admins view them only
-    through presigned GET URLs that expire within 5 minutes, issued after an
-    `is_admin()` check.
-- Uploads are admin-only:
+    documents and consent records. Never public, no custom domain. Admins
+    view them only through presigned GET URLs that expire within 5 minutes,
+    issued by an Edge Function after an `is_admin()` check, never cached or
+    stored.
+- Uploads are admin only, straight from the browser:
   1. The admin dashboard resizes and re-encodes the image in the browser
      (WebP, longest side at most 1200 px). This also removes EXIF data, which
      can contain the GPS location where the photo was taken.
   2. It asks the `media-upload-url` Edge Function for an upload URL, sending
-     the worker id, file type and size.
-  3. The function checks `is_admin()`, allows only JPEG, PNG or WebP up to
-     5 MB, creates the object key itself (`workers/<worker_id>/<uuid>.webp`),
-     and returns a presigned PUT URL that expires within 5 minutes.
-  4. The browser uploads straight to R2, then saves the key on the worker row
-     through a normal RLS-protected write.
+     the worker id, file type and size, with the Clerk token.
+  3. The function checks `is_admin()` and that the worker is listed, allows
+     only JPEG, PNG or WebP up to 5 MB, creates the object key itself, and
+     returns a presigned PUT URL that expires within 5 minutes, with
+     `Content-Type`, `Content-Length` and `Cache-Control` signed.
+  4. The browser uploads straight to R2 (the S3 API host; presigned URLs do
+     not work on custom domains), then saves the key through
+     `admin_set_worker_photo`, which checks it belongs to that worker.
 - The client never chooses the bucket or the object key.
-- Store keys, not full URLs. `lib/media.ts` builds URLs from
-  `NEXT_PUBLIC_MEDIA_BASE_URL`, so the domain can change without a data
-  migration.
-- A new photo always gets a new key (never overwrite). Public media can then
-  be cached as immutable, and an old cached URL never shows the wrong person.
-- When a photo is replaced, or a worker is hidden or deleted, an outbox job
-  deletes the old object. A hidden or deleted worker's photo must stop being
-  served.
-- Display images with `next/image` and add the media domain to
-  `images.remotePatterns` (check the Next.js docs in `node_modules` first).
-- Sign R2 requests with `aws4fetch`, which runs in Deno Edge Functions. Do not
-  add the full AWS SDK.
+- Store keys, not full URLs. `lib/media.ts` and `lib/media-loader.ts` build
+  URLs from `NEXT_PUBLIC_MEDIA_BASE_URL`, so the domain can change without
+  a data migration.
+- A new photo always gets a new key (never overwrite). Public media is then
+  cached as immutable, and an old cached URL never shows the wrong person.
+- Display images with `next/image` through the global loader
+  `lib/media-loader.ts`, which asks Cloudflare to resize
+  (`/cdn-cgi/image/width=<w>,quality=75,format=auto,fit=scale-down,onerror=redirect/<key>`)
+  when `NEXT_PUBLIC_MEDIA_RESIZE=on`; local paths starting with `/` pass
+  through. Widths stay on the fixed list in `next.config.ts`
+  (`deviceSizes` 640, 828, 1200; `imageSizes` 96, 256, 384). Reason: each
+  width is a billed unique transformation (5,000 free a month), and the
+  outbox purges every resized URL by exact address. A new width or quality
+  must also be added to the purge list. Never set `images.unoptimized`,
+  which would bypass the loader.
+- When a photo is replaced, or a worker is hidden or deleted, a database
+  trigger on `workers` writes an outbox job in the same transaction. The
+  outbox worker deletes the R2 object, then purges its original and resized
+  URLs from Cloudflare's cache. A hidden worker never keeps a photo (the
+  database refuses one), and its photo stops being served.
+- Sign R2 requests with `aws4fetch` (`npm:` import in Deno Edge
+  Functions). Do not add the AWS SDK.
 - Environment variables:
   - Edge Function secrets only: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
-    `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BUCKET`, `R2_PRIVATE_BUCKET`
-  - Public: `NEXT_PUBLIC_MEDIA_BASE_URL`
-- Record R2 in `docs/architecture.md`: what it stores, why it was chosen (no
-  fees each time a photo is viewed), and what it costs (storage per GB plus
-  operations).
+    `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BUCKET`, `R2_PRIVATE_BUCKET`,
+    `MEDIA_BASE_URL`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_CACHE_PURGE_TOKEN`
+  - Public: `NEXT_PUBLIC_MEDIA_BASE_URL`, `NEXT_PUBLIC_MEDIA_RESIZE`
+- The R2 API token has Object Read & Write on the two buckets only; the
+  purge token has only Zone > Cache Purge.
+- Record R2 and image resizing in `docs/architecture.md`: what they store
+  and do, why they were chosen (no fee each time a photo is viewed, resizing
+  per device), and what they cost (R2: 10 GB free, then storage per GB-month
+  plus operations; resizing: 5,000 unique transformations a month free, then
+  $0.50 per 1,000).
 
 ### Caching: decide what may be stale
 - Public data that is the same for everyone and read far more than written
@@ -556,7 +593,10 @@ bytes.
   visitor may see. Write down how stale each item may be (for example "worker
   list: up to 60 s, 0 s after an admin edit").
 - Public worker photos are cached by Cloudflare's CDN from the R2 custom
-  domain. Private documents and presigned URLs are never cached.
+  domain (original and resized). Private documents and presigned URLs are
+  never cached.
+- The Clerk token based Supabase client is never used inside `"use cache"`,
+  and every `auth()` read sits inside `<Suspense>`.
 - Never cache phone numbers, purchase status, payment status, prices being
   charged, or anything per customer. Those are always read live and checked by
   the database.
@@ -629,8 +669,9 @@ Do not:
 - Use placeholder links that appear functional.
 - Claim features work when they are not implemented.
 - Put a secret behind `NEXT_PUBLIC_` or `EXPO_PUBLIC_`: both are bundled into
-  what users download. Secrets (Supabase service-role key, R2 keys, payment
-  keys) live only in Edge Function secrets or server-only variables. Never
+  what users download. Secrets (Supabase service-role key, R2 keys,
+  Cloudflare API tokens, Clerk secret and webhook keys, payment keys) live only in Edge
+  Function secrets or server-only variables. Never
   commit `.env`; keep variable names, without values, in `.env.example`.
 
 Ask before:
@@ -770,7 +811,7 @@ out any section that would be empty.
   screenshot). List what wasn't checked as ❌ with the reason. Never mark
   something ✅ without running it.
 - **You need to:** numbered actions only the user can take, such as keys,
-  Supabase or Cloudflare dashboard settings, applying a migration to
+  Supabase, Clerk or Cloudflare dashboard settings, applying a migration to
   production, or assets to provide.
 - **Test it yourself:** numbered steps to reproduce the result from a fresh
   start, ending with `Expected:` and what the user should see.
@@ -803,8 +844,9 @@ Build in this order:
 
 Steps 1 to 3 use marked demo data until the admin dashboard (step 7) can
 create real workers. Demo photos are licensed stock images in `public/demo/`,
-with their source recorded. R2 and the `media-upload-url` Edge Function are
-set up in step 7, when admins first upload real photos.
+with their source recorded. Clerk replaces Supabase Auth, and Cloudflare R2
+replaces Supabase Storage, as described in
+[spec 0004](docs/specs/0004-clerk-auth-r2-media/index.md).
 
 Do not skip ahead unless explicitly requested.
 
@@ -832,6 +874,20 @@ Claude Code after installing or updating them.
 | `/document` | Write the PR text, changelog or release note from the diff |
 | `/sync` | After a change, update this file, the scope and spec statuses |
 | `/debug` | Find and fix the root cause of a bug |
+
+Platform skills (also in `.claude/skills/`, pinned in `skills-lock.json`).
+Load the matching one before touching that platform:
+
+| Skill | Source | Use it for |
+|---|---|---|
+| `supabase` | `supabase/agent-skills` | Migrations, RLS, Edge Functions, Cron, CLI, debugging Supabase |
+| `supabase-postgres-best-practices` | `supabase/agent-skills` | Any table, index, function, policy or query change |
+| `clerk-nextjs-patterns`, `clerk-webhooks` | `clerk/skills` | Clerk in Next.js and the `clerk-webhook` Edge Function |
+| `cloudflare` and the other Cloudflare skills | `cloudflare/skills` | R2 buckets, presigned URLs, CORS, image resizing, cache purge (`references/r2`, `references/images`) |
+
+If `npx skills add <repo>` times out while cloning, clone the repo with
+`git clone --depth 1` and run `npx skills add <local path>`, then set the
+lock entry back to the GitHub source.
 
 Feature loop: `/architect` → `/develop` → `/check verify` → `/test` →
 `/check review` → `/document` → `/sync`. Run only the steps a change needs; a
