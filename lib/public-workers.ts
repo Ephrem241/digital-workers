@@ -1,16 +1,14 @@
 /**
  * Pure mapping for public worker reads: database rows → the WorkerSummary /
- * WorkerProfile types the pages use, photo URLs and paging maths. No Supabase
+ * WorkerProfile types the pages use, photo keys and paging maths. No Supabase
  * or Next.js imports, so it is unit-tested directly.
  *
  * None of these types has a phone field. Phone numbers live in
  * worker_contacts, which public queries never read.
  */
 import type { Availability, VerificationStatus, WorkerProfile, WorkerSummary } from "@/types";
+import { isWorkerPhotoKey } from "./media.ts";
 import { BROWSE_PAGE_SIZE, type WorkerSearchParams } from "./worker-search.ts";
-
-/** Public Storage bucket holding worker photos (see 0004). */
-export const WORKER_PHOTO_BUCKET = "worker-photos";
 
 /** A row from the `search_public_workers` RPC (0008). */
 export type PublicWorkerRow = {
@@ -24,7 +22,7 @@ export type PublicWorkerRow = {
   availability: string;
   verification_status: string;
   unlock_price_santim: number;
-  photo_path: string | null;
+  photo_key: string | null;
   total_count: number | string;
 };
 
@@ -45,7 +43,7 @@ export type PublicWorkerProfileRow = Omit<PublicWorkerRow, "category_slug" | "to
 /** Columns read for a public profile. Matches the column grants in 0002. */
 export const PUBLIC_PROFILE_COLUMNS =
   "id, display_name, profession, location, location_slug, years_experience, bio, skills, " +
-  "languages, availability, verification_status, unlock_price_santim, photo_path, " +
+  "languages, availability, verification_status, unlock_price_santim, photo_key, " +
   "categories!inner(slug)";
 
 const VERIFICATION: readonly VerificationStatus[] = ["pending", "verified", "rejected", "suspended"];
@@ -60,19 +58,14 @@ function availability(value: string): Availability {
 }
 
 /**
- * Public URL of a photo in the public worker-photos bucket, or null. Built
- * from the project URL so no Supabase client is needed. Each path segment is
- * encoded; a path that tries to leave the bucket ("..") is rejected.
+ * The photo to show: the R2 object key (next/image's loader turns it into a
+ * URL), only when it is a well formed key of this worker; otherwise none.
  */
-export function workerPhotoPublicUrl(supabaseUrl: string, path: string | null): string | null {
-  if (!path) return null;
-  const segments = path.split("/");
-  if (segments.some((s) => s === "" || s === "." || s === "..")) return null;
-  const base = supabaseUrl.replace(/\/+$/, "");
-  return `${base}/storage/v1/object/public/${WORKER_PHOTO_BUCKET}/${segments.map(encodeURIComponent).join("/")}`;
+export function workerPhotoKey(workerId: string, key: string | null): string | null {
+  return isWorkerPhotoKey(workerId, key) ? key : null;
 }
 
-export function workerSummaryFromRow(row: PublicWorkerRow, supabaseUrl: string): WorkerSummary {
+export function workerSummaryFromRow(row: PublicWorkerRow): WorkerSummary {
   return {
     id: row.id,
     displayName: row.display_name,
@@ -84,16 +77,16 @@ export function workerSummaryFromRow(row: PublicWorkerRow, supabaseUrl: string):
     availability: availability(row.availability),
     verificationStatus: verificationStatus(row.verification_status),
     unlockPriceSantim: row.unlock_price_santim,
-    photoUrl: workerPhotoPublicUrl(supabaseUrl, row.photo_path),
+    photoUrl: workerPhotoKey(row.id, row.photo_key),
     isDemo: false,
   };
 }
 
 /** Null when the row has no category (it is then not public). */
-export function workerProfileFromRow(row: PublicWorkerProfileRow, supabaseUrl: string): WorkerProfile | null {
+export function workerProfileFromRow(row: PublicWorkerProfileRow): WorkerProfile | null {
   if (!row.categories) return null;
   return {
-    ...workerSummaryFromRow({ ...row, category_slug: row.categories.slug, total_count: 0 }, supabaseUrl),
+    ...workerSummaryFromRow({ ...row, category_slug: row.categories.slug, total_count: 0 }),
     bio: row.bio,
     skills: row.skills ?? [],
     languages: row.languages ?? [],

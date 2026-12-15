@@ -24,11 +24,12 @@ Admin access is checked in three places:
 
 1. `proxy.ts` sends signed-out visitors to `/login?next=/admin…`.
 2. `requireAdmin()` (`lib/services/admin.ts`) runs on every admin page and
-   in every Server Action. It confirms the session with Supabase Auth and
-   reads the role from `profiles`. Customers go to the home page.
+   in every Server Action. It reads the verified Clerk session and calls
+   `is_admin()` (the role in `profiles`). Customers go to the home page.
 3. The database: every admin RPC raises `42501` unless `is_admin()`, and the
-   RLS policies on `categories`, `workers`, `worker_contacts` and the
-   `worker-photos` bucket allow writes only for admins.
+   RLS policies on `categories`, `workers` and `worker_contacts` allow
+   writes only for admins. The `media-upload-url` Edge Function checks
+   `is_admin()` before signing an upload.
 
 The mobile app or any other client can call the same RPCs and gets the same
 rules.
@@ -60,9 +61,9 @@ rules.
 - **Bought contacts stay readable** after disabling, as AGENTS.md requires
   that purchased contacts remain accessible. The customer already has those
   numbers.
-- **Sign-in is not blocked.** Blocking it needs the Supabase Auth admin API
-  and the service-role key, which the app never uses. To lock someone out
-  completely, ban the user in the Supabase dashboard.
+- **Sign in is not blocked.** Blocking it needs Clerk's secret API, which
+  the database cannot call. To lock someone out completely, ban the user in
+  the Clerk dashboard.
 - **Only customers** can be disabled (`DW004` for admin accounts), so no
   admin can lock out another admin or themselves here.
 - The reason is optional (up to 300 characters) and only admins can read it:
@@ -99,15 +100,28 @@ rules.
 
 ## Photos
 
-- Stored in the public `worker-photos` bucket at
-  `workers/<worker id>/<random>.<ext>`. A new name per upload, so a cached
-  copy of an old photo is never served for a new one. The old file is
-  deleted after the new one is saved.
-- JPG, PNG or WebP, up to 2 MB, checked in the Server Action and by the
-  bucket's own limits. The Server Action body limit is 2.5 MB
-  (`next.config.ts`).
-- Upload a photo only with the worker's consent. Anyone with the URL can
-  see a photo, including for hidden workers (the path is not guessable).
+Stored in Cloudflare R2 (public bucket), served and resized by Cloudflare
+([spec 0004](specs/0004-clerk-auth-r2-media/index.md)). The database stores
+only the object key, `workers/<worker id>/<32 hex>.webp`.
+
+1. The browser resizes the picked JPG, PNG or WebP to WebP, longest side
+   1200 px. This also removes EXIF data such as GPS location.
+2. It asks the `media-upload-url` Edge Function for an upload URL with the
+   admin's Clerk token. The function checks `is_admin()`, that the worker
+   exists and is listed, the type and the size (5 MB at most), makes the key
+   itself and signs a PUT that works for 5 minutes.
+3. The browser uploads straight to R2, then `saveWorkerPhoto` stores the key
+   through `admin_set_worker_photo`, which refuses a key of another worker
+   (`DW006`) or a hidden worker (`DW007`).
+
+- A new key per upload, so photos are cached as immutable and an old URL
+  never shows the wrong person.
+- Replacing, removing, hiding or deleting writes an outbox job in the same
+  transaction. The `outbox-worker` Edge Function deletes the R2 object and
+  purges its original and resized URLs from Cloudflare's cache. Jobs that
+  fail 8 times show on the overview page.
+- A hidden worker never keeps a photo (the database clears it).
+- Upload a photo only with the worker's consent.
 
 ## Caching
 
@@ -125,7 +139,10 @@ database (they still use demo data), an admin edit shows up immediately.
 | `lib/services/admin-actions.ts` | Server Actions for every write. |
 | `components/admin/` | Frame navigation, overview, worker list, filters, forms. |
 | `lib/admin-payments.ts` | Pure logic for payments: filters, row mappers, the refund form. Tested in `lib/admin-payments.test.ts`. |
-| `supabase/migrations/0004_admin_dashboard.sql` | The RPCs, indexes, photo bucket and storage policies. |
+| `supabase/migrations/0004_admin_dashboard.sql` | The RPCs and indexes. |
+| `supabase/migrations/0010_r2_media_outbox.sql` | `photo_key`, the outbox table, photo triggers, failed jobs list, cron job. |
+| `components/admin/worker-photo-form.tsx` | Browser resize and direct R2 upload. |
+| `supabase/functions/media-upload-url`, `outbox-worker` | Upload URLs; R2 delete and cache purge. |
 | `supabase/migrations/0007_admin_payments_and_refunds.sql` | Payment list and detail RPCs, `refunds` table, revoked purchases. |
 
 ## Not built yet

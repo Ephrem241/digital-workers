@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AdminOverview } from "@/components/admin/admin-overview";
+import { FailedJobs } from "@/components/admin/failed-jobs";
 import { ListError, ListSkeleton } from "@/components/account/list-states";
 import { ADMIN_TEXT } from "@/lib/constants";
-import { getAdminStats } from "@/lib/services/admin";
+import { getAdminStats, listFailedJobs } from "@/lib/services/admin";
 
 export const metadata: Metadata = { title: ADMIN_TEXT.overview.title };
 
@@ -23,7 +24,12 @@ export default function AdminOverviewPage() {
 }
 
 async function OverviewContent() {
-  const stats = await getAdminStats();
+  const [stats, failedJobs] = await Promise.all([getAdminStats(), listFailedJobs()]);
   if (!stats) return <ListError title={ADMIN_TEXT.errors.loadTitle} text={ADMIN_TEXT.errors.loadText} />;
-  return <AdminOverview stats={stats} />;
+  return (
+    <>
+      <FailedJobs jobs={failedJobs} />
+      <AdminOverview stats={stats} />
+    </>
+  );
 }

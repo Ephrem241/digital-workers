@@ -1,21 +1,19 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   adminErrorKind,
-  checkPhoto,
-  photoPath,
   readWorkerForm,
   validateCategoryForm,
   validateWorkerForm,
   type AdminFormState,
 } from "@/lib/admin";
-import { readDisableForm } from "@/lib/admin-customers";
+import { isCustomerId, readDisableForm } from "@/lib/admin-customers";
 import { readRefundForm } from "@/lib/admin-payments";
 import { ADMIN_TEXT, CACHE_TAGS, ROUTES } from "@/lib/constants";
 import { isWorkerUuid } from "@/lib/contact-unlock";
+import { isWorkerPhotoKey } from "@/lib/media";
 import { requireAdmin } from "@/lib/services/admin";
 
 /*
@@ -27,7 +25,6 @@ import { requireAdmin } from "@/lib/services/admin";
  * so cached worker and category reads never outlive an admin edit.
  */
 
-const PHOTO_BUCKET = "worker-photos";
 const T = ADMIN_TEXT;
 
 function dbError(code: string | undefined): AdminFormState {
@@ -102,32 +99,19 @@ export async function saveWorker(_prev: AdminFormState, formData: FormData): Pro
   return { status: "success", message: T.workers.saved };
 }
 
-export async function uploadWorkerPhoto(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
-  const workerId = String(formData.get("workerId") ?? "");
+/**
+ * Save the photo the browser just uploaded to R2. The key came from the
+ * media-upload-url Edge Function; the database checks it belongs to this
+ * worker (DW006) and that the worker is listed (DW007). The old photo is not
+ * deleted here: a database trigger queues its R2 delete and cache purge.
+ */
+export async function saveWorkerPhoto(workerId: string, key: string): Promise<AdminFormState> {
   if (!isWorkerUuid(workerId)) return { status: "error", message: T.errors.notFound };
+  if (!isWorkerPhotoKey(workerId, key)) return { status: "error", message: T.errors.photoNotForWorker };
   const { supabase } = await requireAdmin(ROUTES.adminWorker(workerId));
 
-  const file = formData.get("photo");
-  const check = checkPhoto(file instanceof File ? file : null);
-  if (!check.ok) {
-    return { status: "error", message: T.errors.fixFields, fieldErrors: { photo: T.fieldErrors[check.error] } };
-  }
-
-  const path = photoPath(workerId, check.ext, randomUUID());
-  const upload = await supabase.storage
-    .from(PHOTO_BUCKET)
-    .upload(path, file as File, { contentType: (file as File).type, upsert: false });
-  if (upload.error) return { status: "error", message: T.errors.generic };
-
-  const { data: oldPath, error } = await supabase.rpc("admin_set_worker_photo", { p_id: workerId, p_path: path });
-  if (error) {
-    await supabase.storage.from(PHOTO_BUCKET).remove([path]);
-    return dbError(error.code);
-  }
-  if (typeof oldPath === "string" && oldPath !== path) {
-    // Best effort: a leftover file is harmless and can be cleaned up later.
-    await supabase.storage.from(PHOTO_BUCKET).remove([oldPath]);
-  }
+  const { error } = await supabase.rpc("admin_set_worker_photo", { p_id: workerId, p_key: key });
+  if (error) return dbError(error.code);
 
   expirePublicWorkers();
   refresh();
@@ -139,9 +123,9 @@ export async function removeWorkerPhoto(_prev: AdminFormState, formData: FormDat
   if (!isWorkerUuid(workerId)) return { status: "error", message: T.errors.notFound };
   const { supabase } = await requireAdmin(ROUTES.adminWorker(workerId));
 
-  const { data: oldPath, error } = await supabase.rpc("admin_set_worker_photo", { p_id: workerId, p_path: null });
+  // The trigger on workers queues the R2 delete and cache purge.
+  const { error } = await supabase.rpc("admin_set_worker_photo", { p_id: workerId, p_key: null });
   if (error) return dbError(error.code);
-  if (typeof oldPath === "string") await supabase.storage.from(PHOTO_BUCKET).remove([oldPath]);
 
   expirePublicWorkers();
   refresh();
@@ -156,9 +140,9 @@ export async function deleteWorker(_prev: AdminFormState, formData: FormData): P
   }
   const { supabase } = await requireAdmin(ROUTES.adminWorker(workerId));
 
-  const { data: photo, error } = await supabase.rpc("admin_delete_worker", { p_id: workerId });
+  // The trigger on workers queues the photo's R2 delete and cache purge.
+  const { error } = await supabase.rpc("admin_delete_worker", { p_id: workerId });
   if (error) return dbError(error.code);
-  if (typeof photo === "string") await supabase.storage.from(PHOTO_BUCKET).remove([photo]);
 
   expirePublicWorkers();
   redirect(`${ROUTES.adminWorkers}?deleted=1`);
@@ -259,7 +243,7 @@ export async function deleteCategory(_prev: AdminFormState, formData: FormData):
  */
 export async function setCustomerDisabled(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
   const customerId = String(formData.get("customerId") ?? "");
-  if (!isWorkerUuid(customerId)) return { status: "error", message: T.errors.notFound };
+  if (!isCustomerId(customerId)) return { status: "error", message: T.errors.notFound };
 
   const parsed = readDisableForm(formData);
   if (!parsed.ok) {

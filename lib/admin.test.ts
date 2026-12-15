@@ -2,11 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   adminErrorKind,
-  checkPhoto,
   normalizePhone,
   parseEtbToSantim,
   parseList,
-  photoPath,
   readWorkerForm,
   santimToEtbInput,
   slugify,
@@ -167,7 +165,7 @@ const detailRow: AdminWorkerDetailRow = {
   availability: "full-time",
   verification_status: "verified",
   unlock_price_santim: 4950,
-  photo_path: null,
+  photo_key: null,
   is_listed: true,
   consent_recorded_at: "2026-12-01T09:00:00Z",
   phone_e164: null,
@@ -202,16 +200,6 @@ test("validateCategoryForm", () => {
   assert.equal(validateCategoryForm({ name: "X", sortOrder: "5", isActive: null }).value?.isActive, false);
 });
 
-test("checkPhoto and photoPath", () => {
-  assert.deepEqual(checkPhoto({ type: "image/png", size: 1000 }), { ok: true, ext: "png" });
-  assert.deepEqual(checkPhoto({ type: "image/gif", size: 1000 }), { ok: false, error: "photoType" });
-  assert.deepEqual(checkPhoto({ type: "image/jpeg", size: 3 * 1024 * 1024 }), { ok: false, error: "photoSize" });
-  assert.deepEqual(checkPhoto({ type: "", size: 0 }), { ok: false, error: "required" });
-  assert.deepEqual(checkPhoto(null), { ok: false, error: "required" });
-  assert.equal(photoPath("abc", "jpg", "A1B2-c3"), "workers/abc/a1b2-c3.jpg");
-  assert.match(photoPath("abc", "jpg", "../../x"), /^workers\/abc\/x\.jpg$/);
-});
-
 test("statusFilterFromParam", () => {
   assert.equal(statusFilterFromParam("hidden"), "hidden");
   assert.equal(statusFilterFromParam(["verified"]), "verified");
@@ -222,6 +210,8 @@ test("statusFilterFromParam", () => {
 test("adminErrorKind", () => {
   assert.equal(adminErrorKind("DW001"), "hasPurchases");
   assert.equal(adminErrorKind("DW004"), "notCustomer");
+  assert.equal(adminErrorKind("DW006"), "photoNotForWorker");
+  assert.equal(adminErrorKind("DW007"), "workerHidden");
   assert.equal(adminErrorKind("23505"), "duplicate");
   assert.equal(adminErrorKind("23503"), "inUse");
   assert.equal(adminErrorKind("XX000"), "generic");

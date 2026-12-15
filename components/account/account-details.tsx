@@ -1,13 +1,13 @@
-import { KeyRound, LogOut, Pencil, UserRound } from "lucide-react";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { KeyRound, Pencil, UserRound } from "lucide-react";
+import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { IconCircle } from "@/components/ui/icon-circle";
 import { formatAccountDate } from "@/lib/account";
 import { ACCOUNT_TEXT, ROUTES } from "@/lib/constants";
-import { signOut } from "@/lib/services/auth-actions";
 import type { CurrentUser } from "@/types";
+import { SignOutAction } from "./sign-out-action";
 
-/** The customer's own details and account actions (name, password, log out). */
+/** The customer's own details and account actions (name, email and password, log out). */
 export function AccountDetails({ user }: { user: CurrentUser }) {
   const t = ACCOUNT_TEXT;
   const since = user.createdAt ? formatAccountDate(user.createdAt) : "";
@@ -49,25 +49,15 @@ export function AccountDetails({ user }: { user: CurrentUser }) {
           {t.editName}
         </ButtonLink>
         <ButtonLink
-          href={ROUTES.accountPassword}
+          href={ROUTES.accountSecurity}
           variant="outline"
           size="md"
           fullWidth
           leadingIcon={<KeyRound aria-hidden="true" className="size-4" />}
         >
-          {t.changePassword}
+          {t.security}
         </ButtonLink>
-        <form action={signOut}>
-          <Button
-            type="submit"
-            variant="ghost"
-            size="md"
-            fullWidth
-            leadingIcon={<LogOut aria-hidden="true" className="size-4" />}
-          >
-            {t.signOut}
-          </Button>
-        </form>
+        <SignOutAction label={t.signOut} />
       </div>
     </Card>
   );

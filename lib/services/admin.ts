@@ -37,6 +37,7 @@ import {
 } from "@/lib/admin-payments";
 import type { PaymentStatus } from "@/lib/account";
 import { ROUTES } from "@/lib/constants";
+import { getSignedInUserId } from "@/lib/services/auth";
 import { createClient } from "@/lib/supabase/server";
 
 /*
@@ -54,28 +55,49 @@ type Client = NonNullable<Awaited<ReturnType<typeof createClient>>>;
 
 /**
  * The signed-in admin and a Supabase client acting as them. Signed-out
- * visitors go to log in; signed-in customers go to the home page. Checked
- * with getUser() (confirmed by Supabase Auth), and the role is read from
- * profiles, never from user metadata. Cached for one request only.
+ * visitors go to log in; signed-in customers go to the home page. The user
+ * comes from the verified Clerk session and the role from `is_admin()` in
+ * Postgres (profiles.role), never from Clerk metadata. Cached for one
+ * request only.
  */
 export const requireAdmin = cache(async function requireAdmin(
   returnTo: string = ROUTES.admin,
 ): Promise<{ supabase: Client; userId: string }> {
+  const userId = await getSignedInUserId();
+  if (!userId) redirect(ROUTES.loginThen(returnTo));
+
   const supabase = await createClient();
   if (!supabase) redirect(ROUTES.home);
 
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) redirect(ROUTES.loginThen(returnTo));
+  const { data: isAdmin, error } = await supabase.rpc("is_admin");
+  if (error || isAdmin !== true) redirect(ROUTES.home);
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", data.user.id)
-    .maybeSingle();
-  if (profile?.role !== "admin") redirect(ROUTES.home);
-
-  return { supabase, userId: data.user.id };
+  return { supabase, userId };
 });
+
+export type FailedJob = {
+  id: number;
+  kind: string;
+  subject: string | null;
+  attempts: number;
+  lastError: string | null;
+  updatedAt: string;
+};
+
+/** Outbox jobs that gave up (spec 0004). Empty when there are none or on error. */
+export async function listFailedJobs(): Promise<FailedJob[]> {
+  const { supabase } = await requireAdmin();
+  const { data, error } = await supabase.rpc("admin_list_failed_jobs");
+  if (error || !Array.isArray(data)) return [];
+  return (data as Record<string, unknown>[]).map((r) => ({
+    id: Number(r.id),
+    kind: String(r.kind ?? ""),
+    subject: typeof r.subject === "string" ? r.subject : null,
+    attempts: Number(r.attempts ?? 0),
+    lastError: typeof r.last_error === "string" ? r.last_error : null,
+    updatedAt: String(r.updated_at ?? ""),
+  }));
+}
 
 export async function getAdminStats(): Promise<AdminStats | null> {
   const { supabase } = await requireAdmin();
@@ -127,13 +149,6 @@ export async function listAdminCategories(): Promise<AdminCategory[] | null> {
     sortOrder: c.sort_order,
     isActive: c.is_active,
   }));
-}
-
-/** Public URL of a worker photo (the bucket is public). */
-export async function workerPhotoUrl(path: string | null): Promise<string | null> {
-  if (!path) return null;
-  const { supabase } = await requireAdmin();
-  return supabase.storage.from("worker-photos").getPublicUrl(path).data.publicUrl;
 }
 
 /* ------------------------------------------------------------------------- */

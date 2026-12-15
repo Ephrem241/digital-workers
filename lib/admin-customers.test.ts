@@ -27,7 +27,7 @@ test("list rows map with numeric counts", () => {
     full_name: "Hana",
     email: null,
     created_at: "2026-12-01T00:00:00Z",
-    last_sign_in_at: null,
+    deleted_at: null,
     disabled_at: null,
     purchase_count: "3",
     total_count: "10",
@@ -42,7 +42,7 @@ test("detail hides the reason when the account is not disabled", () => {
     full_name: "Hana",
     email: "h@example.com",
     created_at: "2026-12-01T00:00:00Z",
-    last_sign_in_at: null,
+    deleted_at: null,
     purchase_count: 0,
     disabled_reason: "left over",
     disabled_by_name: "Admin",
@@ -106,4 +106,14 @@ test("display name falls back to email, then to the given text", () => {
   assert.equal(customerDisplayName({ fullName: " ", email: "h@example.com" }, "Customer"), "h@example.com");
   assert.equal(customerDisplayName({ fullName: "", email: "" }, "Customer"), "Customer");
   assert.equal(customerDisplayName({ fullName: "Hana", email: "h@example.com" }, "Customer"), "Hana");
+});
+
+test("customer ids are Clerk user ids", async () => {
+  const { isCustomerId } = await import("./admin-customers.ts");
+  assert.equal(isCustomerId("user_2abcDEF123"), true);
+  assert.equal(isCustomerId("3f2b8c1e-9a4d-4c7e-8b1a-2d3e4f5a6b7c"), false);
+  assert.equal(isCustomerId("user_"), false);
+  assert.equal(isCustomerId("user_abc' or 1=1"), false);
+  assert.equal(isCustomerId(`user_${"a".repeat(80)}`), false);
+  assert.equal(isCustomerId(null), false);
 });

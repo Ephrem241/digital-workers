@@ -12,6 +12,15 @@ import type { PaymentStatus } from "./account.ts";
 /** Longest disable reason the database accepts. */
 export const DISABLE_REASON_MAX = 300;
 
+/**
+ * A customer id is a Clerk user id (`user_` and letters or digits), the same
+ * rule as the `profiles_id_is_clerk_id` check in the database. Checked before
+ * any query so a bad URL is a plain 404.
+ */
+export function isCustomerId(id: unknown): id is string {
+  return typeof id === "string" && id.length <= 64 && /^user_[A-Za-z0-9]+$/.test(id);
+}
+
 export type CustomerStatusFilter = "active" | "disabled";
 export const CUSTOMER_STATUS_FILTERS: readonly CustomerStatusFilter[] = ["active", "disabled"];
 
@@ -20,7 +29,8 @@ export type AdminCustomerListItem = {
   fullName: string;
   email: string;
   createdAt: string;
-  lastSignInAt: string | null;
+  /** Set when the account was deleted in Clerk; the row and purchases stay. */
+  deletedAt: string | null;
   disabledAt: string | null;
   purchaseCount: number;
 };
@@ -53,7 +63,7 @@ export type AdminCustomerListRow = {
   full_name: string;
   email: string | null;
   created_at: string;
-  last_sign_in_at: string | null;
+  deleted_at: string | null;
   disabled_at: string | null;
   purchase_count: number | string;
   total_count: number | string;
@@ -99,7 +109,7 @@ export function customerListItemFromRow(row: AdminCustomerListRow): AdminCustome
     fullName: row.full_name ?? "",
     email: row.email ?? "",
     createdAt: row.created_at,
-    lastSignInAt: row.last_sign_in_at,
+    deletedAt: row.deleted_at,
     disabledAt: row.disabled_at,
     purchaseCount: num(row.purchase_count),
   };

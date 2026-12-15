@@ -73,7 +73,7 @@ async function runSearch(args: RpcArgs): Promise<{ items: WorkerSummary[]; total
   const { data, error } = await supabase.rpc("search_public_workers", args);
   if (error) throw new Error(`search_public_workers failed (${error.code ?? "unknown"})`);
   const rows = (data ?? []) as PublicWorkerRow[];
-  return { items: rows.map((r) => workerSummaryFromRow(r, config.url)), total: totalFromRows(rows) };
+  return { items: rows.map((r) => workerSummaryFromRow(r)), total: totalFromRows(rows) };
 }
 
 async function featuredWorkersCached(): Promise<WorkerSummary[]> {
@@ -226,7 +226,7 @@ async function workerProfileCached(id: string): Promise<WorkerProfile | null> {
     .maybeSingle();
   if (error) throw new Error(`Worker profile read failed (${error.code ?? "unknown"})`);
   if (!data) return null;
-  return workerProfileFromRow(data as unknown as PublicWorkerProfileRow, config.url);
+  return workerProfileFromRow(data as unknown as PublicWorkerProfileRow);
 }
 
 /**

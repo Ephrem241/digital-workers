@@ -32,8 +32,8 @@ export function CustomerList({ customers }: { customers: readonly AdminCustomerL
                   </p>
                 )}
                 <p className="text-small text-muted">
-                  {t.joined(formatAccountDate(c.createdAt))} ·{" "}
-                  {c.lastSignInAt ? t.lastSignIn(formatAccountDate(c.lastSignInAt)) : t.neverSignedIn}
+                  {t.joined(formatAccountDate(c.createdAt))}
+                  {c.deletedAt && <> · {t.deleted(formatAccountDate(c.deletedAt))}</>}
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2 md:flex-col md:items-end">
