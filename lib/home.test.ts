@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { HOME_TEXT } from "./constants.ts";
-import { heroTrustItems, starRating } from "./home.ts";
+import { APP_SHELL_MIN_STALE, HOME_WORKERS_CACHE_LIFE, heroTrustItems, starRating } from "./home.ts";
 
 test("hero trust items show the real verified count when there is one", () => {
   const items = heroTrustItems(12);
@@ -36,4 +36,13 @@ test("star ratings accept whole numbers from 1 to 5 only", () => {
   assert.equal(starRating(5), 5);
   assert.equal(starRating(1), 1);
   for (const n of [null, 0, 6, 4.5, Number.NaN]) assert.equal(starRating(n), null);
+});
+
+test("landing page worker reads stay in the App Shell (no URL data error on /)", () => {
+  // Next.js leaves "use cache" entries with stale under 5 minutes out of the
+  // shell; awaited outside Suspense on / they then raise instant-shell-url-data.
+  assert.ok(HOME_WORKERS_CACHE_LIFE.stale >= APP_SHELL_MIN_STALE);
+  // The server still refreshes the data every minute.
+  assert.equal(HOME_WORKERS_CACHE_LIFE.revalidate, 60);
+  assert.ok(HOME_WORKERS_CACHE_LIFE.expire >= HOME_WORKERS_CACHE_LIFE.revalidate);
 });
