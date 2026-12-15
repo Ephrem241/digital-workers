@@ -12,7 +12,7 @@ import { formatAccountDate } from "@/lib/account";
 import { workerFormValues } from "@/lib/admin";
 import { ADMIN_TEXT } from "@/lib/constants";
 import { isWorkerUuid } from "@/lib/contact-unlock";
-import { getAdminWorker, listAdminCategories, workerPhotoUrl } from "@/lib/services/admin";
+import { getAdminWorker, listAdminCategories } from "@/lib/services/admin";
 
 export const metadata: Metadata = { title: ADMIN_TEXT.workers.editTitle };
 
@@ -42,7 +42,6 @@ async function EditWorkerContent({ id, created }: { id: string; created: boolean
   if (worker === "error" || !categories) {
     return <ListError title={ADMIN_TEXT.errors.loadTitle} text={ADMIN_TEXT.errors.loadText} />;
   }
-  const photoUrl = await workerPhotoUrl(worker.photoPath);
 
   return (
     <div className="flex flex-col gap-6">
@@ -67,7 +66,12 @@ async function EditWorkerContent({ id, created }: { id: string; created: boolean
           consentRecordedOn={worker.consentRecordedAt ? formatAccountDate(worker.consentRecordedAt) : undefined}
         />
         <div className="flex flex-col gap-6">
-          <WorkerPhotoForm workerId={worker.id} workerName={worker.displayName} photoUrl={photoUrl} />
+          <WorkerPhotoForm
+            workerId={worker.id}
+            workerName={worker.displayName}
+            photoKey={worker.photoKey}
+            isListed={worker.isListed}
+          />
           <DeleteWorkerForm workerId={worker.id} purchaseCount={worker.purchaseCount} />
         </div>
       </div>

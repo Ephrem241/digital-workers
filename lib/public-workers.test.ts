@@ -6,7 +6,7 @@ import {
   lastPage,
   searchRpcArgs,
   totalFromRows,
-  workerPhotoPublicUrl,
+  workerPhotoKey,
   workerProfileFromRow,
   workerSummaryFromRow,
   type PublicWorkerProfileRow,
@@ -14,7 +14,6 @@ import {
 } from "./public-workers.ts";
 import { DEFAULT_SEARCH } from "./worker-search.ts";
 
-const URL_BASE = "https://example.supabase.co";
 
 const row: PublicWorkerRow = {
   id: "0b6f1f5e-8a7d-4c35-9a5e-2f1d7c3b9e10",
@@ -27,36 +26,33 @@ const row: PublicWorkerRow = {
   availability: "part-time",
   verification_status: "verified",
   unlock_price_santim: 7500,
-  photo_path: "workers/abc/photo 1.jpg",
+  photo_key: "workers/0b6f1f5e-8a7d-4c35-9a5e-2f1d7c3b9e10/0123456789abcdef0123456789abcdef.webp",
   total_count: "3",
 };
 
 test("workerSummaryFromRow maps columns and is never demo", () => {
-  const w = workerSummaryFromRow(row, URL_BASE);
+  const w = workerSummaryFromRow(row);
   assert.equal(w.displayName, "Hana G.");
   assert.equal(w.categorySlug, "chefs");
   assert.equal(w.unlockPriceSantim, 7500);
   assert.equal(w.availability, "part-time");
-  assert.equal(workerSummaryFromRow({ ...row, availability: "weekends" }, URL_BASE).availability, "flexible");
+  assert.equal(workerSummaryFromRow({ ...row, availability: "weekends" }).availability, "flexible");
   assert.equal(w.verificationStatus, "verified");
   assert.equal(w.isDemo, false);
-  assert.equal(w.photoUrl, `${URL_BASE}/storage/v1/object/public/worker-photos/workers/abc/photo%201.jpg`);
+  assert.equal(w.photoUrl, row.photo_key);
   assert.ok(!("phone" in w) && !("phone_e164" in w));
 });
 
 test("unknown verification status falls back to pending, never verified", () => {
-  assert.equal(workerSummaryFromRow({ ...row, verification_status: "weird" }, URL_BASE).verificationStatus, "pending");
+  assert.equal(workerSummaryFromRow({ ...row, verification_status: "weird" }).verificationStatus, "pending");
 });
 
-test("workerPhotoPublicUrl handles missing and unsafe paths", () => {
-  assert.equal(workerPhotoPublicUrl(URL_BASE, null), null);
-  assert.equal(workerPhotoPublicUrl(URL_BASE, ""), null);
-  assert.equal(workerPhotoPublicUrl(URL_BASE, "workers/../secret"), null);
-  assert.equal(workerPhotoPublicUrl(URL_BASE, "/workers/a.jpg"), null);
-  assert.equal(
-    workerPhotoPublicUrl(`${URL_BASE}/`, "workers/a/b.webp"),
-    `${URL_BASE}/storage/v1/object/public/worker-photos/workers/a/b.webp`,
-  );
+test("workerPhotoKey keeps only this worker's well formed keys", () => {
+  assert.equal(workerPhotoKey(row.id, null), null);
+  assert.equal(workerPhotoKey(row.id, ""), null);
+  assert.equal(workerPhotoKey(row.id, "workers/../secret"), null);
+  assert.equal(workerPhotoKey("00000000-0000-0000-0000-000000000000", row.photo_key), null);
+  assert.equal(workerPhotoKey(row.id, row.photo_key), row.photo_key);
 });
 
 test("workerProfileFromRow maps details and needs a category", () => {
@@ -69,21 +65,21 @@ test("workerProfileFromRow maps details and needs a category", () => {
     years_experience: row.years_experience,
     verification_status: row.verification_status,
     unlock_price_santim: row.unlock_price_santim,
-    photo_path: row.photo_path,
+    photo_key: row.photo_key,
     bio: "Cooks Ethiopian and Italian food.",
     skills: ["Baking"],
     languages: null,
     availability: "live-in",
     categories: { slug: "chefs" },
   };
-  const p = workerProfileFromRow(profileRow, URL_BASE);
+  const p = workerProfileFromRow(profileRow);
   assert.ok(p);
   assert.equal(p.categorySlug, "chefs");
   assert.deepEqual(p.skills, ["Baking"]);
   assert.deepEqual(p.languages, []);
   assert.equal(p.availability, "live-in");
-  assert.equal(workerProfileFromRow({ ...profileRow, availability: "x" }, URL_BASE)?.availability, "flexible");
-  assert.equal(workerProfileFromRow({ ...profileRow, categories: null }, URL_BASE), null);
+  assert.equal(workerProfileFromRow({ ...profileRow, availability: "x" })?.availability, "flexible");
+  assert.equal(workerProfileFromRow({ ...profileRow, categories: null }), null);
 });
 
 test("totalFromRows reads the window count", () => {

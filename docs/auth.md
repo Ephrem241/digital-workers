@@ -1,71 +1,80 @@
 # Authentication
 
-Customers sign up and log in with email and password through Supabase Auth.
-Workers have no accounts. Admins are customers whose `profiles.role` is
-`admin`.
+Customers and admins sign in with **Clerk**, which Supabase trusts as a third
+party auth provider ([spec 0004](specs/0004-clerk-auth-r2-media/index.md)).
+Workers have no accounts. Admins are users whose `profiles.role` is `admin`
+in Postgres; the role never comes from Clerk.
 
 ## Setup
 
-1. Create a Supabase project and copy `.env.example` to `.env.local` with the
-   project URL and the **publishable** key. Never use the secret/service-role
-   key in this app.
-2. Apply the migrations in `supabase/migrations/` in order (Supabase CLI
-   `supabase db push`, or paste them into the SQL editor).
-3. Authentication > URL Configuration:
-   - Site URL: the production URL (for example `https://digitalworkers.et`).
-   - Redirect URLs: add `http://localhost:3000/auth/confirm` and
-     `https://<production-host>/auth/confirm`.
-4. Authentication > Sign In / Providers > Email: keep **Confirm email** on.
-   With it on, signing up with an email that already has an account looks the
-   same as a new signup, so the form cannot be used to check who is
-   registered.
-5. Authentication > Emails (templates). Point the links at our confirm route
-   with a token hash, so they work even when the email is opened on a
-   different device than the one used to sign up:
-   - Confirm signup:
-     `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next={{ .RedirectTo }}`
-   - Reset password:
-     `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/account/password`
+1. **Clerk.** Create an application (email and password; turn on first and
+   last name; require email verification). Copy the keys into `.env.local`
+   (see `.env.example`):
+   - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` (public)
+   - `CLERK_SECRET_KEY` (server only; a Vercel variable, never `NEXT_PUBLIC_`)
+   - `NEXT_PUBLIC_CLERK_SIGN_IN_URL=/login`, `NEXT_PUBLIC_CLERK_SIGN_UP_URL=/signup`
 
-   `next` is checked on the server and only same-site paths are accepted.
-   Without the template change, the default links still work through the
-   `?code=` flow, but only in the browser that started the signup.
-6. Before launch, set up custom SMTP (Authentication > Emails > SMTP). The
-   built-in sender is rate-limited heavily and meant for testing only.
+   Without both keys the site still runs: the login and sign up pages say
+   accounts aren't available yet.
+2. **Connect Clerk to Supabase.** In Clerk, turn on "Connect with Supabase".
+   In Supabase, Authentication > Sign In / Providers > Third party auth: add
+   Clerk with your Clerk domain. Supabase then accepts Clerk session tokens and
+   RLS reads the user id with `public.current_user_id()` (`auth.jwt()->>'sub'`).
+3. **Apply the migrations** in `supabase/migrations/` in order.
+4. **Webhook.** Deploy the `clerk-webhook` Edge Function (no JWT check, see
+   `supabase/config.toml`). In Clerk > Webhooks, add the endpoint
+   `https://<project-ref>.supabase.co/functions/v1/clerk-webhook` for
+   `user.created`, `user.updated` and `user.deleted`, and set its signing
+   secret as the Edge Function secret `CLERK_WEBHOOK_SIGNING_SECRET`.
+
+Supabase Auth's email templates, redirect URLs and SMTP settings are no
+longer used.
 
 ## Making someone an admin
 
-There is no UI for this on purpose. In the SQL editor, as the project owner:
+There is no UI for this on purpose. The person signs up first; then, in the
+SQL editor as the project owner:
 
 ```sql
 update public.profiles set role = 'admin'
-where id = (select id from auth.users where email = 'person@example.com');
+where email = 'person@example.com' and deleted_at is null;
 ```
 
 Customers cannot change their own role: they only have `UPDATE` privilege on
-`profiles.full_name`, and signup metadata is never used for the role.
+`profiles.full_name`, and nothing from Clerk or the browser sets the role.
 
 ## How it fits together
 
 | Piece | Where | Job |
 |---|---|---|
-| Session cookies | `@supabase/ssr` | The session lives in cookies only, never in server memory. |
-| `proxy.ts` | every request | Refreshes the session; optimistic redirects for `/account` and `/login`. |
-| `lib/services/auth.ts` | server | `getCurrentUser()` (verified with Supabase Auth) and `getSessionSummary()` for the header. |
-| `lib/services/auth-actions.ts` | Server Actions | Sign up, log in, log out, reset and change password. Input re-validated on the server. |
-| `app/auth/confirm` | route handler | Turns an email link into a session, then redirects to a safe `next`. |
-| `profiles` + RLS | database | One row per user; customers read their own row; `is_admin()` for later policies. |
+| Clerk session | Clerk cookies | The session lives with Clerk, never in server memory. |
+| `proxy.ts` | every request | `clerkMiddleware`, plus optimistic redirects: signed out away from `/account` and `/admin`, signed in away from exactly `/login` and `/signup`. Skipped without Clerk keys. |
+| `app/layout.tsx` | root | `ClerkProvider` themed with our tokens (`lib/clerk-appearance.ts`), only when Clerk is configured. |
+| `lib/supabase/server.ts` | server | Supabase client that sends the user's Clerk token (`accessToken`), so RLS applies. Never used inside `"use cache"`. |
+| `lib/services/auth.ts` | server | `getCurrentUser()` calls `ensure_profile()` (covers a late webhook) and reads the profile; `getSessionSummary()` for the header; `getSignedInUserId()`. |
+| `/login`, `/signup` | catch-all pages | Clerk `<SignIn>` / `<SignUp>`, returning to a safe `?next=` path (`safeNextPath` in `lib/auth.ts`). |
+| `/account/security` | catch-all page | Clerk `<UserProfile>`: email, password, sessions. |
+| `/forgot-password`, `/auth/confirm`, `/account/password` | redirects | Old links go to `/login` or `/account/security`. |
+| `clerk-webhook` | Edge Function | Verifies the Svix signature on the raw body, then calls `sync_clerk_user` (service role only). |
+| `profiles` + RLS | database | One row per user (text id `user_...`). A deleted Clerk user is soft deleted (`deleted_at`): purchases stay, and that user's old tokens read nothing. |
 
-Pages that need a user check it on the server (`getCurrentUser()`), not only
-in the proxy. Login returns the customer to `?next=` (same-site paths only,
-see `safeNextPath` in `lib/auth.ts`), which the unlock flow will use to come
-back to a worker's profile.
+Pages that need a user check it on the server, not only in the proxy, and
+read auth only inside `<Suspense>` (Cache Components).
+
+## Webhook rules (`sync_clerk_user`)
+
+- `created` / `updated` apply only when Clerk's `updated_at` is newer than the
+  stored one; the email is the verified primary address; the name is set only
+  while the stored name is empty (so a customer's own edit wins).
+- `deleted` sets `deleted_at`, clears name and email, and keeps the row; a
+  later event for that id changes nothing.
+- A bad signature returns 400 and changes nothing; a database error returns
+  500 so Clerk retries.
 
 ## Not done yet
 
-- Rate limits on login and signup are Supabase Auth's built-in limits. Unlock
-  and contact-read limits are in Postgres (see `docs/contact-unlocking.md`).
-- Admin route protection comes with the admin dashboard (build step 7).
-- Phone/SMS sign-in needs an SMS provider; none has been chosen.
-- Account deletion and editing the name are part of the customer dashboard
-  (build step 6).
+- Login and signup rate limits are Clerk's. Unlock and contact read limits
+  are in Postgres (see `docs/contact-unlocking.md`).
+- Phone/SMS sign in needs an SMS provider; none has been chosen.
+- The mobile app will sign in with Clerk's Expo SDK and pass the token to
+  supabase-js the same way.

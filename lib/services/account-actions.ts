@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { hasErrors, validateFullName } from "@/lib/auth";
 import { AUTH_TEXT, ROUTES } from "@/lib/constants";
+import { getSignedInUserId } from "@/lib/services/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { AuthFormState } from "@/types";
 
@@ -25,16 +26,16 @@ export async function updateFullName(
     };
   }
 
+  const userId = await getSignedInUserId();
+  if (!userId) redirect(ROUTES.loginThen(ROUTES.accountProfile));
+
   const supabase = await createClient();
   if (!supabase) return { status: "error", message: AUTH_TEXT.unavailableTitle };
-
-  const { data: userData } = await supabase.auth.getUser();
-  if (!userData.user) redirect(ROUTES.loginThen(ROUTES.accountProfile));
 
   const { data, error } = await supabase
     .from("profiles")
     .update({ full_name: fullName })
-    .eq("id", userData.user.id)
+    .eq("id", userId)
     .select("id");
   if (error || !data?.length) {
     return { status: "error", message: AUTH_TEXT.errors.generic, values: { fullName } };

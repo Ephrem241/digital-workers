@@ -1,35 +1,27 @@
 import "server-only";
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { auth } from "@clerk/nextjs/server";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { isClerkConfigured } from "@/lib/clerk";
 import { getSupabaseConfig } from "./config";
 
 /**
  * Supabase client for Server Components, Server Actions and Route Handlers,
- * acting as the signed-in customer (their session cookie), so RLS applies.
- * Create one per request; never store it in a module variable.
+ * acting as the signed-in user: each request sends the user's Clerk session
+ * token, which Supabase verifies (third party auth), so RLS applies with
+ * `current_user_id()` = the Clerk user id. Signed out, it acts as `anon`.
+ *
+ * Create one per request; never store it in a module variable, and never use
+ * it inside "use cache" (public cached reads use lib/supabase/public.ts).
  *
  * Returns null when Supabase is not configured.
  */
 export async function createClient() {
   const config = getSupabaseConfig();
   if (!config) return null;
-  const cookieStore = await cookies();
 
-  return createServerClient(config.url, config.key, {
-    cookies: {
-      getAll() {
-        return cookieStore.getAll();
-      },
-      setAll(cookiesToSet) {
-        try {
-          for (const { name, value, options } of cookiesToSet) {
-            cookieStore.set(name, value, options);
-          }
-        } catch {
-          // Server Components cannot set cookies. proxy.ts refreshes the
-          // session on every request, so this is safe to ignore there.
-        }
-      },
-    },
+  const getToken = isClerkConfigured() ? (await auth()).getToken : null;
+
+  return createSupabaseClient(config.url, config.key, {
+    accessToken: async () => (getToken ? await getToken() : null),
   });
 }

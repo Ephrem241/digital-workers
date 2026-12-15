@@ -8,6 +8,7 @@ import {
   type UnlockResult,
   type WorkerContactRow,
 } from "@/lib/contact-unlock";
+import { getSignedInUserId } from "@/lib/services/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { WorkerSummary } from "@/types";
 
@@ -18,7 +19,7 @@ import type { WorkerSummary } from "@/types";
  * same functions.
  *
  * Never cache anything from this file: it is per customer and includes phone
- * numbers. Call it only inside a <Suspense> boundary (it reads cookies).
+ * numbers. Call it only inside a <Suspense> boundary (it reads the session).
  */
 
 /** What the contact panel should show for this customer and worker. */
@@ -26,8 +27,7 @@ export async function getContactAccess(worker: WorkerSummary): Promise<ContactAc
   const supabase = await createClient();
   if (!supabase) return { kind: "unconfigured" };
 
-  const { data: claims } = await supabase.auth.getClaims();
-  if (!claims?.claims?.sub) return { kind: "signed-out" };
+  if (!(await getSignedInUserId())) return { kind: "signed-out" };
 
   // Demo workers are not in the database; nobody can have bought them.
   if (worker.isDemo || !isWorkerUuid(worker.id)) return { kind: "locked" };
@@ -53,8 +53,7 @@ export async function startContactUnlock(worker: WorkerSummary): Promise<StartUn
   const supabase = await createClient();
   if (!supabase) return "error";
 
-  const { data: userData } = await supabase.auth.getUser();
-  if (!userData.user) return "signed-out";
+  if (!(await getSignedInUserId())) return "signed-out";
 
   if (worker.isDemo || !isWorkerUuid(worker.id)) return "demo";
 

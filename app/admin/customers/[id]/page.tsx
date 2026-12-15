@@ -9,9 +9,8 @@ import { AccountStatusBadge } from "@/components/admin/status-badges";
 import { Card } from "@/components/ui/card";
 import { Pagination } from "@/components/ui/pagination";
 import { formatAccountDate, pageFromParam } from "@/lib/account";
-import { customerDisplayName } from "@/lib/admin-customers";
+import { customerDisplayName, isCustomerId } from "@/lib/admin-customers";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
-import { isWorkerUuid } from "@/lib/contact-unlock";
 import { formatEtb } from "@/lib/pricing";
 import { getAdminCustomer, listAdminCustomerPayments } from "@/lib/services/admin";
 
@@ -37,7 +36,7 @@ export default function AdminCustomerPage({ params, searchParams }: Props) {
 
 async function CustomerContent({ id, page }: { id: string; page: number }) {
   // Profile ids are UUIDs, like worker ids.
-  if (!isWorkerUuid(id)) notFound();
+  if (!isCustomerId(id)) notFound();
 
   const [customer, payments] = await Promise.all([getAdminCustomer(id), listAdminCustomerPayments(id, page)]);
   if (customer === null) notFound();
@@ -82,12 +81,12 @@ async function CustomerContent({ id, page }: { id: string; page: number }) {
                 <dt className="text-muted">{t.joinedLabel}</dt>
                 <dd className="text-text">{formatAccountDate(customer.createdAt)}</dd>
               </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-muted">{t.lastSignInLabel}</dt>
-                <dd className="text-text">
-                  {customer.lastSignInAt ? formatAccountDate(customer.lastSignInAt) : t.neverSignedIn}
-                </dd>
-              </div>
+              {customer.deletedAt && (
+                <div className="flex flex-col gap-0.5">
+                  <dt className="text-muted">{t.deletedLabel}</dt>
+                  <dd className="text-text">{formatAccountDate(customer.deletedAt)}</dd>
+                </div>
+              )}
             </dl>
           </Card>
 

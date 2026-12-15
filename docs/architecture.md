@@ -11,16 +11,18 @@ every layer you add here, with its reason and its cost.
 |---|---|---|---|
 | Next.js 16 on Vercel | Website and admin dashboard. Server components by default, Cache Components (`cacheComponents: true`) | One app for the public site and the admin. Vercel runs it with no servers to manage | Vercel Hobby plan (free, with usage quotas) |
 | Supabase Postgres | All data: categories, workers, worker contacts, payments, purchases, refunds, profiles | One database. RLS and Postgres functions hold the business rules, so the future mobile app shares them | Supabase plan (free tier during development) |
-| Supabase Auth | Customer and admin sign-in, sessions stored in cookies | Source of truth for identity on the web and in the mobile app | Included in the Supabase plan |
-| Supabase Storage, `worker-photos` bucket | Worker profile photos (public bucket, only admins can write) | See "Known gap" below | Included in the Supabase plan, up to its storage and egress limits |
+| Clerk | Customer and admin sign in and sessions; Supabase trusts its tokens (third party auth) | Prebuilt sign in, sign up and account screens, and an Expo SDK for the mobile app ([spec 0004](specs/0004-clerk-auth-r2-media/index.md)) | Clerk plan (free tier during development; check the limits before launch) |
+| Cloudflare R2, public bucket | Worker profile photos, by object key (`workers.photo_key`) | No fee each time a photo is viewed, and it sits behind Cloudflare's CDN | 10 GB a month free, then storage per GB-month (USD 0.015, rising to 0.0185 from 2027-01-01) plus a fee per write and read operation |
+| Cloudflare Image Transformations | Resizes photos per device from the media domain (`lib/media-loader.ts`) | Small images on phones without Vercel's optimiser | 5,000 unique transformations a month free, then USD 0.50 per 1,000. Widths are fixed (96, 256, 384, 640, 828, 1200) to keep this small |
+| Outbox (`private.outbox_jobs`) + `outbox-worker` Edge Function + Supabase Cron | R2 deletes and cache purges after a photo is replaced, hidden or deleted | The customer and admin never wait on Cloudflare, and a failure retries | Included in the Supabase plan (one cron run a minute, only when jobs are due) |
 
 There is no Redis, queue service, search service, read replica or CDN layer
 beyond what Vercel and Supabase provide.
 
 ## Decisions that shape the layers
 
-- **App servers keep no state.** Sessions live in Supabase Auth cookies,
-  refreshed by `proxy.ts`. Per-account rate limits live in Postgres
+- **App servers keep no state.** Sessions live in Clerk cookies, read by
+  `clerkMiddleware` in `proxy.ts`. Per-account rate limits live in Postgres
   (`private.rate_limit_counters` and `private.consume_rate_limit`, migration
   0002), so any copy of the app can answer any request.
 - **Search uses Postgres.** `pg_trgm` indexes on worker name and profession
@@ -43,30 +45,17 @@ beyond what Vercel and Supabase provide.
   Phone numbers, purchases, payment status and anything specific to one
   customer are never cached. The database reads them live and enforces who
   may see them.
-- **Images are served unoptimised** (`images.unoptimized: true`). Vercel's
-  image optimisation quota on the Hobby plan ran out and every
-  `/_next/image` request returned 402 (commit 51e60e9). Photos are already
-  small (under 300 KB). Turn optimisation back on, or let the R2 custom
-  domain's CDN serve the photos, once there is a paid plan or a CDN.
-
-## Known gap: photo storage
-
-AGENTS.md says media belongs in Cloudflare R2 and that Supabase Storage is
-not used. The current admin dashboard (migration 0004, `docs/admin.md`)
-instead uploads photos through a Server Action into the Supabase Storage
-bucket `worker-photos`, limited to 2 MB per photo. Moving to R2 (two buckets,
-the `media-upload-url` Edge Function, `lib/media.ts`, deleting old objects
-through the outbox) is still to be planned and approved. Until then this
-table describes what really runs.
-
-R2 costs, for when that decision is made: storage per GB each month plus a
-fee per write and read operation, and no fee each time a photo is viewed.
-That is the reason AGENTS.md chose it over Supabase Storage egress.
+- **Images go through our own loader, not Vercel's optimiser.** Vercel's
+  Hobby quota returned 402 (commit 51e60e9). `lib/media-loader.ts` asks
+  Cloudflare to resize worker photos when `NEXT_PUBLIC_MEDIA_RESIZE=on`
+  (needs the custom media domain); otherwise photos load at their original
+  size. Local images pass through. Never set `images.unoptimized`, which
+  would bypass the loader.
 
 ## Not yet added
 
-- **Outbox table and worker** for emails, SMS, push, R2 clean-up and payment
-  reconciliation. Add it with the first feature that sends anything.
+- **More outbox job kinds** (emails, SMS, push, payment reconciliation).
+  The outbox exists for R2 clean-up; add a `kind` per new job.
 - **Payment provider.** Not chosen yet, so payments are blocked.
 - **Analytics and error tracking.** Not chosen yet. Ask before adding one.
 
@@ -75,3 +64,4 @@ That is the reason AGENTS.md chose it over Supabase Storage egress.
 | Date | Change | Why | Cost |
 |---|---|---|---|
 | 2026-12-06 | Turned off Vercel image optimisation | The Hobby plan's optimisation quota returned 402 | None. Photos are served at their original size |
+| 2026-12-15 | Clerk replaces Supabase Auth; Cloudflare R2 and image resizing replace Supabase Storage; outbox and cron added | Spec 0004 | See the table above |

@@ -32,12 +32,6 @@ export const WORKER_LIMITS = {
 
 export const CATEGORY_LIMITS = { nameMax: 60, slugMax: 60, sortOrderMax: 100_000 } as const;
 
-/** Worker photos: matches the storage bucket's limits. */
-export const PHOTO_LIMITS = {
-  maxBytes: 2 * 1024 * 1024,
-  types: { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as Record<string, string>,
-} as const;
-
 export const AVAILABILITIES: readonly Availability[] = ["full-time", "part-time", "live-in", "flexible"];
 export const VERIFICATION_STATUSES: readonly VerificationStatus[] = [
   "pending",
@@ -63,7 +57,8 @@ export type AdminWorkerListItem = {
   yearsExperience: number;
   verificationStatus: VerificationStatus;
   unlockPriceSantim: number;
-  photoPath: string | null;
+  /** R2 object key; next/image's loader builds the URL. */
+  photoKey: string | null;
   isListed: boolean;
   hasPhone: boolean;
   createdAt: string;
@@ -82,7 +77,8 @@ export type AdminWorkerDetail = {
   availability: Availability;
   verificationStatus: VerificationStatus;
   unlockPriceSantim: number;
-  photoPath: string | null;
+  /** R2 object key; next/image's loader builds the URL. */
+  photoKey: string | null;
   isListed: boolean;
   consentRecordedAt: string | null;
   phoneE164: string | null;
@@ -459,27 +455,6 @@ export function validateCategoryForm(input: {
 }
 
 /* ------------------------------------------------------------------------- */
-/* Photos                                                                    */
-/* ------------------------------------------------------------------------- */
-
-/** Check an uploaded photo. Returns the file extension to store it under. */
-export function checkPhoto(file: { type: string; size: number } | null):
-  | { ok: true; ext: string }
-  | { ok: false; error: "required" | "photoType" | "photoSize" } {
-  if (!file || file.size === 0) return { ok: false, error: "required" };
-  const ext = PHOTO_LIMITS.types[file.type];
-  if (!ext) return { ok: false, error: "photoType" };
-  if (file.size > PHOTO_LIMITS.maxBytes) return { ok: false, error: "photoSize" };
-  return { ok: true, ext };
-}
-
-/** Storage path for a new photo: a fresh name each time, inside the worker's folder. */
-export function photoPath(workerId: string, ext: string, random: string): string {
-  const name = random.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 64) || "photo";
-  return `workers/${workerId}/${name}.${ext}`;
-}
-
-/* ------------------------------------------------------------------------- */
 /* Database errors                                                           */
 /* ------------------------------------------------------------------------- */
 
@@ -493,6 +468,8 @@ export type AdminErrorKind =
   | "inUse"
   | "notCustomer"
   | "notRefundable"
+  | "photoNotForWorker"
+  | "workerHidden"
   | "invalid"
   | "generic";
 
@@ -513,6 +490,10 @@ export function adminErrorKind(code: string | undefined): AdminErrorKind {
       return "notCustomer";
     case "DW005":
       return "notRefundable";
+    case "DW006":
+      return "photoNotForWorker";
+    case "DW007":
+      return "workerHidden";
     case "23505":
       return "duplicate";
     case "23503":
@@ -554,7 +535,7 @@ export type AdminWorkerListRow = {
   years_experience: number;
   verification_status: string;
   unlock_price_santim: number;
-  photo_path: string | null;
+  photo_key: string | null;
   is_listed: boolean;
   has_phone: boolean;
   created_at: string;
@@ -571,7 +552,7 @@ export function workerListItemFromRow(row: AdminWorkerListRow): AdminWorkerListI
     yearsExperience: num(row.years_experience),
     verificationStatus: asVerification(row.verification_status),
     unlockPriceSantim: num(row.unlock_price_santim),
-    photoPath: row.photo_path,
+    photoKey: row.photo_key,
     isListed: row.is_listed === true,
     hasPhone: row.has_phone === true,
     createdAt: row.created_at,
@@ -593,7 +574,7 @@ export type AdminWorkerDetailRow = {
   availability: string;
   verification_status: string;
   unlock_price_santim: number;
-  photo_path: string | null;
+  photo_key: string | null;
   is_listed: boolean;
   consent_recorded_at: string | null;
   phone_e164: string | null;
@@ -616,7 +597,7 @@ export function workerDetailFromRow(row: AdminWorkerDetailRow): AdminWorkerDetai
     availability: asAvailability(row.availability),
     verificationStatus: asVerification(row.verification_status),
     unlockPriceSantim: num(row.unlock_price_santim),
-    photoPath: row.photo_path,
+    photoKey: row.photo_key,
     isListed: row.is_listed === true,
     consentRecordedAt: row.consent_recorded_at,
     phoneE164: row.phone_e164,
