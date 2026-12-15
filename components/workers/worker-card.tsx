@@ -1,10 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BriefcaseBusiness, Lock, MapPin } from "lucide-react";
+import { BriefcaseBusiness, CalendarDays, Lock, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
-import { HOME_TEXT, ROUTES, UI_TEXT } from "@/lib/constants";
+import { HOME_TEXT, PROFILE_TEXT, ROUTES, UI_TEXT } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { initials } from "@/lib/worker-profile";
 import type { WorkerSummary } from "@/types";
@@ -17,8 +17,10 @@ export type WorkerCardProps = {
    * "stacked" (default): photo on top at every size. "row": below sm the
    * approved mobile card (inset photo on the left, details in the middle,
    * a solid Unlock Contact button on the right); from sm up the stacked card.
+   * "list": below sm the "row" card; from sm up one wide card per row (photo
+   * left, details in the middle, price and Unlock Contact on the right).
    */
-  layout?: "stacked" | "row";
+  layout?: "stacked" | "row" | "list";
   /** "lg": bigger name and price, as on the design system board. */
   size?: "md" | "lg";
   /**
@@ -44,6 +46,16 @@ export function WorkerCard({
   forceState,
   compact = false,
 }: WorkerCardProps) {
+  if (layout === "list") {
+    return (
+      <>
+        <div className="grid sm:hidden">
+          <WorkerCard worker={worker} layout="row" action={action} />
+        </div>
+        <WorkerListCard worker={worker} action={action} />
+      </>
+    );
+  }
   const t = HOME_TEXT.featured;
   const href = ROUTES.worker(worker.id);
   const row = layout === "row";
@@ -200,6 +212,93 @@ export function WorkerCard({
             {t.unlock}
           </Link>
         )}
+      </div>
+    </article>
+  );
+}
+
+/** The wide list-view card, from sm up (the caller shows the row card below sm). */
+function WorkerListCard({ worker, action }: { worker: WorkerSummary; action?: ReactNode }) {
+  const t = HOME_TEXT.featured;
+  const href = ROUTES.worker(worker.id);
+  return (
+    <article className="group hidden overflow-hidden rounded-card bg-surface shadow-card ring-1 ring-border/60 transition-shadow duration-150 hover:shadow-card-hover sm:flex">
+      <div className="relative w-44 shrink-0 self-stretch bg-green-50 md:w-52">
+        {worker.photoUrl ? (
+          <Image
+            src={worker.photoUrl}
+            alt={t.photoAlt(worker.displayName, worker.profession)}
+            fill
+            sizes="208px"
+            className="object-cover object-[center_22%]"
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 flex items-center justify-center text-[2.5rem] font-extrabold text-green"
+          >
+            {initials(worker.displayName)}
+          </span>
+        )}
+        {worker.isDemo && (
+          <Badge tone="info" className="absolute top-3 left-3">
+            {UI_TEXT.demo.badge}
+          </Badge>
+        )}
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-4 p-5 md:flex-row md:items-center md:gap-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <h3 className="min-w-0 text-h4 font-bold break-words text-navy">
+              <Link
+                href={href}
+                className="relative rounded-sm before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[''] hover:text-green"
+              >
+                {worker.displayName}
+              </Link>
+            </h3>
+            <VerificationBadge status={worker.verificationStatus} appearance="outline" size="sm" />
+            {action && <div className="ml-auto shrink-0">{action}</div>}
+          </div>
+          <dl className="grid gap-x-6 gap-y-1.5 text-small text-text lg:grid-cols-2">
+            <div className="flex items-start gap-2">
+              <dt className="pt-0.5">
+                <BriefcaseBusiness aria-hidden="true" className="size-4 text-navy" />
+                <span className="sr-only">{t.professionLabel}</span>
+              </dt>
+              <dd className="min-w-0">
+                {worker.profession} · {t.experience(worker.yearsExperience)}
+              </dd>
+            </div>
+            <div className="flex items-start gap-2">
+              <dt className="pt-0.5">
+                <MapPin aria-hidden="true" className="size-4 text-green" />
+                <span className="sr-only">{t.locationLabel}</span>
+              </dt>
+              <dd className="min-w-0 text-muted">{worker.location}</dd>
+            </div>
+            <div className="flex items-start gap-2">
+              <dt className="pt-0.5">
+                <CalendarDays aria-hidden="true" className="size-4 text-green" />
+                <span className="sr-only">{PROFILE_TEXT.facts.availability}</span>
+              </dt>
+              <dd className="min-w-0 text-muted">{PROFILE_TEXT.availability[worker.availability]}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 md:flex-col md:items-end md:justify-center">
+          <PriceLabel amountSantim={worker.unlockPriceSantim} size="lg" tone="green" />
+          <Link
+            href={ROUTES.workerContact(worker.id)}
+            aria-label={t.unlockFor(worker.displayName)}
+            className={buttonClasses({ variant: "secondary", size: "sm", className: "px-3" })}
+          >
+            <Lock aria-hidden="true" className="size-4" />
+            {t.unlock}
+          </Link>
+        </div>
       </div>
     </article>
   );

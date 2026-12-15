@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  categoryCountArgs,
+  countsFromRows,
   lastPage,
   searchRpcArgs,
   totalFromRows,
@@ -22,6 +24,7 @@ const row: PublicWorkerRow = {
   location: "Addis Ababa",
   location_slug: "addis-ababa",
   years_experience: 7,
+  availability: "part-time",
   verification_status: "verified",
   unlock_price_santim: 7500,
   photo_path: "workers/abc/photo 1.jpg",
@@ -33,6 +36,8 @@ test("workerSummaryFromRow maps columns and is never demo", () => {
   assert.equal(w.displayName, "Hana G.");
   assert.equal(w.categorySlug, "chefs");
   assert.equal(w.unlockPriceSantim, 7500);
+  assert.equal(w.availability, "part-time");
+  assert.equal(workerSummaryFromRow({ ...row, availability: "weekends" }, URL_BASE).availability, "flexible");
   assert.equal(w.verificationStatus, "verified");
   assert.equal(w.isDemo, false);
   assert.equal(w.photoUrl, `${URL_BASE}/storage/v1/object/public/worker-photos/workers/abc/photo%201.jpg`);
@@ -89,17 +94,52 @@ test("totalFromRows reads the window count", () => {
 });
 
 test("searchRpcArgs turns a page into limit and offset", () => {
-  const args = searchRpcArgs({ ...DEFAULT_SEARCH, q: "chef", category: "chefs", verifiedOnly: true, page: 3 });
+  const args = searchRpcArgs({
+    ...DEFAULT_SEARCH,
+    q: "chef",
+    categories: ["chefs", "nannies"],
+    verifiedOnly: true,
+    minExperience: 5,
+    availability: "live-in",
+    page: 3,
+    view: "list",
+  });
   assert.deepEqual(args, {
     p_query: "chef",
-    p_category: "chefs",
+    p_categories: ["chefs", "nannies"],
     p_location: null,
     p_verified_only: true,
+    p_min_experience: 5,
+    p_availability: "live-in",
     p_sort: "recommended",
     p_limit: 12,
     p_offset: 24,
   });
   assert.equal(searchRpcArgs(DEFAULT_SEARCH, 0).p_offset, 0);
+  // No categories means all: null, not an empty array.
+  assert.equal(searchRpcArgs(DEFAULT_SEARCH).p_categories, null);
+});
+
+test("categoryCountArgs leaves out categories, sort and paging", () => {
+  const args = categoryCountArgs({ ...DEFAULT_SEARCH, categories: ["chefs"], location: "adama", sort: "price-low", page: 4 });
+  assert.deepEqual(args, {
+    p_query: "",
+    p_location: "adama",
+    p_verified_only: false,
+    p_min_experience: 0,
+    p_availability: null,
+  });
+});
+
+test("countsFromRows keys counts by slug and turns bad counts into 0", () => {
+  assert.deepEqual(
+    countsFromRows([
+      { category_slug: "chefs", worker_count: "3" },
+      { category_slug: "nannies", worker_count: 0 },
+      { category_slug: "drivers", worker_count: "x" },
+    ]),
+    { chefs: 3, nannies: 0, drivers: 0 },
+  );
 });
 
 test("lastPage", () => {

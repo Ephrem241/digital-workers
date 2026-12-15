@@ -42,3 +42,10 @@ test("design system showcase content is demo and has no phone numbers", () => {
   const text = JSON.stringify(DEMO_SHOWCASE);
   assert.doesNotMatch(text, /\+?251|\b0?9\d{8}\b|\d{3}[ -]?\d{3}[ -]?\d{3,4}/);
 });
+
+test("demo worker cards carry the same availability as their profiles", () => {
+  for (const w of DEMO_WORKERS) {
+    const profile = DEMO_WORKER_PROFILES.find((p) => p.id === w.id);
+    assert.equal(w.availability, profile?.availability, w.id);
+  }
+});

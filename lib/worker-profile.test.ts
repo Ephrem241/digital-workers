@@ -11,6 +11,7 @@ function worker(over: Partial<WorkerSummary> & { id: string }): WorkerSummary {
     location: "Addis Ababa",
     locationSlug: "addis-ababa",
     yearsExperience: 1,
+    availability: "flexible",
     verificationStatus: "verified",
     unlockPriceSantim: 5000,
     photoUrl: null,

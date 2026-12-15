@@ -9,20 +9,21 @@
  *   without a database). With Supabase configured, pages show real workers.
  * - Testimonials: still demo in development until real, permitted quotes exist.
  */
-import type { Testimonial, WorkerProfile, WorkerSummary } from "@/types";
+import type { Availability, Testimonial, WorkerProfile, WorkerSummary } from "@/types";
 
 /** Demo content is allowed in development and tests, never in production. */
 export function isDemoContentEnabled(nodeEnv: string | undefined = process.env.NODE_ENV): boolean {
   return nodeEnv !== "production";
 }
 
-type DemoWorkerInput = Omit<WorkerSummary, "isDemo" | "photoUrl">;
+type DemoWorkerInput = Omit<WorkerSummary, "isDemo" | "photoUrl" | "availability">;
 
-function demo(w: DemoWorkerInput): WorkerSummary {
-  return { ...w, photoUrl: null, isDemo: true };
+function demo(w: DemoWorkerInput): DemoWorkerInput {
+  return w;
 }
 
-export const DEMO_WORKERS: readonly WorkerSummary[] = [
+/** Card fields of each demo worker; availability is added from the details below. */
+const DEMO_WORKER_INPUTS: readonly DemoWorkerInput[] = [
   demo({
     id: "demo-mekdes-t",
     displayName: "Mekdes T.",
@@ -179,7 +180,7 @@ export const DEMO_WORKERS: readonly WorkerSummary[] = [
   }),
 ];
 
-type DemoWorkerDetails = Omit<WorkerProfile, keyof WorkerSummary>;
+type DemoWorkerDetails = Omit<WorkerProfile, keyof WorkerSummary> & { availability: Availability };
 
 /** Profile details for each demo worker, keyed by id. No contact details. */
 const DEMO_WORKER_DETAILS: Record<string, DemoWorkerDetails> = {
@@ -270,11 +271,19 @@ const DEMO_WORKER_DETAILS: Record<string, DemoWorkerDetails> = {
 };
 
 /** Demo workers with their profile details. */
-export const DEMO_WORKER_PROFILES: readonly WorkerProfile[] = DEMO_WORKERS.map((w) => {
+export const DEMO_WORKER_PROFILES: readonly WorkerProfile[] = DEMO_WORKER_INPUTS.map((w) => {
   const details = DEMO_WORKER_DETAILS[w.id];
   if (!details) throw new Error(`Missing demo profile details for ${w.id}`);
-  return { ...w, ...details };
+  return { ...w, ...details, photoUrl: null, isDemo: true };
 });
+
+/** Demo worker cards (the profiles without the profile-only details). */
+export const DEMO_WORKERS: readonly WorkerSummary[] = DEMO_WORKER_INPUTS.map((w) => ({
+  ...w,
+  availability: DEMO_WORKER_DETAILS[w.id].availability,
+  photoUrl: null,
+  isDemo: true,
+}));
 
 /*
  * Demo testimonials: invented quotes and ratings, shown only in development
@@ -323,6 +332,7 @@ export const DEMO_SHOWCASE = {
     location: "Addis Ababa",
     locationSlug: "addis-ababa",
     yearsExperience: 6,
+    availability: "live-in",
     verificationStatus: "verified",
     unlockPriceSantim: 5000,
     // Unsplash stock photo, credited in supabase/seed/README.md.
