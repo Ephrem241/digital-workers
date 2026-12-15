@@ -9,22 +9,21 @@ The seed adds no phone numbers. Demo contacts cannot be unlocked.
 
 ## Load it
 
-1. **Upload the photos first.** In the Supabase dashboard, open
-   Storage → `worker-photos`, create a folder `seed` and upload every file in
-   `supabase/seed/worker-photos/seed/`. The object paths must be
-   `seed/mekdes-t.jpg`, `seed/abebe-k.jpg`, and so on.
-   With the Supabase CLI linked to the project you can run instead:
-   `supabase storage cp -r supabase/seed/worker-photos/seed ss:///worker-photos/seed --experimental --linked`
-2. **Run the SQL.** Paste `supabase/seed.sql` into the SQL editor and run it.
-   With a local stack, `supabase db reset` applies it automatically.
+1. **Run the SQL.** Paste `supabase/seed.sql` into the SQL editor and run it.
+   With a local stack, `supabase db reset` applies it automatically. The
+   workers start without photos.
+2. **Add the photos (optional).** Photos live in Cloudflare R2 under keys the
+   upload flow makes (spec 0004), so they can't be seeded by SQL. Sign in as
+   an admin, open each demo worker in `/admin/workers` and upload the matching
+   file from `supabase/seed/worker-photos/seed/`.
 
 The landing page caches public worker data for up to 60 seconds, so new rows
 can take a minute to appear. Admin edits clear the cache immediately.
 
 ## Remove it
 
-Run the `delete` statement at the bottom of `seed.sql`, then delete the `seed`
-folder from the `worker-photos` bucket.
+Run the `delete` statement at the bottom of `seed.sql`. A database trigger
+queues the delete of each worker's R2 photo (spec 0004).
 
 ## Photo credits
 
