@@ -162,7 +162,11 @@ Each tool has one job. Ask before moving a responsibility to a different tool.
 
 ## 4. Design System
 
-Follow the approved Digital Workers visual design system.
+Follow the approved Digital Workers visual design system. Its living
+reference is `/design-system` (development only, 404 in production), built
+from `design/pc/Digital Workers Design System Showcase.png`: every token and
+every component state is shown there
+([spec 0001](docs/specs/0001-design-system-showcase.md)).
 
 ### Brand Colors
 
@@ -170,30 +174,45 @@ Follow the approved Digital Workers visual design system.
 |---|---|
 | Primary Navy | #0B2345 |
 | Primary Green | #07864B |
-| Accent Green | #10B981 |
-| Background | #F8FAFC |
+| Green Bright | #10B981 (logo mark and decorative icons only) |
+| Accent | #F59E0B (orange highlights only, never behind white text) |
+| Light Green | #E6F7F1 (`green-50` tint) |
+| Background | #FAFBFC (Warm White) |
 | Surface | #FFFFFF |
 | Text | #1F2937 |
 | Muted Text | #64748B |
 | Border | #E2E8F0 |
 | Success | #16A34A |
+| Success Bright | #22C55E (icons and fills only) |
 | Warning | #F59E0B |
 | Error | #DC2626 |
+| Error Bright | #EF4444 (icons and fills only) |
+| Info | #3B82F6 (icons and fills only) |
 
 - Define these once as CSS variables in `app/globals.css` and expose them as
-  Tailwind colours (`navy`, `green`, `accent`, `surface`, `muted`, `border`,
-  `success`, `warning`, `error`). Components use those names only, never raw
-  hex values or Tailwind palette colours.
+  Tailwind colours (`navy`, `green`, `green-bright`, `accent`, `surface`,
+  `muted`, `border`, `success`, `warning`, `error`, `info`, the `-bright`
+  status colours and tints such as `green-50` and `green-700`). Components
+  use those names only, never raw hex values or Tailwind palette colours
+  (the default palette is switched off).
+- The plain status names (`success`, `error`) stay safe for text; the
+  `-bright` names are the image's brighter colours for icons and fills.
+  Reason: switching `text-error` to the bright red would silently break
+  contrast everywhere ([spec 0001](docs/specs/0001-design-system-showcase.md)).
 - Check contrast (WCAG AA: 4.5:1 for normal text, 3:1 for large text and
-  icons). Measured for this palette:
+  icons). `lib/contrast.test.ts` reads `globals.css` and checks every text
+  pair. Measured for this palette:
   - Pass: white on Primary Navy (15.7:1), on Primary Green (4.65:1), on Error
-    (4.8:1); Text and Muted Text on Background and Surface.
-  - **Fail:** white on Accent Green (2.5:1), on Warning (2.2:1), on Success
-    (3.3:1). Put navy text on those colours instead, or use them only for
-    icons, borders and large text.
-  - **Borderline:** Primary Green as small text on Background #F8FAFC is
-    4.44:1, just under. Use it as small text only on white, or make the link
-    text bold and at least 18.7px.
+    (4.8:1); Text and Muted Text on Background and Surface; `green-700` on
+    Light Green (5.96:1).
+  - **Fail:** white on Accent and Warning (2.2:1), on Success Bright
+    (2.3:1), on Green Bright (2.5:1), on Success (3.3:1), on Error Bright
+    (3.8:1). Put navy text on those colours instead, or use them only for
+    icons, borders and large text. Muted Text on the tints is about 4.3:1,
+    so text on a tint (for example alert bodies) uses Text.
+  - **Borderline:** Primary Green as small text is 4.48:1 on Background and
+    4.19:1 on Light Green. Use it as small text only on white; on tints use
+    `green-700` (#066B3C).
 
 ### Typography
 - Primary font: Manrope, self-hosted with `next/font` (no Google Fonts `<link>`).
@@ -205,19 +224,32 @@ Follow the approved Digital Workers visual design system.
 
 | Style | Desktop | Mobile |
 |---|---:|---:|
-| H1 | 56px | 36px |
-| H2 | 40px | 30px |
-| H3 | 28px | 24px |
+| Display (hero headlines) | 56px | 36px |
+| H1 | 40px | 30px |
+| H2 | 32px | 26px |
+| H3 | 24px | 20px |
 | H4 | 20px | 18px |
 | Body | 16px | 16px |
 | Small | 14px | 14px |
 | Caption | 12px | 12px |
 
+The scale follows the showcase image; the 56px size is reserved for hero
+headlines as `text-display` ([spec 0001](docs/specs/0001-design-system-showcase.md)).
+
 ### UI Rules
 - Card radius: 16px
-- Button radius: 12px
-- Input radius: 12px
-- Standard button height: 44–48px
+- Button radius: fully round (pill), as in the showcase image
+- Input radius: text inputs and the search bar are pills; the Select keeps
+  12px
+- Chips are 32px pills with a 44px touch target
+- Standard button height: 44–48px. Smaller controls (36px buttons, chips,
+  pagination, icon buttons, small text links) reach 44px on touch screens,
+  either by growing under `pointer: coarse` or with a transparent, centred
+  44px `::before`. Reason: the image's compact sizes stay on desktop
+  without failing touch targets on phones.
+- Shadows come only from tokens: `shadow-card`, `shadow-card-hover`,
+  `shadow-glow-*` (green and navy buttons, the current page, status alerts)
+  and `shadow-focus`. No ad hoc shadow values.
 - Mobile page padding: 16px
 - Tablet page padding: 24px
 - Desktop page padding: 40px

@@ -1,12 +1,18 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
+/**
+ * Shared field look: white, 1px border, soft card shadow, green border and
+ * focus glow when focused, bright red border when invalid. 12px radius here
+ * (selects, textareas, file inputs); text inputs add rounded-full (pills).
+ */
 export const fieldClasses =
-  "h-12 w-full rounded-control border border-border bg-surface px-4 text-body text-text shadow-sm " +
-  "placeholder:text-subtle transition-colors " +
-  "focus:border-green focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-green/30 " +
-  "disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-subtle " +
-  "aria-invalid:border-error";
+  "h-12 w-full rounded-control border border-border bg-surface px-4 text-body text-text shadow-card " +
+  "placeholder:text-muted transition-[border-color,box-shadow] duration-150 " +
+  "focus:border-green focus:shadow-focus focus:outline-none " +
+  "data-[state=focus]:border-green data-[state=focus]:shadow-focus " +
+  "disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-subtle disabled:shadow-none " +
+  "aria-invalid:border-error-bright aria-invalid:focus:shadow-focus-error";
 
 export type InputProps = Omit<ComponentProps<"input">, "id"> & {
   /** Required so the label, hint and error can be linked. */
@@ -20,6 +26,8 @@ export type InputProps = Omit<ComponentProps<"input">, "id"> & {
   error?: string;
   /** Tighter padding and smaller text on phones, for fields packed into one row. */
   compact?: boolean;
+  /** Design system page only: show the focus look without focusing. */
+  forceState?: "focus";
 };
 
 export function Input({
@@ -30,6 +38,7 @@ export function Input({
   hint,
   error,
   compact = false,
+  forceState,
   className,
   ...props
 }: InputProps) {
@@ -58,8 +67,10 @@ export function Input({
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
+          data-state={forceState}
           className={cn(
             fieldClasses,
+            "rounded-full",
             icon ? "pl-12" : undefined,
             compact && (icon ? "max-sm:pr-1 max-sm:pl-8 max-sm:text-small" : "max-sm:px-3 max-sm:text-small"),
             className,

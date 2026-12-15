@@ -20,7 +20,7 @@ export function SiteFooter() {
           <Logo theme="dark" href={ROUTES.home} />
           <p className="text-small font-semibold text-white">
             {t.slogan}
-            <span aria-hidden="true" className="mt-1.5 block h-0.5 w-16 rounded-full bg-warning" />
+            <span aria-hidden="true" className="mt-1.5 block h-0.5 w-16 rounded-full bg-accent" />
           </p>
           <p className="text-small text-white/80">{t.description}</p>
         </div>

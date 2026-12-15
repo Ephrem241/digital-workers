@@ -51,6 +51,7 @@ workers listed on Digital Workers. Downloaded on 2026-12-05.
 | File | Used for | Photographer | Source |
 |---|---|---|---|
 | `hero-caregiver-with-child.jpg` | Landing page hero (`HERO_PHOTO` in `lib/constants.ts`) | Andrae Ricketts | https://unsplash.com/photos/3Qi0PkM_Wes |
+| `demo/worker-selam-a.jpg` | Design system board worker card (development only, copy of `seed/selam-a.jpg`) | Seyiram Kweku | https://unsplash.com/photos/p5J6RgLDQsY |
 | `demo/testimonial-fitsum-a.jpg` | Demo testimonial (development only) | Jabber Visuals | https://unsplash.com/photos/sf3T0WwxPQ8 |
 | `demo/testimonial-daniel-k.jpg` | Demo testimonial (development only) | Qim Manifester | https://unsplash.com/photos/kudf11ay4js |
 | `demo/testimonial-selam-d.jpg` | Demo testimonial (development only) | Tiry Nelson Gono | https://unsplash.com/photos/1iiq1scZLfU |

@@ -27,29 +27,7 @@ export function SiteHeader({ currentHref = ROUTES.home }: SiteHeaderProps) {
         <div className="relative mx-auto flex h-16 w-full max-w-content items-center justify-between gap-4 px-4 md:px-6 lg:h-18 lg:gap-6 lg:px-10">
           <Logo href={ROUTES.home} />
 
-          <nav aria-label={NAV_TEXT.primaryLabel} className="hidden lg:block">
-            <ul className="flex items-center gap-1">
-              {NAV_TEXT.links.map((link) => {
-                const current = link.href === currentHref;
-                return (
-                  <li key={link.href}>
-                    <Link
-                      href={link.href}
-                      aria-current={current ? "page" : undefined}
-                      className={cn(
-                        "relative inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold transition-colors hover:text-green",
-                        current
-                          ? "text-green after:absolute after:inset-x-3 after:bottom-1 after:h-0.5 after:rounded-full after:bg-green"
-                          : "text-navy",
-                      )}
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
+          <NavLinks currentHref={currentHref} className="hidden lg:block" />
 
           {/* Reads the session cookie, so it streams in; the rest of the header is static. */}
           <Suspense fallback={<HeaderAccount signedIn={null} />}>
@@ -80,33 +58,70 @@ function HeaderAccount({ signedIn }: { signedIn: boolean | null }) {
             href={ROUTES.account}
             variant="outline"
             size="md"
-            className="rounded-full"
             leadingIcon={<UserRound aria-hidden="true" className="size-4" />}
           >
             {NAV_TEXT.account}
           </ButtonLink>
         )}
-        {signedIn === false && (
-          <>
-            <ButtonLink
-              href={ROUTES.login}
-              variant="outline"
-              size="md"
-              className="rounded-full"
-              leadingIcon={<UserRound aria-hidden="true" className="size-4" />}
-            >
-              {NAV_TEXT.login}
-            </ButtonLink>
-            <ButtonLink href={ROUTES.signup} variant="primary" size="md" className="rounded-full">
-              {NAV_TEXT.signup}
-            </ButtonLink>
-          </>
-        )}
+        {signedIn === false && <GuestActions />}
       </div>
       {/* Phones and tablets: account links live in the bottom tab bar and the menu. */}
       <div className="flex items-center gap-2 lg:hidden">
         <MobileMenu signedIn={signedIn} />
       </div>
     </>
+  );
+}
+
+/** Primary navigation links; the current page is green with an underline. */
+export function NavLinks({
+  currentHref,
+  dense = false,
+  className,
+}: {
+  currentHref: string;
+  /** Tighter link padding, for narrow previews. */
+  dense?: boolean;
+  className?: string;
+}) {
+  return (
+    <nav aria-label={NAV_TEXT.primaryLabel} className={className}>
+      <ul className="flex items-center gap-1">
+        {NAV_TEXT.links.map((link) => {
+          const current = link.href === currentHref;
+          return (
+            <li key={link.href}>
+              <Link
+                href={link.href}
+                aria-current={current ? "page" : undefined}
+                className={cn(
+                  "relative inline-flex min-h-11 items-center rounded-control text-small font-semibold whitespace-nowrap transition-colors hover:text-green",
+                  dense ? "px-2 after:inset-x-2" : "px-3 after:inset-x-3",
+                  current
+                    ? "text-green after:absolute after:bottom-1 after:h-0.5 after:rounded-full after:bg-green"
+                    : "text-navy",
+                )}
+              >
+                {link.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** Login and Sign up, as shown to a signed-out visitor. */
+export function GuestActions({ size = "md" }: { size?: "sm" | "md" }) {
+  return (
+    <div className="flex items-center gap-3">
+      <ButtonLink href={ROUTES.login} variant="outline" size={size} leadingIcon={<UserRound aria-hidden="true" />}>
+        {NAV_TEXT.login}
+      </ButtonLink>
+      <ButtonLink href={ROUTES.signup} variant="primary" size={size}>
+        {NAV_TEXT.signup}
+      </ButtonLink>
+    </div>
   );
 }

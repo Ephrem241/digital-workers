@@ -26,9 +26,9 @@ export function LogoMark({
     >
       <circle cx="12" cy="13" r="5.5" className="fill-green" />
       <circle cx="24" cy="9" r="6" className={figure} />
-      <circle cx="36" cy="13" r="5.5" className="fill-accent" />
+      <circle cx="36" cy="13" r="5.5" className="fill-green-bright" />
       <path d="M3 30c0-6 4.5-10 9-10s7 2 8 4l-3 14C9 37 3 34 3 30Z" className="fill-green" />
-      <path d="M45 30c0-6-4.5-10-9-10s-7 2-8 4l3 14c8-1 14-4 14-8Z" className="fill-accent" />
+      <path d="M45 30c0-6-4.5-10-9-10s-7 2-8 4l3 14c8-1 14-4 14-8Z" className="fill-green-bright" />
       <path d="M14 26c0-6 4.5-10 10-10s10 4 10 10v8c0 6-4.5 10-10 10s-10-4-10-10v-8Z" className={figure} />
       <path
         d="m19 30 3.5 3.5L29.5 26"
@@ -46,19 +46,23 @@ export type LogoProps = {
   /** "light" for light backgrounds, "dark" for navy backgrounds. */
   theme?: "light" | "dark";
   variant?: "full" | "icon";
+  /** "md" for headers; "lg" for brand panels and banners. */
+  size?: "md" | "lg";
   /** Wrap in a link to the home page. */
   href?: string;
   className?: string;
 };
 
-export function Logo({ theme = "light", variant = "full", href, className }: LogoProps) {
+export function Logo({ theme = "light", variant = "full", size = "md", href, className }: LogoProps) {
+  const lg = size === "lg";
   const content = (
-    <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <LogoMark theme={theme} />
+    <span className={cn("inline-flex items-center", lg ? "gap-3.5" : "gap-2.5", className)}>
+      <LogoMark theme={theme} className={cn(lg && "size-16")} />
       {variant === "full" ? (
         <span
           className={cn(
-            "flex flex-col text-lg leading-none font-extrabold tracking-tight",
+            "flex flex-col leading-none font-extrabold tracking-tight",
+            lg ? "text-h2" : "text-lg",
             theme === "light" ? "text-navy" : "text-white",
           )}
         >

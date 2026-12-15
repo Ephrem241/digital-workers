@@ -47,7 +47,7 @@ export function HeroVisual() {
             viewBox="0 0 200 16"
             aria-hidden="true"
             focusable="false"
-            className="h-3 w-40 -rotate-3 text-warning lg:w-52"
+            className="h-3 w-40 -rotate-3 text-accent lg:w-52"
           >
             <path d="M3 12C60 4 130 2 197 5" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
           </svg>

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  DEMO_SHOWCASE,
   DEMO_TESTIMONIALS,
   DEMO_WORKER_PROFILES,
   DEMO_WORKERS,
@@ -33,4 +34,11 @@ test("demo workers and profiles contain no phone numbers or emails", () => {
   assert.doesNotMatch(json, /phone/i);
   // Ethiopian numbers: +251..., 09..., 07... with 8 more digits.
   assert.doesNotMatch(json, /(\+?251|0[79])[\s-]?\d{2}[\s-]?\d{3}[\s-]?\d{3}/);
+});
+
+test("design system showcase content is demo and has no phone numbers", () => {
+  assert.equal(DEMO_SHOWCASE.isDemo, true);
+  assert.equal(DEMO_SHOWCASE.worker.isDemo, true);
+  const text = JSON.stringify(DEMO_SHOWCASE);
+  assert.doesNotMatch(text, /\+?251|\b0?9\d{8}\b|\d{3}[ -]?\d{3}[ -]?\d{3,4}/);
 });

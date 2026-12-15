@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { X } from "lucide-react";
+import { ChipLink } from "@/components/ui/chip";
 import { BROWSE_TEXT, LOCATIONS } from "@/lib/constants";
 import { browseHref, type WorkerSearchParams } from "@/lib/worker-search";
 import type { Category } from "@/types";
@@ -31,17 +31,17 @@ export function ActiveFilters({
   if (chips.length === 0) return null;
 
   return (
-    <ul aria-label={t.activeFiltersLabel} className="flex flex-wrap gap-2">
+    <ul aria-label={t.activeFiltersLabel} className="flex flex-wrap gap-x-2 gap-y-3">
       {chips.map((chip) => (
         <li key={chip.key}>
-          <Link
+          <ChipLink
             href={chip.href}
+            variant="outline"
             aria-label={t.removeFilter(chip.label)}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-surface px-4 text-small font-semibold text-navy transition-colors hover:border-green hover:text-green-700"
+            trailingIcon={<X />}
           >
             {chip.label}
-            <X aria-hidden="true" className="size-4" />
-          </Link>
+          </ChipLink>
         </li>
       ))}
     </ul>
