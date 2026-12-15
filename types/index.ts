@@ -21,6 +21,7 @@ export type WorkerSummary = {
   /** Location slug used in filters, for example "addis-ababa". */
   locationSlug: string;
   yearsExperience: number;
+  availability: Availability;
   verificationStatus: VerificationStatus;
   /** Display only; the amount charged is decided on the server. */
   unlockPriceSantim: number;
@@ -39,7 +40,6 @@ export type WorkerProfile = WorkerSummary & {
   bio: string;
   skills: readonly string[];
   languages: readonly string[];
-  availability: Availability;
 };
 
 export type Testimonial = {

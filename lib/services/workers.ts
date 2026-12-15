@@ -5,12 +5,15 @@ import { CACHE_TAGS } from "@/lib/constants";
 import { HOME_WORKERS_CACHE_LIFE } from "@/lib/home";
 import { DEMO_WORKER_PROFILES, DEMO_WORKERS, isDemoContentEnabled } from "@/lib/demo-data";
 import {
+  categoryCountArgs,
+  countsFromRows,
   lastPage,
   PUBLIC_PROFILE_COLUMNS,
   searchRpcArgs,
   totalFromRows,
   workerProfileFromRow,
   workerSummaryFromRow,
+  type CategoryCountRow,
   type PublicWorkerProfileRow,
   type PublicWorkerRow,
 } from "@/lib/public-workers";
@@ -18,6 +21,7 @@ import { getSupabaseConfig } from "@/lib/supabase/config";
 import { createPublicClient } from "@/lib/supabase/public";
 import { pickSimilarWorkers } from "@/lib/worker-profile";
 import {
+  countByCategory,
   DEFAULT_SEARCH,
   filterAndSortWorkers,
   paginate,
@@ -44,6 +48,9 @@ import type { Category, WorkerProfile, WorkerSummary } from "@/types";
  *   HOME_WORKERS_CACHE_LIFE instead: the server still refreshes them every
  *   60 s, but a browser may reuse them for up to 5 minutes, which keeps them
  *   in the App Shell of / (see lib/home.ts).
+ * - Browse category counts (facet counts, spec 0003) are cached the same way
+ *   and also tagged with CACHE_TAGS.categories, since a category edit
+ *   changes them too.
  * - Cached functions throw on database errors, so a failure is never cached.
  */
 
@@ -136,9 +143,14 @@ async function searchWorkersCached(params: WorkerSearchParams): Promise<Page<Wor
   return { items: last.items, total: last.total, page, totalPages: lastPage(last.total) };
 }
 
+/** The view never changes which workers match: keep it out of cache keys. */
+function withoutView(params: WorkerSearchParams): WorkerSearchParams {
+  return { ...params, view: DEFAULT_SEARCH.view };
+}
+
 /**
  * Search public workers for /browse. Filtering, sorting and paging run in
- * Postgres (`search_public_workers`, indexed; see 0002 and 0005).
+ * Postgres (`search_public_workers`, indexed; see 0002, 0005 and 0008).
  */
 export async function searchWorkers(
   params: WorkerSearchParams,
@@ -149,7 +161,53 @@ export async function searchWorkers(
     const categoryNames = Object.fromEntries(categories.map((c) => [c.slug, c.name]));
     return paginate(filterAndSortWorkers(demo, params, categoryNames), params.page);
   }
-  return searchWorkersCached(params);
+  return searchWorkersCached(withoutView(params));
+}
+
+async function categoryCountsCached(params: WorkerSearchParams): Promise<Record<string, number>> {
+  "use cache";
+  cacheLife(WORKERS_CACHE_LIFE);
+  cacheTag(CACHE_TAGS.workers, CACHE_TAGS.categories);
+
+  const supabase = createPublicClient();
+  if (!supabase) return {};
+  const { data, error } = await supabase.rpc("public_worker_category_counts", categoryCountArgs(params));
+  if (error) throw new Error(`public_worker_category_counts failed (${error.code ?? "unknown"})`);
+  return countsFromRows((data ?? []) as CategoryCountRow[]);
+}
+
+/**
+ * For each category, how many public workers match every other filter
+ * (facet counts, so ticking a category never hides the others' numbers).
+ * Null when the counts cannot be read: the filter then shows categories
+ * without numbers and the search still works.
+ */
+export async function getCategoryCounts(
+  params: WorkerSearchParams,
+  categories: readonly Category[],
+): Promise<Readonly<Record<string, number>> | null> {
+  const demo = demoWorkers();
+  if (demo) {
+    const categoryNames = Object.fromEntries(categories.map((c) => [c.slug, c.name]));
+    return countByCategory(demo, params, categoryNames);
+  }
+  try {
+    // Only the filters the counts depend on form the cache key.
+    return await categoryCountsCached({ ...DEFAULT_SEARCH, ...pickCountFilters(params) });
+  } catch (error) {
+    console.error("Category counts unavailable:", error);
+    return null;
+  }
+}
+
+function pickCountFilters(p: WorkerSearchParams): Partial<WorkerSearchParams> {
+  return {
+    q: p.q,
+    location: p.location,
+    verifiedOnly: p.verifiedOnly,
+    minExperience: p.minExperience,
+    availability: p.availability,
+  };
 }
 
 async function workerProfileCached(id: string): Promise<WorkerProfile | null> {
@@ -198,7 +256,7 @@ async function similarWorkersCached(
 
   const base = { ...searchRpcArgs(DEFAULT_SEARCH, 1, limit), p_exclude_id: id };
   const [sameCategory, sameLocation] = await Promise.all([
-    runSearch({ ...base, p_category: categorySlug }),
+    runSearch({ ...base, p_categories: [categorySlug] }),
     // Extra rows: some of these may be in the same category and are skipped.
     runSearch({ ...base, p_location: locationSlug, p_limit: limit * 2 }),
   ]);

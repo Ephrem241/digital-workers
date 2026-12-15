@@ -23,12 +23,16 @@ Phone numbers are never read here: they live in `worker_contacts`.
 |---|---|---|
 | Landing: featured | `search_public_workers` (limit 4) | Hidden if empty or if the database fails |
 | Landing / browse: categories | `categories` select (active, `sort_order`) | |
-| `/browse` | `search_public_workers` | Every word of the query must match name, profession or category name. `%` and `_` match literally. Past the last page shows the last page. |
+| `/browse` | `search_public_workers` (0008) | Filters: several categories (`?category=a&category=b`), location, verified only, minimum years (`?exp=1\|3\|5\|10`), availability. Every word of the query must match name, profession or category name. `%` and `_` match literally. Past the last page shows the last page. `?view=list` is display only. |
+| `/browse` category counts | `public_worker_category_counts` (0008) | Facet counts: every filter except the category one, every active category listed (0 included). Shown without numbers if the call fails. |
 | `/workers/[id]` | `workers` select with `categories!inner(slug)` | Not a UUID, or not public → "Worker not found" |
 | Similar workers | `search_public_workers` twice (same category, same location) | Hidden on failure |
 
-`search_public_workers` runs as the caller (security invoker), so the policy
-above limits what it returns. Limit is clamped to 1–48, offset to 0–10000.
+Both RPCs run as the caller (security invoker), so the policy above limits
+what they return and count. They share the text-matching helpers
+`worker_search_patterns` and `worker_matches_patterns`, so a count always
+agrees with its results. Limit is clamped to 1–48, offset to 0–10000,
+minimum experience to 0–60; an unknown availability is ignored.
 
 ## Caching
 
@@ -39,6 +43,7 @@ may see.
 | Data | Stale for at most | After an admin edit |
 |---|---|---|
 | Worker list, featured, profiles, similar | 60 s | 0 s (`updateTag(CACHE_TAGS.workers)`) |
+| `/browse` category counts | 60 s | 0 s (tagged with both `workers` and `categories`) |
 | Categories | 5 min | 0 s (`updateTag(CACHE_TAGS.categories)`) |
 
 Cached functions throw on a database error so the failure is never cached.
@@ -50,6 +55,8 @@ Contact access, purchases and payments are never cached.
 - Filters: `(category_id, location_slug)` and `location_slug` on listed
   workers (0002).
 - Default order: `workers_public_recommended_idx` (0005).
+- Availability and experience: `(availability, years_experience desc)` on
+  listed workers (0008).
 
 Matching the category name sits outside the trigram indexes. That is fine at
 this size; revisit if `/browse` searches are measured to be slow.
