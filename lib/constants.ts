@@ -542,14 +542,16 @@ export const AUTH_TEXT = {
 } as const;
 
 /**
- * Photo on the /login and /signup hero (spec 0006). Supplied by the project
- * owner on 2026-12-16 for this page; not a listed worker. Portrait, 1024 x
- * 1536, so both faces fit between the text and the auth card.
+ * Photo on the /login and /signup hero (spec 0006). AI-generated image
+ * supplied by the project owner on 2026-12-16: not a real person and not a
+ * listed worker, so it needs no model consent. Decorative only; never present
+ * it as a real worker or customer. Portrait, 1024 x 1536, so both faces fit
+ * between the text and the auth card.
  */
 export const AUTH_PHOTO: { src: string; alt: string; credit: string } | null = {
   src: "/images/auth-caregiver-with-toddler.webp",
   alt: "",
-  credit: "Supplied by the Digital Workers team",
+  credit: "AI-generated illustration supplied by the Digital Workers team",
 };
 
 /**
