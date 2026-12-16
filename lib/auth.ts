@@ -38,6 +38,19 @@ export function safeNextPath(raw: unknown, fallback: string = DEFAULT_AFTER_LOGI
 
 const AUTH_PATHS = ["/login", "/signup", "/forgot-password", "/auth"];
 
+export type AuthMode = "login" | "signup";
+
+/**
+ * Link to the sign in or create account page that keeps a safe return path,
+ * for the tabs and the "Create Account" / "Sign In" line on the auth card.
+ * The default return path is left out so the URL stays clean.
+ */
+export function authPageHref(mode: AuthMode, next: unknown): string {
+  const path = mode === "login" ? "/login" : "/signup";
+  const target = safeNextPath(next);
+  return target === DEFAULT_AFTER_LOGIN ? path : `${path}?next=${encodeURIComponent(target)}`;
+}
+
 /**
  * Paths that need a signed-in user. For /admin this only sends signed-out
  * visitors to log in; the admin role is checked on the server (requireAdmin)

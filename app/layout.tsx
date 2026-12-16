@@ -3,7 +3,7 @@ import localFont from "next/font/local";
 import { ClerkProvider } from "@clerk/nextjs";
 import { isClerkConfigured } from "@/lib/clerk";
 import { CLERK_APPEARANCE } from "@/lib/clerk-appearance";
-import { ROUTES, SITE } from "@/lib/constants";
+import { CLERK_TEXT, ROUTES, SITE } from "@/lib/constants";
 import "./globals.css";
 
 // Manrope (SIL Open Font License), Latin subset, variable weight 200–800.
@@ -17,6 +17,18 @@ const manrope = localFont({
   fallback: ["Arial", "sans-serif"],
 });
 
+// Caveat (SIL Open Font License), Latin subset, variable weight 400–700.
+// Only for the handwritten tagline on /login and /signup (spec 0006).
+// Source: fonts.gstatic.com/s/caveat/v23.
+const caveat = localFont({
+  src: "./fonts/caveat-latin-variable.woff2",
+  variable: "--font-caveat",
+  weight: "400 700",
+  display: "swap",
+  preload: false,
+  fallback: ["cursive"],
+});
+
 export const metadata: Metadata = {
   title: {
     default: `${SITE.name} | ${SITE.tagline}`,
@@ -27,7 +39,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   const page = (
-    <html lang="en" className={`${manrope.variable} h-full antialiased`}>
+    <html lang="en" className={`${manrope.variable} ${caveat.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
@@ -36,6 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <ClerkProvider
       appearance={CLERK_APPEARANCE}
+      localization={CLERK_TEXT}
       signInUrl={ROUTES.login}
       signUpUrl={ROUTES.signup}
       afterSignOutUrl={ROUTES.home}
