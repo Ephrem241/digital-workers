@@ -8,6 +8,7 @@
  */
 
 import { isE164 } from "./contact-unlock.ts";
+import { workerPhotoKey } from "./public-workers.ts";
 
 /** Items per page on the dashboard lists. The database caps this at 100. */
 export const ACCOUNT_PAGE_SIZE = 20;
@@ -24,6 +25,9 @@ export type UnlockedContact = {
   unlockedAt: string;
   /** null when an admin has removed the number. */
   phoneE164: string | null;
+  /** R2 object key of the worker's photo, or null (initials are shown). */
+  photo: string | null;
+  verified: boolean;
 };
 
 export type PaymentStatus = "pending" | "succeeded" | "failed" | "cancelled" | "refunded";
@@ -38,7 +42,37 @@ export type PurchaseRecord = {
   /** The payment provider's reference, for support requests. */
   reference: string;
   /** null when the worker has been deleted. */
-  worker: { id: string; displayName: string; profession: string; isListed: boolean } | null;
+  worker: {
+    id: string;
+    displayName: string;
+    profession: string;
+    isListed: boolean;
+    photo: string | null;
+    verified: boolean;
+  } | null;
+};
+
+/** One purchase on its detail page: the record plus whether access is still held. */
+export type PurchaseDetail = PurchaseRecord & { currency: string; hasContact: boolean };
+
+/** A worker the customer saved. Public data only, never a phone number. */
+export type SavedWorker = {
+  workerId: string;
+  displayName: string;
+  profession: string;
+  location: string;
+  photo: string | null;
+  verified: boolean;
+  unlockPriceSantim: number;
+  savedAt: string;
+};
+
+/** The four figures on the dashboard overview. */
+export type DashboardSummary = {
+  contacts: number;
+  saved: number;
+  purchases: number;
+  spentSantim: number;
 };
 
 export type Page<T> = { items: T[]; total: number; page: number; totalPages: number };
@@ -52,6 +86,8 @@ export type ContactListRow = {
   is_listed: boolean;
   unlocked_at: string;
   phone_e164: string | null;
+  photo_key: string | null;
+  verification_status: string;
   total_count: number | string;
 };
 
@@ -67,7 +103,33 @@ export type PurchaseListRow = {
   display_name: string | null;
   profession: string | null;
   is_listed: boolean | null;
+  photo_key: string | null;
+  verification_status: string | null;
   total_count: number | string;
+};
+
+/** Row returned by the `get_my_purchase` RPC. */
+export type PurchaseDetailRow = Omit<PurchaseListRow, "total_count"> & { has_contact: boolean };
+
+/** Row returned by the `list_my_saved_workers` RPC. */
+export type SavedWorkerRow = {
+  worker_id: string;
+  display_name: string;
+  profession: string;
+  location: string;
+  photo_key: string | null;
+  verification_status: string;
+  unlock_price_santim: number;
+  saved_at: string;
+  total_count: number | string;
+};
+
+/** Row returned by the `get_my_dashboard_summary` RPC (bigints). */
+export type DashboardSummaryRow = {
+  contacts_count: number | string | null;
+  saved_count: number | string | null;
+  succeeded_payments_count: number | string | null;
+  total_spent_santim: number | string | null;
 };
 
 const PAYMENT_STATUSES: readonly PaymentStatus[] = [
@@ -124,6 +186,8 @@ export function contactFromRow(row: ContactListRow): UnlockedContact {
     isListed: row.is_listed,
     unlockedAt: row.unlocked_at,
     phoneE164: row.phone_e164 && isE164(row.phone_e164) ? row.phone_e164 : null,
+    photo: row.is_listed ? workerPhotoKey(row.worker_id, row.photo_key) : null,
+    verified: row.verification_status === "verified",
   };
 }
 
@@ -144,9 +208,64 @@ export function purchaseFromRow(row: PurchaseListRow): PurchaseRecord | null {
             displayName: row.display_name,
             profession: row.profession ?? "",
             isListed: row.is_listed === true,
+            photo: row.is_listed === true ? workerPhotoKey(row.worker_id, row.photo_key) : null,
+            verified: row.verification_status === "verified",
           }
         : null,
   };
+}
+
+/** Map a `get_my_purchase` row. null for an unknown status or amount. */
+export function purchaseDetailFromRow(row: PurchaseDetailRow): PurchaseDetail | null {
+  const record = purchaseFromRow({ ...row, total_count: 1 });
+  if (!record) return null;
+  return { ...record, currency: row.currency, hasContact: row.has_contact === true };
+}
+
+/** Map a `list_my_saved_workers` row. */
+export function savedWorkerFromRow(row: SavedWorkerRow): SavedWorker {
+  return {
+    workerId: row.worker_id,
+    displayName: row.display_name,
+    profession: row.profession,
+    location: row.location,
+    photo: workerPhotoKey(row.worker_id, row.photo_key),
+    verified: row.verification_status === "verified",
+    unlockPriceSantim: row.unlock_price_santim,
+    savedAt: row.saved_at,
+  };
+}
+
+/** A whole number from 0 up; anything else (null, negative, junk) is 0. */
+function count(value: number | string | null | undefined): number {
+  const n = typeof value === "string" ? Number(value) : value;
+  return typeof n === "number" && Number.isSafeInteger(n) && n > 0 ? n : 0;
+}
+
+/** Map the `get_my_dashboard_summary` row. A missing row reads as all zeros. */
+export function summaryFromRow(row: DashboardSummaryRow | null | undefined): DashboardSummary {
+  return {
+    contacts: count(row?.contacts_count),
+    saved: count(row?.saved_count),
+    purchases: count(row?.succeeded_payments_count),
+    spentSantim: count(row?.total_spent_santim),
+  };
+}
+
+/** The first name for the greeting ("Daniel Mekonnen" → "Daniel"), or "". */
+export function greetingName(fullName: string): string {
+  return fullName.trim().split(/\s+/)[0] ?? "";
+}
+
+/**
+ * The short name in the account menu: first name and last initial
+ * ("Daniel Mekonnen" → "Daniel M."). One word stays as it is.
+ */
+export function shortName(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "";
+  if (parts.length === 1) return parts[0];
+  return `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`;
 }
 
 /** Dates on the dashboard are shown in Ethiopian time, for example "5 December 2026". */

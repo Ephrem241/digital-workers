@@ -7,7 +7,7 @@ const tabs: readonly { href: string; label: string; Icon: LucideIcon }[] = [
   { href: ROUTES.home, label: NAV_TEXT.tabs.home, Icon: House },
   { href: ROUTES.browse, label: NAV_TEXT.tabs.search, Icon: Search },
   // Account pages are protected; signed-out visitors are sent to log in first.
-  { href: ROUTES.account, label: NAV_TEXT.tabs.contacts, Icon: LockKeyhole },
+  { href: ROUTES.accountContacts, label: NAV_TEXT.tabs.contacts, Icon: LockKeyhole },
   { href: ROUTES.accountProfile, label: NAV_TEXT.tabs.profile, Icon: UserRound },
 ];
 

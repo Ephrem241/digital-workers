@@ -1,85 +1,102 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { AccountFrame } from "@/components/account/account-frame";
-import { UnlockedContactList } from "@/components/account/unlocked-contact-list";
-import { ListError, ListSkeleton } from "@/components/account/list-states";
-import { Pagination } from "@/components/ui/pagination";
+import { BrowseBanner } from "@/components/account/browse-banner";
+import {
+  CONTACTS_SECTION,
+  ContactsPreview,
+  FAVORITES_SECTION,
+  FavoritesPreview,
+  PURCHASES_SECTION,
+  PurchasesPreview,
+} from "@/components/account/dashboard-previews";
+import { DashboardSection, SectionSkeleton } from "@/components/account/dashboard-section";
+import { DashboardStats, DashboardStatsSkeleton } from "@/components/account/dashboard-stats";
+import { HelpCard } from "@/components/account/help-card";
+import { AccountPageHeading } from "@/components/account/page-heading";
+import { greetingName, pageFromParam } from "@/lib/account";
 import { ACCOUNT_TEXT, ROUTES } from "@/lib/constants";
 import { getCurrentUser } from "@/lib/services/auth";
-import { listMyContacts } from "@/lib/services/account";
 
-export const metadata: Metadata = { title: ACCOUNT_TEXT.contacts.title, robots: { index: false } };
+export const metadata: Metadata = { title: ACCOUNT_TEXT.overview.title, robots: { index: false } };
 
-export default function ContactsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+/**
+ * The customer dashboard overview (spec 0007). The frame and section
+ * headings render at once; every figure and list streams in its own
+ * <Suspense>, read live for this customer and never cached.
+ */
+export default function AccountOverviewPage({ searchParams }: PageProps<"/account">) {
+  const o = ACCOUNT_TEXT.overview;
   return (
-    <AccountFrame section="contacts" heading={<Suspense fallback={<h1 className="text-h2">Loading…</h1>}><Greeting /></Suspense>}>
-      <Suspense fallback={<ContactsSkeleton />}>
+    <>
+      {/* Old links: /account?page=N was the contacts list. */}
+      <Suspense fallback={null}>
         {searchParams.then((sp) => (
-          <ContactsContent page={parsePage(sp.page)} />
+          <LegacyContactsRedirect page={sp.page} />
         ))}
       </Suspense>
-    </AccountFrame>
+
+      <AccountPageHeading
+        title={
+          <Suspense fallback={o.welcome("")}>
+            <Welcome />
+          </Suspense>
+        }
+        text={o.intro}
+      />
+
+      <div className="flex flex-col gap-6">
+        <Suspense fallback={<DashboardStatsSkeleton />}>
+          <DashboardStats />
+        </Suspense>
+
+        <BrowseBanner />
+
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+          <Suspense
+            fallback={
+              <DashboardSection {...CONTACTS_SECTION}>
+                <SectionSkeleton />
+              </DashboardSection>
+            }
+          >
+            <ContactsPreview />
+          </Suspense>
+          <Suspense
+            fallback={
+              <DashboardSection {...FAVORITES_SECTION}>
+                <SectionSkeleton rows={1} className="[&>div]:h-64" />
+              </DashboardSection>
+            }
+          >
+            <FavoritesPreview />
+          </Suspense>
+        </div>
+
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+          <Suspense
+            fallback={
+              <DashboardSection {...PURCHASES_SECTION}>
+                <SectionSkeleton rows={2} />
+              </DashboardSection>
+            }
+          >
+            <PurchasesPreview />
+          </Suspense>
+          <HelpCard />
+        </div>
+      </div>
+    </>
   );
 }
 
-async function Greeting() {
+async function Welcome() {
   const user = await getCurrentUser();
   if (!user) redirect(ROUTES.loginThen(ROUTES.account));
-  return <h1 className="text-h2">{ACCOUNT_TEXT.greeting(user.fullName)}</h1>;
+  return <>{ACCOUNT_TEXT.overview.welcome(greetingName(user.fullName))} <span aria-hidden="true">👋</span></>;
 }
 
-async function ContactsContent({ page }: { page: number }) {
-  const user = await getCurrentUser();
-  if (!user) redirect(ROUTES.loginThen(ROUTES.account));
-
-  const result = await listMyContacts(page);
-
-  if (result.kind === "signed-out") redirect(ROUTES.loginThen(ROUTES.account));
-  if (result.kind === "rate-limited") {
-    return <ListError title={ACCOUNT_TEXT.contacts.rateLimitedTitle} text={ACCOUNT_TEXT.contacts.rateLimitedText} />;
-  }
-  if (result.kind === "error") return <ListError />;
-  if (result.page.total === 0) return <EmptyContacts />;
-
-  const t = ACCOUNT_TEXT.contacts;
-  return (
-    <div className="flex flex-col gap-6">
-      <p className="text-small text-muted">
-        {t.count(result.page.total)} · Page {result.page.page} of {result.page.totalPages}
-      </p>
-      <UnlockedContactList contacts={result.page.items} />
-      {result.page.totalPages > 1 && (
-        <Pagination
-          currentPage={result.page.page}
-          totalPages={result.page.totalPages}
-          hrefForPage={(p) => ROUTES.accountPage(ROUTES.account, p)}
-        />
-      )}
-    </div>
-  );
-}
-
-function EmptyContacts() {
-  const t = ACCOUNT_TEXT.contacts;
-  return (
-    <div className="flex flex-col gap-4">
-      <p className="text-h4 text-navy">{t.emptyTitle}</p>
-      <p className="text-muted">{t.emptyText}</p>
-    </div>
-  );
-}
-
-function ContactsSkeleton() {
-  return (
-    <div aria-busy="true" aria-label={ACCOUNT_TEXT.contacts.title}>
-      <ListSkeleton rows={3} />
-    </div>
-  );
-}
-
-function parsePage(raw: unknown): number {
-  if (typeof raw !== "string" || !/^\d+$/.test(raw)) return 1;
-  const n = Number(raw);
-  return n >= 1 ? Math.min(n, 5000) : 1;
+function LegacyContactsRedirect({ page }: { page: string | string[] | undefined }) {
+  if (page === undefined) return null;
+  redirect(ROUTES.accountPage(ROUTES.accountContacts, pageFromParam(page)));
 }

@@ -16,7 +16,14 @@ export const profileCardClasses = "rounded-card border border-border bg-surface 
  * Photo, name, key facts, intro, skills and highlights. Holds the page's
  * only h1. Shows only data we hold: no ratings, reviews or live availability.
  */
-export function WorkerProfileHeader({ worker }: { worker: WorkerProfile }) {
+export function WorkerProfileHeader({
+  worker,
+  saveAction,
+}: {
+  worker: WorkerProfile;
+  /** The favourite heart, streamed per customer by the page (spec 0007). */
+  saveAction?: ReactNode;
+}) {
   const t = PROFILE_TEXT;
   const verified = worker.verificationStatus === "verified";
   const intro = firstParagraph(worker.bio);
@@ -52,14 +59,17 @@ export function WorkerProfileHeader({ worker }: { worker: WorkerProfile }) {
 
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-col items-start gap-3">
-          <h1 className="flex flex-wrap items-center gap-x-2 text-h1 font-bold break-words">
-            {worker.displayName}
-            {verified && (
-              <span role="img" aria-label={t.verifiedMark} className="inline-flex">
-                <BadgeCheck aria-hidden="true" className="size-7 fill-green text-white" />
-              </span>
-            )}
-          </h1>
+          <div className="flex w-full items-start justify-between gap-3">
+            <h1 className="flex min-w-0 flex-wrap items-center gap-x-2 text-h1 font-bold break-words">
+              {worker.displayName}
+              {verified && (
+                <span role="img" aria-label={t.verifiedMark} className="inline-flex">
+                  <BadgeCheck aria-hidden="true" className="size-7 fill-green text-white" />
+                </span>
+              )}
+            </h1>
+            {saveAction}
+          </div>
           <p className="inline-flex items-center gap-2 rounded-full bg-green-50 px-3.5 py-1.5 font-semibold text-green-700">
             <CategoryIcon slug={worker.categorySlug} className="size-4 shrink-0" />
             {worker.profession}

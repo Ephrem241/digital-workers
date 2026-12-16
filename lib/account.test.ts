@@ -5,7 +5,12 @@ import {
   formatAccountDate,
   pageFromParam,
   pageOffset,
+  greetingName,
+  purchaseDetailFromRow,
   purchaseFromRow,
+  savedWorkerFromRow,
+  shortName,
+  summaryFromRow,
   toPage,
   type ContactListRow,
   type PurchaseListRow,
@@ -19,6 +24,8 @@ const contactRow: ContactListRow = {
   is_listed: true,
   unlocked_at: "2026-12-01T09:00:00Z",
   phone_e164: "+251911234567",
+  photo_key: "workers/3f2b8c1e-9a4d-4c7e-8b1a-2d3e4f5a6b7c/0123456789abcdef0123456789abcdef.webp",
+  verification_status: "verified",
   total_count: "3",
 };
 
@@ -33,6 +40,8 @@ const purchaseRow: PurchaseListRow = {
   display_name: "Abebe K.",
   profession: "Driver",
   is_listed: false,
+  photo_key: null,
+  verification_status: "pending",
   total_count: 1,
 };
 
@@ -81,6 +90,8 @@ test("purchaseFromRow maps payments and drops unknown statuses or amounts", () =
     displayName: "Abebe K.",
     profession: "Driver",
     isListed: false,
+    photo: null,
+    verified: false,
   });
   assert.equal(purchaseFromRow({ ...purchaseRow, status: "paid" }), null);
   assert.equal(purchaseFromRow({ ...purchaseRow, amount_santim: 0 }), null);
@@ -96,4 +107,64 @@ test("formatAccountDate uses Ethiopian time", () => {
   // 22:30 UTC is 01:30 the next day in Addis Ababa (UTC+3).
   assert.equal(formatAccountDate("2026-12-04T22:30:00Z"), "5 December 2026");
   assert.equal(formatAccountDate("not a date"), "");
+});
+
+test("contactFromRow: photo and verified come through for a listed worker", () => {
+  const c = contactFromRow(contactRow);
+  assert.equal(c.photo, contactRow.photo_key);
+  assert.equal(c.verified, true);
+});
+
+test("contactFromRow: a hidden worker shows no photo, a bad key is dropped", () => {
+  assert.equal(contactFromRow({ ...contactRow, is_listed: false }).photo, null);
+  assert.equal(contactFromRow({ ...contactRow, photo_key: "workers/other/x.webp" }).photo, null);
+  assert.equal(contactFromRow({ ...contactRow, verification_status: "pending" }).verified, false);
+});
+
+test("purchaseDetailFromRow: adds currency and access, drops bad rows", () => {
+  const base = { ...purchaseRow } as Partial<PurchaseListRow>;
+  delete base.total_count;
+  const d = purchaseDetailFromRow({ ...(base as PurchaseListRow), has_contact: true });
+  assert.equal(d?.hasContact, true);
+  assert.equal(d?.currency, "ETB");
+  assert.equal(purchaseDetailFromRow({ ...(base as PurchaseListRow), status: "weird", has_contact: true }), null);
+});
+
+test("savedWorkerFromRow: public fields only, verified flag", () => {
+  const w = savedWorkerFromRow({
+    worker_id: contactRow.worker_id,
+    display_name: "Hana T.",
+    profession: "Tutor",
+    location: "Addis Ababa",
+    photo_key: null,
+    verification_status: "verified",
+    unlock_price_santim: 5000,
+    saved_at: "2026-12-10T08:00:00Z",
+    total_count: 1,
+  });
+  assert.equal(w.displayName, "Hana T.");
+  assert.equal(w.verified, true);
+  assert.equal(w.photo, null);
+  assert.equal("phoneE164" in w, false);
+});
+
+test("summaryFromRow: bigint strings, nulls and junk", () => {
+  assert.deepEqual(
+    summaryFromRow({ contacts_count: "3", saved_count: 5, succeeded_payments_count: "2", total_spent_santim: "10000" }),
+    { contacts: 3, saved: 5, purchases: 2, spentSantim: 10000 },
+  );
+  assert.deepEqual(summaryFromRow(null), { contacts: 0, saved: 0, purchases: 0, spentSantim: 0 });
+  assert.deepEqual(
+    summaryFromRow({ contacts_count: -1, saved_count: "x", succeeded_payments_count: null, total_spent_santim: 1.5 }),
+    { contacts: 0, saved: 0, purchases: 0, spentSantim: 0 },
+  );
+});
+
+test("greetingName and shortName", () => {
+  assert.equal(greetingName("Daniel Mekonnen"), "Daniel");
+  assert.equal(greetingName("   "), "");
+  assert.equal(shortName("Daniel Mekonnen"), "Daniel M.");
+  assert.equal(shortName("daniel tesfaye mekonnen"), "daniel M.");
+  assert.equal(shortName("Selam"), "Selam");
+  assert.equal(shortName(""), "");
 });

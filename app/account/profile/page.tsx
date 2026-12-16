@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { AccountFrame } from "@/components/account/account-frame";
+import { AccountPageHeading } from "@/components/account/page-heading";
 import { EditNameForm } from "@/components/forms/edit-name-form";
 import { ACCOUNT_TEXT, ROUTES } from "@/lib/constants";
 import { getCurrentUser } from "@/lib/services/auth";
@@ -10,14 +10,14 @@ export const metadata: Metadata = { title: ACCOUNT_TEXT.profile.title, robots: {
 
 export default function AccountProfilePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
-    <AccountFrame section="contacts" heading={<h1 className="text-h2">{ACCOUNT_TEXT.profile.heading}</h1>}>
-      <p className="text-muted">{ACCOUNT_TEXT.profile.text}</p>
+    <>
+      <AccountPageHeading title={ACCOUNT_TEXT.profile.heading} text={ACCOUNT_TEXT.profile.text} />
       <Suspense fallback={<p className="sr-only">{ACCOUNT_TEXT.loading}</p>}>
         {searchParams.then((sp) => (
           <ProfileContent updated={sp.updated === "name"} />
         ))}
       </Suspense>
-    </AccountFrame>
+    </>
   );
 }
 
