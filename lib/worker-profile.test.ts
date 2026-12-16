@@ -1,7 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { WorkerSummary } from "../types/index.ts";
-import { firstName, initials, pickSimilarWorkers } from "./worker-profile.ts";
+import {
+  firstName,
+  firstParagraph,
+  initials,
+  paragraphs,
+  pickSimilarWorkers,
+  shareLinks,
+  shareableUrl,
+} from "./worker-profile.ts";
 
 function worker(over: Partial<WorkerSummary> & { id: string }): WorkerSummary {
   return {
@@ -51,4 +59,25 @@ test("names: first name and initials", () => {
   assert.equal(initials("Mekdes T."), "MT");
   assert.equal(initials("abebe kebede tesfaye"), "AK");
   assert.equal(initials("  Ruth "), "R");
+});
+
+test("bio: first paragraph and paragraphs", () => {
+  assert.equal(firstParagraph("  One line.\n\nSecond part."), "One line.");
+  assert.equal(firstParagraph("Single\nline break stays."), "Single\nline break stays.");
+  assert.equal(firstParagraph(""), "");
+  assert.deepEqual(paragraphs("A\n\n\nB\n  \nC"), ["A", "B", "C"]);
+  assert.deepEqual(paragraphs("   "), []);
+});
+
+test("share: links carry only the encoded url and text", () => {
+  const { whatsapp, telegram } = shareLinks("https://x.et/workers/a b", "Selam A. & co");
+  assert.equal(whatsapp, "https://wa.me/?text=Selam%20A.%20%26%20co%20https%3A%2F%2Fx.et%2Fworkers%2Fa%20b");
+  assert.equal(
+    telegram,
+    "https://t.me/share/url?url=https%3A%2F%2Fx.et%2Fworkers%2Fa%20b&text=Selam%20A.%20%26%20co",
+  );
+});
+
+test("share: the shared address drops the hash and query", () => {
+  assert.equal(shareableUrl("https://x.et/workers/123?from=browse#contact"), "https://x.et/workers/123");
 });

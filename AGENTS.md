@@ -327,6 +327,10 @@ Each card may display:
 
 Never display worker phone numbers on public pages.
 
+The worker profile shows only data we hold: no ratings, reviews, photo
+galleries, tabs without content or live availability until that data exists
+([spec 0005](docs/specs/0005-worker-profile-from-design.md)).
+
 ### How It Works
 1. Discover Professionals
 2. Unlock Contact
@@ -691,6 +695,10 @@ only once the user supplies real ones, and the Privacy and Terms pages keep
 their "Draft" notice until the user approves the text. Reason: no invented
 contact details or unreviewed legal text
 ([spec 0002](docs/specs/0002-homepage-from-design.md)).
+
+Share links (WhatsApp, Telegram, Copy link) are built in the browser from
+the current page address, so there is no site URL variable
+([spec 0005](docs/specs/0005-worker-profile-from-design.md)).
 
 Use realistic sample content for UI development. Keep demo data in one place
 (for example `lib/demo-data.ts`), mark every record as demo, never include

@@ -38,3 +38,33 @@ export function initials(displayName: string): string {
     .slice(0, 2)
     .toUpperCase();
 }
+
+/** The first paragraph of a bio, for the short intro under the name. */
+export function firstParagraph(bio: string): string {
+  return bio.trim().split(/\n\s*\n/)[0]?.trim() ?? "";
+}
+
+/** A bio split into its paragraphs (blank lines separate them). */
+export function paragraphs(bio: string): string[] {
+  return bio
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Share links for a public profile. Only the page address and a short text
+ * go in them, never anything private.
+ */
+export function shareLinks(url: string, text: string): { whatsapp: string; telegram: string } {
+  return {
+    whatsapp: `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`,
+    telegram: `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`,
+  };
+}
+
+/** The page address to share: no hash or query (filters, #contact). */
+export function shareableUrl(href: string): string {
+  const u = new URL(href);
+  return `${u.origin}${u.pathname}`;
+}

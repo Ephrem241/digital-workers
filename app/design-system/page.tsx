@@ -41,6 +41,7 @@ import { StoreBadge } from "@/components/ui/store-badge";
 import { Switch } from "@/components/ui/switch";
 import { VerificationBadge } from "@/components/workers/verification-badge";
 import { WorkerCard } from "@/components/workers/worker-card";
+import { ProfileHighlights } from "@/components/workers/worker-profile";
 import { DEMO_SHOWCASE as D } from "@/lib/demo-data";
 import { LOCATIONS, ROUTES, UI_TEXT } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -530,6 +531,26 @@ export default function DesignSystemPage() {
                 <StatCard icon={<Users />} value="" label="" loading />
               </State>
             </div>
+          </div>
+          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <State label="side card (similar professionals)" className="[&>div]:block">
+              <WorkerCard worker={D.worker} layout="side" />
+            </State>
+            <State label="side card: hover" className="[&>div]:block">
+              <WorkerCard worker={D.worker} layout="side" forceState="hover" />
+            </State>
+            <State label="side card: pending, no photo" className="[&>div]:block">
+              <WorkerCard
+                worker={{ ...D.worker, id: "demo-state-side", verificationStatus: "pending", photoUrl: null }}
+                layout="side"
+              />
+            </State>
+            <State label="profile highlights (verified)" className="[&>div]:block">
+              <ProfileHighlights
+                worker={{ ...D.worker, bio: "", skills: [], languages: [] }}
+                className="sm:grid-cols-1"
+              />
+            </State>
           </div>
         </Block>
 
