@@ -1,8 +1,7 @@
-import { CircleCheck, Lock, Phone } from "lucide-react";
+import { CircleCheck, Lock, Phone, ShieldCheck } from "lucide-react";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { formatPhone, telHref, type ContactAccess } from "@/lib/contact-unlock";
 import { PROFILE_TEXT, ROUTES } from "@/lib/constants";
 import { formatEtb } from "@/lib/pricing";
@@ -10,6 +9,8 @@ import { UnlockContactForm } from "./unlock-contact-form";
 
 export type ContactUnlockPanelProps = {
   workerId: string;
+  /** First name for the intro line ("Get Selam's phone number…"). */
+  workerName: string;
   /** Price in santim, read from the server. Display only; never sent back as the amount to charge. */
   priceSantim: number;
   /** Decided on the server for this customer. null while it loads. */
@@ -23,73 +24,56 @@ export type ContactUnlockPanelProps = {
  * success: until a payment provider is integrated, unlocking ends at
  * "Payments are not available yet".
  */
-export function ContactUnlockPanel({ workerId, priceSantim, access }: ContactUnlockPanelProps) {
+export function ContactUnlockPanel({ workerId, workerName, priceSantim, access }: ContactUnlockPanelProps) {
   const t = PROFILE_TEXT.contact;
   const unlocked = access?.kind === "unlocked" ? access : null;
 
   return (
-    <Card
-      elevated
-      className="flex flex-col gap-5"
-      role="region"
+    <section
+      className="flex flex-col gap-5 rounded-card border border-border bg-surface p-6 shadow-card"
       aria-labelledby="contact-title"
       aria-busy={access === null || undefined}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="contact-title" className="text-h4">
-          {t.title}
-        </h2>
-        {unlocked && (
-          <Badge tone="success" icon={<CircleCheck />}>
-            {t.unlockedLabel}
-          </Badge>
-        )}
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="contact-title" className="text-h3 font-bold">
+            {unlocked ? t.unlockedTitle : t.title}
+          </h2>
+          {unlocked && (
+            <Badge tone="success" icon={<CircleCheck />}>
+              {t.unlockedLabel}
+            </Badge>
+          )}
+        </div>
+        {!unlocked && <p className="text-muted">{t.intro(workerName)}</p>}
       </div>
 
-      <dl className="flex flex-col gap-4">
-        {!unlocked && (
-          <div className="flex items-end justify-between gap-3">
-            <dt className="text-small text-muted">{t.priceLabel}</dt>
-            <dd className="text-h3 font-bold whitespace-nowrap text-navy tabular-nums">
-              {formatEtb(priceSantim)}
-            </dd>
-          </div>
-        )}
-        <div
-          className={
-            unlocked
-              ? "flex flex-wrap items-center justify-between gap-3 rounded-control border border-green bg-green-50 px-4 py-3"
-              : "flex items-center justify-between gap-3 rounded-control border border-dashed border-border bg-background px-4 py-3"
-          }
-        >
-          <dt className="flex items-center gap-2 text-small whitespace-nowrap text-muted">
+      {unlocked ? (
+        <dl className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-green bg-green-50 px-4 py-3">
+          <dt className="flex items-center gap-2 text-small whitespace-nowrap text-text">
             <Phone aria-hidden="true" className="size-4 text-navy" />
             {t.phoneLabel}
           </dt>
-          {unlocked ? (
-            <dd className="text-body font-bold text-navy tabular-nums">{formatPhone(unlocked.phoneE164)}</dd>
-          ) : (
-            <dd className="flex items-center gap-1.5 text-small font-semibold text-navy">
-              <Lock aria-hidden="true" className="size-4" />
-              {t.phoneHidden}
-            </dd>
-          )}
-        </div>
-      </dl>
+          <dd className="text-body font-bold text-navy tabular-nums">{formatPhone(unlocked.phoneE164)}</dd>
+        </dl>
+      ) : (
+        <p className="flex flex-col">
+          <span className="sr-only">{t.priceLabel}: </span>
+          <span className="text-h1 font-extrabold whitespace-nowrap text-green tabular-nums">
+            {formatEtb(priceSantim)}
+          </span>
+        </p>
+      )}
 
       <PanelAction workerId={workerId} access={access} />
 
       {!unlocked && (
-        <div className="flex flex-col gap-2 border-t border-border pt-4">
-          <h3 className="text-small font-semibold text-navy">{t.pointsLabel}</h3>
-          <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-small text-muted marker:font-semibold marker:text-green">
-            {t.points.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ol>
-        </div>
+        <p className="flex items-center justify-center gap-2 border-t border-border pt-4 text-caption font-semibold text-navy">
+          <ShieldCheck aria-hidden="true" className="size-5 shrink-0 text-green" />
+          {t.footer}
+        </p>
       )}
-    </Card>
+    </section>
   );
 }
 

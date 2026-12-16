@@ -362,16 +362,41 @@ export const PROFILE_TEXT = {
     "live-in": "Live-in",
     flexible: "Flexible hours",
   },
-  verificationNote: {
-    verified: "Our team has checked this worker's information.",
-    pending: "Our team has not finished checking this worker's information yet.",
-    rejected: "This worker's information could not be verified.",
-    suspended: "This profile is currently suspended.",
-  },
   about: (name: string) => `About ${name}`,
   skills: "Skills",
+  verifiedMark: "Verified",
+  yearsExp: (years: number) =>
+    years < 1 ? "Under 1 year exp." : `${years} ${years === 1 ? "year" : "years"} exp.`,
+  skillsAndLanguages: "Skills & Languages",
+  highlights: {
+    label: "Profile highlights",
+    verified: { title: "Verified Professional", text: "by Digital Workers" },
+    pending: { title: "Verification in progress", text: "by Digital Workers" },
+    experience: (years: number) =>
+      years < 1 ? "Less than 1 year experience" : `${years} ${years === 1 ? "year" : "years"} experience`,
+  },
+  keyInfo: {
+    title: "Key Information",
+    experience: (years: number) =>
+      `Experience: ${years < 1 ? "less than 1 year" : `${years} ${years === 1 ? "year" : "years"}`}`,
+    languages: (list: string) => `Languages: ${list}`,
+    availability: (value: string) => `Availability: ${value}`,
+    location: (value: string) => `Location: ${value}`,
+  },
+  share: {
+    title: "Share This Profile",
+    text: (name: string, profession: string) => `${name}, ${profession} on ${SITE.name}:`,
+    whatsapp: "Share on WhatsApp",
+    telegram: "Share on Telegram",
+    copy: "Copy link",
+    copied: "Link copied",
+    copyFailed: "Couldn't copy the link",
+  },
   contact: {
-    title: "Contact details",
+    title: "Unlock Contact",
+    unlockedTitle: "Contact details",
+    intro: (name: string) => `Get ${name}'s phone number and contact directly.`,
+    footer: "Shown only after confirmed payment",
     priceLabel: "Contact unlock price",
     phoneLabel: "Phone number",
     phoneHidden: "Hidden until unlocked",
@@ -429,16 +454,10 @@ export const PROFILE_TEXT = {
         text: "Please refresh the page to try again.",
       },
     },
-    pointsLabel: "How unlocking works",
-    points: [
-      "Pay once to see this worker's phone number.",
-      "The number is shown only after we confirm your payment.",
-      "Unlocked contacts stay in your account.",
-    ],
   },
   similar: {
-    title: "Similar professionals",
-    viewAll: "Browse all",
+    title: "Similar Professionals",
+    viewAll: "View All",
   },
   notFound: {
     title: "Worker not found",
