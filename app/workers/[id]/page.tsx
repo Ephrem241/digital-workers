@@ -9,6 +9,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { DemoNote } from "@/components/ui/demo-note";
 import { ContactUnlockPanel } from "@/components/workers/contact-unlock-panel";
+import { SaveWorkerButton } from "@/components/account/save-worker-button";
 import { ShareProfile } from "@/components/workers/share-profile";
 import { WorkerCard } from "@/components/workers/worker-card";
 import {
@@ -18,6 +19,7 @@ import {
 } from "@/components/workers/worker-profile";
 import { BROWSE_TEXT, PROFILE_TEXT, ROUTES } from "@/lib/constants";
 import { getContactAccess } from "@/lib/services/contacts";
+import { getSavedState } from "@/lib/services/saved-workers";
 import { getSimilarWorkers, getWorkerProfile } from "@/lib/services/workers";
 import { firstName } from "@/lib/worker-profile";
 import type { WorkerProfile, WorkerSummary } from "@/types";
@@ -69,7 +71,15 @@ async function WorkerProfileContent({ id }: { id: string }) {
 
       {/* Phones and tablets: header, contact and share, then About. Desktop: a sticky sidebar. */}
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start lg:gap-8">
-        <WorkerProfileHeader worker={worker} />
+        <WorkerProfileHeader
+          worker={worker}
+          saveAction={
+            // Per customer and never cached: its own boundary, like the contact panel.
+            <Suspense fallback={null}>
+              <SaveHeart worker={worker} />
+            </Suspense>
+          }
+        />
         <div className="flex flex-col gap-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <div id="contact" className="scroll-mt-24">
             {/* Per customer and never cached: its own boundary so the public profile can stream first. */}
@@ -100,6 +110,21 @@ async function ContactPanel({ worker, name }: { worker: WorkerProfile; name: str
   const access = await getContactAccess(worker);
   return (
     <ContactUnlockPanel workerId={worker.id} workerName={name} priceSantim={worker.unlockPriceSantim} access={access} />
+  );
+}
+
+async function SaveHeart({ worker }: { worker: WorkerProfile }) {
+  if (worker.isDemo) return null;
+  const state = await getSavedState(worker.id);
+  if (state === "unavailable") return null;
+  return (
+    <SaveWorkerButton
+      workerId={worker.id}
+      name={worker.displayName}
+      saved={state === "saved"}
+      signedOut={state === "signed-out"}
+      tone="outline"
+    />
   );
 }
 

@@ -1,49 +1,48 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { AccountFrame } from "@/components/account/account-frame";
-import { ListError, ListSkeleton } from "@/components/account/list-states";
+import { History } from "lucide-react";
+import { EmptyList, ListError, ListSkeleton } from "@/components/account/list-states";
+import { AccountPageHeading } from "@/components/account/page-heading";
 import { PurchaseHistory } from "@/components/account/purchase-history";
 import { Pagination } from "@/components/ui/pagination";
+import { pageFromParam } from "@/lib/account";
 import { ACCOUNT_TEXT, ROUTES } from "@/lib/constants";
-import { getCurrentUser } from "@/lib/services/auth";
 import { listMyPurchases } from "@/lib/services/account";
 
-export const metadata: Metadata = { title: ACCOUNT_TEXT.purchases.title, robots: { index: false } };
+export const metadata: Metadata = { title: ACCOUNT_TEXT.nav.purchases, robots: { index: false } };
 
-export default function PurchasesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default function PurchasesPage({ searchParams }: PageProps<"/account/purchases">) {
   return (
-    <AccountFrame section="purchases" heading={<Suspense fallback={<h1 className="text-h2">Loading…</h1>}><Greeting /></Suspense>}>
-      <Suspense fallback={<PurchasesSkeleton />}>
+    <>
+      <AccountPageHeading title={ACCOUNT_TEXT.nav.purchases} text={ACCOUNT_TEXT.purchases.text} />
+      <Suspense
+        fallback={
+          <div aria-busy="true" aria-label={ACCOUNT_TEXT.nav.purchases}>
+            <ListSkeleton rows={4} />
+          </div>
+        }
+      >
         {searchParams.then((sp) => (
-          <PurchasesContent page={parsePage(sp.page)} />
+          <PurchasesContent page={pageFromParam(sp.page)} />
         ))}
       </Suspense>
-    </AccountFrame>
+    </>
   );
 }
 
-async function Greeting() {
-  const user = await getCurrentUser();
-  if (!user) redirect(ROUTES.loginThen(ROUTES.accountPurchases));
-  return <h1 className="text-h2">{ACCOUNT_TEXT.greeting(user.fullName)}</h1>;
-}
-
 async function PurchasesContent({ page }: { page: number }) {
-  const user = await getCurrentUser();
-  if (!user) redirect(ROUTES.loginThen(ROUTES.accountPurchases));
-
   const result = await listMyPurchases(page);
+  const t = ACCOUNT_TEXT.purchases;
 
   if (result.kind === "signed-out") redirect(ROUTES.loginThen(ROUTES.accountPurchases));
-  if (result.kind === "rate-limited") return <ListError />;
-  if (result.kind === "error") return <ListError />;
-  if (result.page.total === 0) return <EmptyPurchases />;
+  if (result.kind !== "ok") return <ListError />;
+  if (result.page.total === 0) {
+    return <EmptyList icon={<History aria-hidden="true" />} title={t.emptyTitle} text={t.emptyText} />;
+  }
 
-  const t = ACCOUNT_TEXT.purchases;
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-muted">{t.text}</p>
       <p className="text-small text-muted">
         {t.count(result.page.total)} · Page {result.page.page} of {result.page.totalPages}
       </p>
@@ -57,28 +56,4 @@ async function PurchasesContent({ page }: { page: number }) {
       )}
     </div>
   );
-}
-
-function EmptyPurchases() {
-  const t = ACCOUNT_TEXT.purchases;
-  return (
-    <div className="flex flex-col gap-4">
-      <p className="text-h4 text-navy">{t.emptyTitle}</p>
-      <p className="text-muted">{t.emptyText}</p>
-    </div>
-  );
-}
-
-function PurchasesSkeleton() {
-  return (
-    <div aria-busy="true" aria-label={ACCOUNT_TEXT.purchases.title}>
-      <ListSkeleton rows={4} />
-    </div>
-  );
-}
-
-function parsePage(raw: unknown): number {
-  if (typeof raw !== "string" || !/^\d+$/.test(raw)) return 1;
-  const n = Number(raw);
-  return n >= 1 ? Math.min(n, 5000) : 1;
 }

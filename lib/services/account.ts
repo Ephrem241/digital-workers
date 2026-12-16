@@ -3,19 +3,30 @@ import {
   ACCOUNT_PAGE_SIZE,
   contactFromRow,
   pageOffset,
+  purchaseDetailFromRow,
   purchaseFromRow,
+  savedWorkerFromRow,
+  summaryFromRow,
   toPage,
   type ContactListRow,
+  type DashboardSummary,
+  type DashboardSummaryRow,
   type Page,
+  type PurchaseDetail,
+  type PurchaseDetailRow,
   type PurchaseListRow,
   type PurchaseRecord,
+  type SavedWorker,
+  type SavedWorkerRow,
   type UnlockedContact,
 } from "@/lib/account";
+import { isWorkerUuid } from "@/lib/contact-unlock";
 import { createClient } from "@/lib/supabase/server";
 
 /*
- * The customer dashboard's lists. Both call Postgres functions
- * (list_my_contacts, list_my_purchases) as the signed-in customer; the
+ * The customer dashboard's reads. Each calls a Postgres function
+ * (list_my_contacts, list_my_purchases, list_my_saved_workers,
+ * get_my_dashboard_summary, get_my_purchase) as the signed-in customer; the
  * database returns only that customer's rows, so the mobile app can call the
  * same functions.
  *
@@ -35,24 +46,87 @@ function failure(code: string | undefined): ListResult<never> {
   return { kind: "error" };
 }
 
-/** The contacts this customer bought, newest first, with phone numbers. */
-export async function listMyContacts(page: number): Promise<ListResult<UnlockedContact>> {
+/**
+ * The contacts this customer bought, newest first, with phone numbers.
+ * `limit` is for previews (the overview shows 3); pages use the default.
+ */
+export async function listMyContacts(
+  page: number,
+  limit: number = ACCOUNT_PAGE_SIZE,
+): Promise<ListResult<UnlockedContact>> {
   const supabase = await createClient();
   if (!supabase) return { kind: "error" };
 
   const { data, error } = await supabase
-    .rpc("list_my_contacts", { p_limit: ACCOUNT_PAGE_SIZE, p_offset: pageOffset(page) });
+    .rpc("list_my_contacts", { p_limit: limit, p_offset: pageOffset(page, limit) });
   if (error) return failure(error.code);
-  return { kind: "ok", page: toPage(data as ContactListRow[] | null, page, contactFromRow) };
+  return { kind: "ok", page: toPage(data as ContactListRow[] | null, page, contactFromRow, limit) };
 }
 
 /** This customer's payments, newest first. No phone numbers. */
-export async function listMyPurchases(page: number): Promise<ListResult<PurchaseRecord>> {
+export async function listMyPurchases(
+  page: number,
+  limit: number = ACCOUNT_PAGE_SIZE,
+): Promise<ListResult<PurchaseRecord>> {
   const supabase = await createClient();
   if (!supabase) return { kind: "error" };
 
   const { data, error } = await supabase
-    .rpc("list_my_purchases", { p_limit: ACCOUNT_PAGE_SIZE, p_offset: pageOffset(page) });
+    .rpc("list_my_purchases", { p_limit: limit, p_offset: pageOffset(page, limit) });
   if (error) return failure(error.code);
-  return { kind: "ok", page: toPage(data as PurchaseListRow[] | null, page, purchaseFromRow) };
+  return { kind: "ok", page: toPage(data as PurchaseListRow[] | null, page, purchaseFromRow, limit) };
+}
+
+/** Workers this customer saved, newest first. Listed workers only, no phone numbers. */
+export async function listMySavedWorkers(
+  page: number,
+  limit: number = ACCOUNT_PAGE_SIZE,
+): Promise<ListResult<SavedWorker>> {
+  const supabase = await createClient();
+  if (!supabase) return { kind: "error" };
+
+  const { data, error } = await supabase
+    .rpc("list_my_saved_workers", { p_limit: limit, p_offset: pageOffset(page, limit) });
+  if (error) return failure(error.code);
+  return { kind: "ok", page: toPage(data as SavedWorkerRow[] | null, page, savedWorkerFromRow, limit) };
+}
+
+export type SummaryResult =
+  | { kind: "ok"; summary: DashboardSummary }
+  | { kind: "signed-out" }
+  | { kind: "error" };
+
+/** The four figures on the overview, counted by the database. */
+export async function getMyDashboardSummary(): Promise<SummaryResult> {
+  const supabase = await createClient();
+  if (!supabase) return { kind: "error" };
+
+  const { data, error } = await supabase
+    .rpc("get_my_dashboard_summary")
+    .maybeSingle<DashboardSummaryRow>();
+  if (error) return error.code === "42501" ? { kind: "signed-out" } : { kind: "error" };
+  return { kind: "ok", summary: summaryFromRow(data) };
+}
+
+export type PurchaseResult =
+  | { kind: "ok"; purchase: PurchaseDetail }
+  | { kind: "not-found" }
+  | { kind: "signed-out" }
+  | { kind: "error" };
+
+/**
+ * One of this customer's payments. Someone else's payment and an unknown id
+ * both come back as "not-found", so a page cannot tell them apart.
+ */
+export async function getMyPurchase(paymentId: string): Promise<PurchaseResult> {
+  if (!isWorkerUuid(paymentId)) return { kind: "not-found" };
+  const supabase = await createClient();
+  if (!supabase) return { kind: "error" };
+
+  const { data, error } = await supabase
+    .rpc("get_my_purchase", { p_payment_id: paymentId })
+    .maybeSingle<PurchaseDetailRow>();
+  if (error) return error.code === "42501" ? { kind: "signed-out" } : { kind: "error" };
+  const purchase = data ? purchaseDetailFromRow(data) : null;
+  return purchase ? { kind: "ok", purchase } : { kind: "not-found" };
 }

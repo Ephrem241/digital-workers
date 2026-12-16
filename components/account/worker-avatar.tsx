@@ -1,0 +1,42 @@
+import Image from "next/image";
+import { initials } from "@/lib/worker-profile";
+import { cn } from "@/lib/utils";
+
+const SIZES = {
+  sm: { box: "size-8 text-caption", px: 32 },
+  md: { box: "size-14 text-small", px: 56 },
+} as const;
+
+/**
+ * A worker's round photo (an R2 key through the global loader), or their
+ * initials when there is none. Decorative: the name is always shown beside it.
+ */
+export function WorkerAvatar({
+  name,
+  photo,
+  size = "md",
+  className,
+}: {
+  name: string;
+  photo: string | null;
+  size?: keyof typeof SIZES;
+  className?: string;
+}) {
+  const s = SIZES[size];
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-green-50 font-bold text-green-700",
+        s.box,
+        className,
+      )}
+    >
+      {photo ? (
+        <Image src={photo} alt="" fill sizes={`${s.px}px`} className="object-cover" />
+      ) : (
+        initials(name)
+      )}
+    </span>
+  );
+}

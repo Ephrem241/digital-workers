@@ -41,5 +41,5 @@ export async function updateFullName(
     return { status: "error", message: AUTH_TEXT.errors.generic, values: { fullName } };
   }
 
-  redirect(`${ROUTES.account}?updated=name`);
+  redirect(`${ROUTES.accountProfile}?updated=name`);
 }

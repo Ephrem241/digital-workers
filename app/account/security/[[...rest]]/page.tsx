@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { UserProfile } from "@clerk/nextjs";
-import { AccountFrame } from "@/components/account/account-frame";
+import { AccountPageHeading } from "@/components/account/page-heading";
 import { FormAlert } from "@/components/forms/form-alert";
 import { AUTH_TEXT, ACCOUNT_TEXT, ROUTES } from "@/lib/constants";
 import { isClerkConfigured } from "@/lib/clerk";
@@ -18,8 +17,8 @@ export const metadata: Metadata = { title: ACCOUNT_TEXT.securityPage.title, robo
 export default function AccountSecurityPage() {
   const t = ACCOUNT_TEXT.securityPage;
   return (
-    <AccountFrame section="contacts" heading={<h1 className="text-h2">{t.heading}</h1>}>
-      <p className="text-muted">{t.text}</p>
+    <>
+      <AccountPageHeading title={t.heading} text={t.text} />
       {isClerkConfigured() ? (
         <Suspense fallback={<p className="sr-only">{ACCOUNT_TEXT.loading}</p>}>
           <SecurityContent />
@@ -29,12 +28,7 @@ export default function AccountSecurityPage() {
           {AUTH_TEXT.unavailableText}
         </FormAlert>
       )}
-      <p className="text-small">
-        <Link href={ROUTES.account} className="font-semibold text-green underline-offset-4 hover:underline">
-          {t.back}
-        </Link>
-      </p>
-    </AccountFrame>
+    </>
   );
 }
 
