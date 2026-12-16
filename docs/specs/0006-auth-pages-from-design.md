@@ -240,7 +240,7 @@ Differs from the plan:
   (`cssLayerName`), so token classes passed through `appearance` win.
 
 Left for later:
-- Photo replaced (2026-12-16) by an owner-supplied portrait photo,
+- Photo replaced (2026-12-16) by an owner-supplied, AI-generated portrait image,
   `public/images/auth-caregiver-with-toddler.webp` (`AUTH_PHOTO`, converted
   from PNG to WebP, 130 KB). The home page keeps `HERO_PHOTO`. From 1280 px
   the hero has three columns (text 28rem, photo zone, card 33rem) and both
