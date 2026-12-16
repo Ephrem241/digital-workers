@@ -498,29 +498,74 @@ export const AUTH_TEXT = {
     linkInvalid: "That link is invalid or has expired. Please request a new one.",
     sessionExpired: "Your session has expired. Please log in again.",
   },
+  /** Left-hand photo panel on /login and /signup (spec 0006). */
+  panel: {
+    benefitsLabel: "What your account lets you do",
+    benefits: [
+      { icon: "lock", label: "Access Purchased Contacts" },
+      { icon: "heart", label: "Save Favorite Workers" },
+      { icon: "history", label: "View Purchase History" },
+      { icon: "settings", label: "Manage Your Account" },
+    ],
+    tagline: ["Trusted Professionals.", "A Better Life"],
+  },
+  tabsLabel: "Sign in or create an account",
+  /** Under the hero. Every claim is true today; see heroTrustItems. */
+  trustLabel: "Why customers trust us",
+  trustFallbackFirst: "Verified Professionals",
   login: {
-    title: "Log in",
-    heading: "Welcome back",
-    text: "Log in to unlock worker contacts and see the ones you already unlocked.",
-    submit: "Log in",
-    forgot: "Forgot your password?",
-    noAccount: "New to Digital Workers?",
-    toSignup: "Create an account",
-    returnNotice: "Log in to continue where you left off.",
+    title: "Sign in",
+    tab: "Sign In",
+    panelTitle: "Welcome Back!",
+    panelHighlight: "Sign in",
+    panelRest: "to access your account",
+    panelText: "Find trusted professionals, manage your purchases and favorites, and more.",
+    heading: "Sign In",
+    text: "Welcome back! Please sign in to continue.",
+    switchPrompt: "Don't have an account?",
+    switchLink: "Create Account",
+    returnNotice: "Sign in to continue where you left off.",
   },
   signup: {
-    title: "Sign up",
-    heading: "Create your account",
-    text: "Browsing is free. An account lets you unlock worker contacts and keep them.",
-    submit: "Create account",
-    terms: "We use your email only for your account and receipts.",
-    haveAccount: "Already have an account?",
-    toLogin: "Log in",
-    checkEmailTitle: "Check your email",
-    checkEmailText: (email: string) =>
-      `If ${email} can be used for a new account, we've sent a link to confirm it. Open the link to finish signing up.`,
-    checkEmailHint: "Didn't get it? Check your spam folder, or try signing up again in a few minutes.",
+    title: "Create account",
+    tab: "Create Account",
+    panelTitle: "Join Digital Workers!",
+    panelHighlight: "Create",
+    panelRest: "your free account",
+    panelText: "Browsing is free. An account lets you unlock worker contacts and keep them.",
+    heading: "Create Account",
+    text: "It takes a minute. We use your email only for your account and receipts.",
+    switchPrompt: "Already have an account?",
+    switchLink: "Sign In",
+    returnNotice: "Create an account to continue where you left off.",
   },
+} as const;
+
+/**
+ * Photo on the /login and /signup hero (spec 0006). Supplied by the project
+ * owner on 2026-12-16 for this page; not a listed worker. Portrait, 1024 x
+ * 1536, so both faces fit between the text and the auth card.
+ */
+export const AUTH_PHOTO: { src: string; alt: string; credit: string } | null = {
+  src: "/images/auth-caregiver-with-toddler.webp",
+  alt: "",
+  credit: "Supplied by the Digital Workers team",
+};
+
+/**
+ * Wording inside Clerk's own sign in and sign up forms (ClerkProvider
+ * `localization`), so it stays with the rest of the UI text.
+ */
+export const CLERK_TEXT = {
+  dividerText: "or continue with",
+  socialButtonsBlockButton: "Continue with {{provider|titleize}}",
+  formFieldInputPlaceholder__emailAddress: "Email address",
+  formFieldInputPlaceholder__password: "Password",
+  formFieldInputPlaceholder__signUpPassword: "Create a password",
+  formFieldInputPlaceholder__firstName: "First name",
+  formFieldInputPlaceholder__lastName: "Last name",
+  formFieldInputPlaceholder__username: "Username",
+  formFieldInputPlaceholder__phoneNumber: "Phone number",
 } as const;
 
 export const ACCOUNT_TEXT = {

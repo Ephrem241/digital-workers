@@ -139,6 +139,12 @@ Each tool has one job. Ask before moving a responsibility to a different tool.
   users are soft deleted (`deleted_at`) so purchase history stays
   ([spec 0004](docs/specs/0004-clerk-auth-r2-media/index.md)).
   Workers have no accounts.
+- **Sign in methods:** email + password and Google, switched on in the Clerk
+  dashboard (no code per provider). `/login` and `/signup` restyle Clerk's
+  `<SignIn>` / `<SignUp>` through `appearance` (`CLERK_AUTH_CARD`, Clerk CSS in
+  the `clerk` layer below utilities); never replace them with custom forms.
+  Reason: Clerk keeps verification, reset and bot checks working
+  ([spec 0006](docs/specs/0006-auth-pages-from-design.md)).
 - **Data:** Supabase Postgres. Categories, workers, prices, purchases and
   payments all live here.
 - **Business rules:** Postgres (RLS policies and functions) and Supabase Edge
@@ -234,6 +240,8 @@ every component state is shown there
 - Headings: Bold or Semibold
 - Body text: Regular
 - Buttons: Semibold
+- Caveat (`font-script`, self-hosted) only for the handwritten tagline on
+  the auth pages; nowhere else ([spec 0006](docs/specs/0006-auth-pages-from-design.md)).
 
 ### Typography Scale
 

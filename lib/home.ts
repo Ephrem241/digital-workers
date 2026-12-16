@@ -2,7 +2,7 @@
  * Pure helpers for the landing page. No Supabase or Next.js imports, so they
  * are unit-tested directly.
  */
-import { HOME_TEXT } from "./constants.ts";
+import { AUTH_TEXT, HOME_TEXT } from "./constants.ts";
 
 /**
  * Trust indicators under the hero search. Every item is true: the first is
@@ -18,6 +18,18 @@ export function heroTrustItems(verifiedCount: number | null, { short = false } =
   }
   const count = short ? t.verifiedCountShort(verifiedCount) : t.verifiedCount(verifiedCount);
   return [count, ...items.slice(1)];
+}
+
+/**
+ * The four trust claims under the /login and /signup hero (spec 0006): the
+ * real verified count when there is one, otherwise "Verified Professionals"
+ * (verification is how every profile is listed), then the hero's factual
+ * statements. Never an invented number.
+ */
+export function authTrustItems(verifiedCount: number | null): readonly string[] {
+  const hero = heroTrustItems(verifiedCount);
+  const first = hero[0] === HOME_TEXT.hero.trust[0] ? AUTH_TEXT.trustFallbackFirst : hero[0];
+  return [first, ...HOME_TEXT.hero.trust];
 }
 
 /**

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HOME_TEXT } from "./constants.ts";
-import { APP_SHELL_MIN_STALE, HOME_WORKERS_CACHE_LIFE, heroTrustItems, starRating } from "./home.ts";
+import { AUTH_TEXT, HOME_TEXT } from "./constants.ts";
+import { APP_SHELL_MIN_STALE, authTrustItems, HOME_WORKERS_CACHE_LIFE, heroTrustItems, starRating } from "./home.ts";
 
 test("hero trust items show the real verified count when there is one", () => {
   const items = heroTrustItems(12);
@@ -45,4 +45,17 @@ test("landing page worker reads stay in the App Shell (no URL data error on /)",
   // The server still refreshes the data every minute.
   assert.equal(HOME_WORKERS_CACHE_LIFE.revalidate, 60);
   assert.ok(HOME_WORKERS_CACHE_LIFE.expire >= HOME_WORKERS_CACHE_LIFE.revalidate);
+});
+
+test("auth trust strip shows the real verified count first", () => {
+  assert.deepEqual(authTrustItems(12), ["12 Verified Professionals", ...HOME_TEXT.hero.trust]);
+});
+
+test("auth trust strip never shows a zero or unknown count", () => {
+  for (const n of [null, 0, -1]) {
+    const items = authTrustItems(n);
+    assert.equal(items.length, 4);
+    assert.equal(items[0], AUTH_TEXT.trustFallbackFirst);
+    assert.ok(items.every((item) => !/\d/.test(item)));
+  }
 });

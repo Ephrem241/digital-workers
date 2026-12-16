@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_AFTER_LOGIN, isGuestOnlyPath, isProtectedPath, safeNextPath, validateFullName } from "./auth.ts";
+import { authPageHref, DEFAULT_AFTER_LOGIN, isGuestOnlyPath, isProtectedPath, safeNextPath, validateFullName } from "./auth.ts";
 
 test("safeNextPath keeps same-site paths with query and hash", () => {
   assert.equal(safeNextPath("/workers/w-1#contact"), "/workers/w-1#contact");
@@ -60,4 +60,17 @@ test("validateFullName: trims, collapses spaces and applies the name limits", ()
   assert.deepEqual(validateFullName({ fullName: undefined }).errors, { fullName: "required" });
   assert.deepEqual(validateFullName({ fullName: "a".repeat(81) }).errors, { fullName: "nameTooLong" });
   assert.deepEqual(validateFullName({ fullName: "a".repeat(80) }).errors, {});
+});
+
+test("authPageHref links the two auth pages and keeps a safe next", () => {
+  assert.equal(authPageHref("login", undefined), "/login");
+  assert.equal(authPageHref("signup", DEFAULT_AFTER_LOGIN), "/signup");
+  assert.equal(authPageHref("signup", "/workers/w-1"), "/signup?next=%2Fworkers%2Fw-1");
+  assert.equal(authPageHref("login", "/browse?category=nannies"), "/login?next=%2Fbrowse%3Fcategory%3Dnannies");
+});
+
+test("authPageHref drops unsafe next values", () => {
+  for (const next of ["https://evil.example", "//evil.example", "/login", "/signup/verify"]) {
+    assert.equal(authPageHref("login", next), "/login");
+  }
 });
