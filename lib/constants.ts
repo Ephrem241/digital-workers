@@ -71,6 +71,10 @@ export const ROUTES = {
   accountPurchase: (id: string) => `/account/purchases/${encodeURIComponent(id)}`,
   accountContacts: "/account/contacts",
   accountFavorites: "/account/favorites",
+  /** Pay to unlock one worker's contact. */
+  checkout: (workerId: string) => `/account/checkout/${encodeURIComponent(workerId)}`,
+  /** What happened to one payment. */
+  checkoutResult: (paymentId: string) => `/account/checkout/result/${encodeURIComponent(paymentId)}`,
   accountProfile: "/account/profile",
   /** A page of an account list, for example the purchase history. */
   accountPage: (path: string, page: number) => (page > 1 ? `${path}?page=${page}` : path),
@@ -407,42 +411,10 @@ export const PROFILE_TEXT = {
     pending: "Checking…",
     loginFirst: "You'll be asked to log in or create an account first.",
     unavailableTitle: "Payments are not available yet",
-    unavailableText:
-      "You can browse profiles for free. Unlocking a contact will open once payments are available.",
     accountsUnavailable: "Accounts and unlocking are not available yet. You can keep browsing for free.",
     unlockedLabel: "Unlocked",
     unlockedText: "You unlocked this contact. It stays in your account.",
     call: (phone: string) => `Call ${phone}`,
-    results: {
-      "payments-unavailable": {
-        title: "Payments are not available yet",
-        text: "You have not been charged. Unlocking will open once payments are available.",
-      },
-      "already-unlocked": {
-        title: "You already unlocked this contact",
-        text: "Loading the phone number…",
-      },
-      "not-available": {
-        title: "This contact can't be unlocked",
-        text: "This profile is no longer available for unlocking.",
-      },
-      "rate-limited": {
-        title: "Too many attempts",
-        text: "Please wait a while and try again.",
-      },
-      "account-disabled": {
-        title: "Your account can't unlock contacts",
-        text: "An administrator has disabled new unlocks on this account. Contacts you already unlocked stay in your account.",
-      },
-      demo: {
-        title: "This is a demo profile",
-        text: "Demo contacts can't be unlocked. Payments are not available yet either.",
-      },
-      error: {
-        title: "Something went wrong",
-        text: "Please try again in a moment. You have not been charged.",
-      },
-    },
     access: {
       missing: {
         title: "Phone number unavailable",
@@ -1066,6 +1038,18 @@ export const ADMIN_TEXT = {
     deletedWorker: "Deleted worker",
     view: (worker: string, amount: string) => `View payment: ${worker}, ${amount}`,
     reference: (provider: string, ref: string) => `${provider} · ${ref}`,
+    needsReview: "Needs review",
+    received: "Amount received",
+    /** Why a verified payment needs an admin (payments.issue, migration 0013). */
+    issues: {
+      amount_mismatch: "The amount received is not the price. No contact was unlocked. Return the money to the customer.",
+      currency_mismatch: "The payment was not in ETB. No contact was unlocked. Return the money to the customer.",
+      mode_mismatch: "The provider reported a different mode (test or live) from this payment. No contact was unlocked.",
+      transaction_reused: "The provider's transaction was already used by another payment. No contact was unlocked.",
+      duplicate_payment: "The customer had already unlocked this contact, so this second payment should be refunded.",
+      recipient_missing: "The customer or the worker was deleted before the payment finished. Refund the customer.",
+    } as Record<string, string>,
+    issueUnknown: "This payment needs to be checked.",
     access: {
       unlocked: "Contact unlocked",
       revoked: "Access removed",
@@ -1288,5 +1272,101 @@ export const PAGES_TEXT = {
         ],
       },
     ] satisfies readonly PageSection[],
+  },
+} as const;
+
+/** Checkout and the payment result page (spec 0009). Every claim is true today. */
+export const CHECKOUT_TEXT = {
+  metaTitle: "Secure Payment",
+  title: "Secure Payment",
+  intro: "Complete your payment to unlock this professional's contact information.",
+  introUnavailable: "Review the contact and its price.",
+  loading: "Loading checkout",
+  stepsLabel: "Checkout progress",
+  steps: { summary: "Order Summary", method: "Payment Method", confirmation: "Confirmation" },
+  stepDone: "Completed:",
+  workerLabel: "Selected worker",
+  fee: "Contact Unlock Fee",
+  location: "Location",
+  experience: "Experience",
+  methodTitle: "Select Payment Method",
+  unavailableTitle: "Payments are not available yet",
+  unavailableText: "You have not been charged. Unlocking will open once payments are available.",
+  howTitle: "How payment works",
+  how: [
+    "Choose how you want to pay.",
+    "Pay on the payment provider's own page.",
+    "Come back here to see the phone number once the payment is confirmed.",
+  ],
+  protectedTitle: "How your payment is protected",
+  protectedText: "We confirm every payment with the provider before showing the number.",
+  orderTitle: "Order Summary",
+  total: "Total Amount",
+  pay: "Pay Now",
+  payUnavailable: "You can't pay yet. Payments are not available yet.",
+  disabledTitle: "Your account can't unlock contacts",
+  disabledText:
+    "An administrator has disabled new unlocks on this account. Contacts you already unlocked stay in your account.",
+  payDisabled: "New unlocks are disabled on this account.",
+  factsLabel: "About unlocking a contact",
+  facts: [
+    "Pay once per contact",
+    "Encrypted connection",
+    "Stays in your account",
+    "Number shown only after confirmed payment",
+  ],
+  backToProfile: "Back to profile",
+  alreadyTitle: "You already unlocked this contact",
+  alreadyText: "There is nothing to pay. The phone number is in My Contacts.",
+  openContacts: "View My Contacts",
+  inProgressTitle: "You already have a payment in progress",
+  inProgressText: "Please don't pay again. Check what happened to it first.",
+  checkPayment: "Check Payment",
+  notAvailableTitle: "This contact can't be unlocked",
+  notAvailableText: "This profile is no longer available for unlocking.",
+  browse: "Browse Workers",
+  errorTitle: "We couldn't load this checkout",
+  errorText: "You have not been charged. Please try again in a moment.",
+  result: {
+    metaTitle: "Payment status",
+    loading: "Loading payment",
+    reference: "Transaction Reference",
+    referenceHint: "Keep this reference for your records.",
+    copyReference: "Copy reference",
+    copied: "Reference copied",
+    amount: "Amount",
+    phone: "Phone Number",
+    call: "Call Now",
+    checkAgain: "Check Again",
+    checking: "Checking…",
+    tryAgain: "Try Again",
+    contactUs: "Contact Us",
+    history: "Purchase History",
+    states: {
+      pending: {
+        title: "Confirming your payment",
+        text: "This can take a few minutes. Please don't pay again. You can leave this page and come back from your purchase history.",
+      },
+      paid: {
+        title: "Payment Successful!",
+        text: "You can now access the worker's contact information.",
+      },
+      failed: {
+        title: "Payment failed",
+        text: "The payment did not go through, so the contact is still locked. You can try again.",
+      },
+      cancelled: {
+        title: "Payment cancelled",
+        text: "The payment was cancelled, so the contact is still locked. You can try again.",
+      },
+      review: {
+        title: "We're checking this payment",
+        text: "Something about this payment needs to be checked by our team. Please don't pay again. Contact us and quote the reference below.",
+      },
+      refunded: {
+        title: "Payment refunded",
+        text: "This payment was refunded.",
+      },
+    },
   },
 } as const;

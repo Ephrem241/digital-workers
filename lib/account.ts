@@ -55,7 +55,14 @@ export type PurchaseRecord = {
 };
 
 /** One purchase on its detail page: the record plus whether access is still held. */
-export type PurchaseDetail = PurchaseRecord & { currency: string; hasContact: boolean };
+export type PurchaseDetail = PurchaseRecord & {
+  currency: string;
+  hasContact: boolean;
+  /** The payment did not match, or did not give access; an admin has to look at it. */
+  needsReview: boolean;
+  /** The worker's location, or null when the worker has been deleted. */
+  location: string | null;
+};
 
 /** A worker the customer saved. Public data only, never a phone number. */
 export type SavedWorker = {
@@ -118,7 +125,11 @@ export type PurchaseListRow = {
 };
 
 /** Row returned by the `get_my_purchase` RPC. */
-export type PurchaseDetailRow = Omit<PurchaseListRow, "total_count"> & { has_contact: boolean };
+export type PurchaseDetailRow = Omit<PurchaseListRow, "total_count"> & {
+  has_contact: boolean;
+  needs_review: boolean;
+  location: string | null;
+};
 
 /** Row returned by the `list_my_saved_workers` RPC. */
 export type SavedWorkerRow = {
@@ -233,7 +244,13 @@ export function purchaseFromRow(row: PurchaseListRow): PurchaseRecord | null {
 export function purchaseDetailFromRow(row: PurchaseDetailRow): PurchaseDetail | null {
   const record = purchaseFromRow({ ...row, total_count: 1 });
   if (!record) return null;
-  return { ...record, currency: row.currency, hasContact: row.has_contact === true };
+  return {
+    ...record,
+    currency: row.currency,
+    hasContact: row.has_contact === true,
+    needsReview: row.needs_review === true,
+    location: row.location ?? null,
+  };
 }
 
 /** Map a `list_my_saved_workers` row. */

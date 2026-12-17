@@ -34,6 +34,7 @@ import {
   type AdminPaymentDetailRow,
   type AdminPaymentListItem,
   type AdminPaymentListRow,
+  type PaymentIssueRow,
 } from "@/lib/admin-payments";
 import type { PaymentStatus } from "@/lib/account";
 import { ROUTES } from "@/lib/constants";
@@ -213,7 +214,25 @@ export async function listAdminPayments(params: {
     p_offset: pageOffset(params.page, ADMIN_PAGE_SIZE),
   });
   if (error) return null;
-  return toPage(data as AdminPaymentListRow[] | null, params.page, paymentListItemFromRow, ADMIN_PAGE_SIZE);
+  const rows = (data ?? []) as AdminPaymentListRow[];
+  if (rows.length === 0) return toPage(rows, params.page, (row) => paymentListItemFromRow(row), ADMIN_PAGE_SIZE);
+
+  // Payments on this page that need an admin. A failed read fails the page:
+  // a missing "Needs review" would look like everything is fine.
+  const review = await supabase
+    .from("payments")
+    .select("id, issue, received_santim")
+    .in("id", rows.map((r) => r.payment_id))
+    .not("issue", "is", null)
+    .neq("status", "refunded");
+  if (review.error) return null;
+  const issues = new Map((review.data as PaymentIssueRow[]).map((r) => [r.id, r.issue]));
+  return toPage(
+    rows,
+    params.page,
+    (row) => paymentListItemFromRow(row, issues.get(row.payment_id) ?? null),
+    ADMIN_PAGE_SIZE,
+  );
 }
 
 /** One payment with its customer, worker, purchase and refund. null if there is none. */
@@ -223,5 +242,11 @@ export async function getAdminPayment(id: string): Promise<AdminPaymentDetail | 
   if (error) return "error";
   const row = (data as AdminPaymentDetailRow[] | null)?.[0];
   if (!row) return null;
-  return paymentDetailFromRow(row) ?? "error";
+  const review = await supabase
+    .from("payments")
+    .select("id, issue, received_santim")
+    .eq("id", id)
+    .maybeSingle<PaymentIssueRow>();
+  if (review.error) return "error";
+  return paymentDetailFromRow(row, review.data) ?? "error";
 }

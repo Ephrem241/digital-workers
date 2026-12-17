@@ -124,10 +124,12 @@ test("contactFromRow: a hidden worker shows no photo, a bad key is dropped", () 
 test("purchaseDetailFromRow: adds currency and access, drops bad rows", () => {
   const base = { ...purchaseRow } as Partial<PurchaseListRow>;
   delete base.total_count;
-  const d = purchaseDetailFromRow({ ...(base as PurchaseListRow), has_contact: true });
+  const d = purchaseDetailFromRow({ ...(base as PurchaseListRow), has_contact: true, needs_review: false, location: "Adama" });
   assert.equal(d?.hasContact, true);
   assert.equal(d?.currency, "ETB");
-  assert.equal(purchaseDetailFromRow({ ...(base as PurchaseListRow), status: "weird", has_contact: true }), null);
+  assert.equal(d?.needsReview, false);
+  assert.equal(d?.location, "Adama");
+  assert.equal(purchaseDetailFromRow({ ...(base as PurchaseListRow), status: "weird", has_contact: true, needs_review: false, location: null }), null);
 });
 
 test("savedWorkerFromRow: public fields only, verified flag", () => {

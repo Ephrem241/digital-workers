@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Ban, CircleCheck, CircleX, Clock, Eye, EyeOff, Undo2 } from "lucide-react";
+import { Ban, CircleCheck, CircleX, Clock, Eye, EyeOff, TriangleAlert, Undo2 } from "lucide-react";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { ADMIN_TEXT } from "@/lib/constants";
 import type { VerificationStatus } from "@/types";
@@ -53,6 +53,15 @@ const PAYMENT: Record<string, { tone: BadgeTone; icon: ReactNode }> = {
   cancelled: { tone: "neutral", icon: <Ban /> },
   refunded: { tone: "info", icon: <Undo2 /> },
 };
+
+/** A verified payment an admin has to look at (payments.issue). */
+export function NeedsReviewBadge() {
+  return (
+    <Badge tone="warning" icon={<TriangleAlert />}>
+      {ADMIN_TEXT.payments.needsReview}
+    </Badge>
+  );
+}
 
 export function PaymentBadge({ status }: { status: string }) {
   const style = PAYMENT[status] ?? { tone: "neutral" as const, icon: <Clock /> };

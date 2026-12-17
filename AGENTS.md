@@ -439,7 +439,16 @@ The contact unlocking process must follow this sequence:
 
 Do not implement fake payment success states. Until a payment provider is
 integrated, "Unlock Contact" leads to a clear "Payments are not available
-yet" state, not a simulated success.
+yet" state on the checkout page, not a simulated success.
+
+- A provider integration turns money into access only through
+  `record_verified_payment` (service role), after the provider's verify API
+  confirmed the payment. Reason: one place checks the amount, currency, mode
+  and duplicates ([spec 0009](docs/specs/0009-checkout-page.md)).
+- The methods offered at checkout come from `payment_providers`; enable a row
+  only after real test payments pass. Reason: the website and the mobile app
+  never offer a method that does not work
+  ([spec 0009](docs/specs/0009-checkout-page.md)).
 
 ## 8. Architecture
 

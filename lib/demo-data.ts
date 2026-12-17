@@ -9,6 +9,8 @@
  *   without a database). With Supabase configured, pages show real workers.
  * - Testimonials: still demo in development until real, permitted quotes exist.
  */
+import type { PurchaseDetail } from "./account.ts";
+import type { Checkout, CheckoutWorker, PaymentMethod } from "./checkout.ts";
 import type { Availability, Testimonial, WorkerProfile, WorkerSummary } from "@/types";
 
 /** Demo content is allowed in development and tests, never in production. */
@@ -359,3 +361,69 @@ export const DEMO_SHOWCASE = {
   buttons: { getStarted: "Get Started", search: "Search", unlock: "Unlock Contact", learnMore: "Learn More" },
   iconButtons: { next: "Next", save: "Save worker", share: "Share", add: "Add" },
 } as const;
+
+const DEMO_CHECKOUT_WORKER: CheckoutWorker = {
+  id: "demo-selam-a",
+  displayName: "Selam A. (demo)",
+  profession: "Houseworker",
+  location: "Addis Ababa",
+  yearsExperience: 4,
+  photo: null,
+  verified: true,
+};
+
+const demoPayment = (status: PurchaseDetail["status"], extra: Partial<PurchaseDetail> = {}): PurchaseDetail => ({
+  paymentId: "demo-payment",
+  createdAt: "2026-12-01T09:00:00Z",
+  amountSantim: 5000,
+  currency: "ETB",
+  status,
+  reference: "DW-DEMO-REFERENCE",
+  hasContact: false,
+  needsReview: false,
+  location: DEMO_CHECKOUT_WORKER.location,
+  worker: {
+    id: DEMO_CHECKOUT_WORKER.id,
+    displayName: DEMO_CHECKOUT_WORKER.displayName,
+    profession: DEMO_CHECKOUT_WORKER.profession,
+    isListed: true,
+    photo: null,
+    verified: true,
+  },
+  ...extra,
+});
+
+/**
+ * Checkout states for /design-system only (development). The methods are
+ * invented placeholders: no payment provider is integrated.
+ */
+export const DEMO_CHECKOUT: {
+  methods: readonly PaymentMethod[];
+  checkouts: readonly { label: string; checkout: Checkout }[];
+  results: readonly { label: string; purchase: PurchaseDetail }[];
+} = {
+  methods: [
+    { code: "demo_a", name: "Demo wallet", description: "Placeholder method, not a real provider" },
+    { code: "demo_b", name: "Demo bank", description: "Placeholder method, not a real provider" },
+  ],
+  checkouts: [
+    { label: "no provider (today)", checkout: { kind: "payments-unavailable", worker: DEMO_CHECKOUT_WORKER, priceSantim: 5000 } },
+    { label: "methods enabled", checkout: { kind: "ready", worker: DEMO_CHECKOUT_WORKER, priceSantim: 5000 } },
+    { label: "account disabled", checkout: { kind: "account-disabled", worker: DEMO_CHECKOUT_WORKER, priceSantim: 5000 } },
+    { label: "already unlocked", checkout: { kind: "already-unlocked", worker: DEMO_CHECKOUT_WORKER } },
+    {
+      label: "payment in progress",
+      checkout: { kind: "payment-in-progress", worker: DEMO_CHECKOUT_WORKER, paymentId: "demo-payment" },
+    },
+    { label: "not available", checkout: { kind: "not-available" } },
+    { label: "error", checkout: { kind: "error" } },
+  ],
+  results: [
+    { label: "pending", purchase: demoPayment("pending") },
+    { label: "paid", purchase: demoPayment("succeeded", { hasContact: true }) },
+    { label: "failed", purchase: demoPayment("failed") },
+    { label: "cancelled", purchase: demoPayment("cancelled") },
+    { label: "needs review", purchase: demoPayment("failed", { needsReview: true }) },
+    { label: "refunded", purchase: demoPayment("refunded") },
+  ],
+};
