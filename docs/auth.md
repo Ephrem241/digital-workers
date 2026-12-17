@@ -2,8 +2,9 @@
 
 Customers and admins sign in with **Clerk**, which Supabase trusts as a third
 party auth provider ([spec 0004](specs/0004-clerk-auth-r2-media/index.md)).
-Workers have no accounts. Admins are users whose `profiles.role` is `admin`
-in Postgres; the role never comes from Clerk.
+Workers have no accounts. Admins are users whose `profiles.role` is
+`super_admin`, `admin` or `finance_admin` in Postgres; the role never comes
+from Clerk. What each role may do is in `docs/admin.md`.
 
 ## Setup
 
@@ -36,11 +37,14 @@ There is no UI for this on purpose. The person signs up first; then, in the
 SQL editor as the project owner:
 
 ```sql
-update public.profiles set role = 'admin'
+-- 'super_admin', 'admin' or 'finance_admin'; 'customer' takes the role away
+update public.profiles set role = 'super_admin'
 where email = 'person@example.com' and deleted_at is null;
 ```
 
-Customers cannot change their own role: they only have `UPDATE` privilege on
+The change is recorded in the audit log, with "System" as the actor.
+
+Customers and admins cannot change their own role: they only have `UPDATE` privilege on
 `profiles.full_name`, and nothing from Clerk or the browser sets the role.
 
 ## How it fits together

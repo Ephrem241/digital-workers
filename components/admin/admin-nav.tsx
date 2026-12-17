@@ -1,59 +1,23 @@
-"use client";
-
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { FolderOpen, LayoutDashboard, Receipt, UserRound, UsersRound } from "lucide-react";
+import { ChartColumn, CreditCard, LayoutGrid, ScrollText, Settings, UserRound, UsersRound } from "lucide-react";
+import type { ShellNavItem } from "@/components/shell/shell-nav";
+import { can, type AdminAccess } from "@/lib/admin-access";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
-import { cn } from "@/lib/utils";
-
-const SECTIONS = [
-  { key: "overview", href: ROUTES.admin, icon: LayoutDashboard },
-  { key: "workers", href: ROUTES.adminWorkers, icon: UsersRound },
-  { key: "categories", href: ROUTES.adminCategories, icon: FolderOpen },
-  { key: "customers", href: ROUTES.adminCustomers, icon: UserRound },
-  { key: "payments", href: ROUTES.adminPayments, icon: Receipt },
-] as const;
-
-function isCurrent(pathname: string, href: string): boolean {
-  if (href === ROUTES.admin) return pathname === href;
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
 
 /**
- * Marks the current section. Reads the URL, so render it inside <Suspense>
- * with <AdminNavLinks pathname={null} /> as the fallback.
+ * The admin sections this role may use. Hiding one is only tidiness: the
+ * page and the database check the permission again. Reports and Settings do
+ * not exist yet, so they are plain text, not links (spec 0010).
  */
-export function AdminNav() {
-  return <AdminNavLinks pathname={usePathname()} />;
-}
-
-/** Tabs between admin sections. Plain links; scrolls sideways on narrow screens. */
-export function AdminNavLinks({ pathname }: { pathname: string | null }) {
+export function adminNavItems(access: Pick<AdminAccess, "permissions">): ShellNavItem[] {
   const t = ADMIN_TEXT.nav;
-  return (
-    <nav aria-label={t.label} className="border-b border-border">
-      <ul className="-mb-px flex gap-1 overflow-x-auto">
-        {SECTIONS.map(({ key, href, icon: Icon }) => {
-          const active = pathname !== null && isCurrent(pathname, href);
-          return (
-            <li key={key}>
-              <Link
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "inline-flex min-h-11 items-center gap-2 border-b-2 px-3 py-2 text-small font-semibold whitespace-nowrap transition-colors sm:px-4",
-                  active
-                    ? "border-green text-navy"
-                    : "border-transparent text-muted hover:border-border hover:text-navy",
-                )}
-              >
-                <Icon aria-hidden="true" className={cn("size-4", active && "text-green")} />
-                {t[key]}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
-  );
+  const items: (ShellNavItem | false)[] = [
+    { href: ROUTES.admin, label: t.dashboard, icon: <LayoutGrid />, exact: true },
+    can(access, "workers") && { href: ROUTES.adminWorkers, also: ROUTES.adminCategories, label: t.workers, icon: <UsersRound /> },
+    can(access, "customers") && { href: ROUTES.adminCustomers, label: t.customers, icon: <UserRound /> },
+    can(access, "finance") && { href: ROUTES.adminPayments, label: t.transactions, icon: <CreditCard /> },
+    can(access, "finance") && { label: t.reports, note: t.comingSoon, icon: <ChartColumn /> },
+    can(access, "roles") && { label: t.settings, note: t.comingSoon, icon: <Settings /> },
+    { href: ROUTES.adminAuditLog, label: t.auditLog, icon: <ScrollText /> },
+  ];
+  return items.filter((i) => i !== false);
 }

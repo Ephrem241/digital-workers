@@ -1,7 +1,9 @@
-import { AccountSidebar } from "@/components/account/account-sidebar";
+import { ACCOUNT_NAV_ITEMS } from "@/components/account/account-nav";
 import { AccountTopbar } from "@/components/account/account-topbar";
+import { ShellNav } from "@/components/shell/shell-nav";
+import { ShellSidebar } from "@/components/shell/shell-sidebar";
 import { isClerkConfigured } from "@/lib/clerk";
-import { NAV_TEXT } from "@/lib/constants";
+import { ACCOUNT_TEXT, NAV_TEXT } from "@/lib/constants";
 
 /**
  * Shell for every account page (spec 0007): the navy sidebar from lg up, a
@@ -18,7 +20,7 @@ export default function AccountLayout({ children }: LayoutProps<"/account">) {
       >
         {NAV_TEXT.skipToContent}
       </a>
-      <AccountSidebar canSignOut={canSignOut} />
+      <ShellSidebar label={ACCOUNT_TEXT.nav.label} nav={<ShellNav items={ACCOUNT_NAV_ITEMS} />} canSignOut={canSignOut} />
       <div className="flex min-w-0 flex-1 flex-col">
         <AccountTopbar canSignOut={canSignOut} />
         <main id="main" className="flex-1 px-4 pt-2 pb-16 md:px-6 lg:px-10 lg:pb-12">

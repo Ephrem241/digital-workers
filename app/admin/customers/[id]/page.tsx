@@ -9,10 +9,11 @@ import { AccountStatusBadge } from "@/components/admin/status-badges";
 import { Card } from "@/components/ui/card";
 import { Pagination } from "@/components/ui/pagination";
 import { formatAccountDate, pageFromParam } from "@/lib/account";
+import { can } from "@/lib/admin-access";
 import { customerDisplayName, isCustomerId } from "@/lib/admin-customers";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
 import { formatEtb } from "@/lib/pricing";
-import { getAdminCustomer, listAdminCustomerPayments } from "@/lib/services/admin";
+import { getAdminCustomer, listAdminCustomerPayments, requireAdmin } from "@/lib/services/admin";
 
 export const metadata: Metadata = { title: ADMIN_TEXT.customers.detailTitle };
 
@@ -38,9 +39,15 @@ async function CustomerContent({ id, page }: { id: string; page: number }) {
   // Profile ids are UUIDs, like worker ids.
   if (!isCustomerId(id)) notFound();
 
-  const [customer, payments] = await Promise.all([getAdminCustomer(id), listAdminCustomerPayments(id, page)]);
+  // Payments need the finance permission; the Admin role sees the rest.
+  const { access } = await requireAdmin(ROUTES.adminCustomer(id), "customers");
+  const showMoney = can(access, "finance");
+  const [customer, payments] = await Promise.all([
+    getAdminCustomer(id),
+    showMoney ? listAdminCustomerPayments(id, page) : null,
+  ]);
   if (customer === null) notFound();
-  if (customer === "error" || !payments) {
+  if (customer === "error" || (showMoney && !payments)) {
     return <ListError title={ADMIN_TEXT.errors.loadTitle} text={ADMIN_TEXT.errors.loadText} />;
   }
 
@@ -49,7 +56,7 @@ async function CustomerContent({ id, page }: { id: string; page: number }) {
   const stats = [
     { label: t.stats.unlocks, value: customer.purchaseCount.toLocaleString("en-US") },
     { label: t.stats.payments, value: customer.paymentCount.toLocaleString("en-US") },
-    { label: t.stats.paid, value: formatEtb(customer.paidSantim) },
+    ...(customer.paidSantim === null ? [] : [{ label: t.stats.paid, value: formatEtb(customer.paidSantim) }]),
   ];
 
   return (
@@ -90,6 +97,7 @@ async function CustomerContent({ id, page }: { id: string; page: number }) {
             </dl>
           </Card>
 
+          {payments && (
           <Card className="flex flex-col gap-4" role="region" aria-labelledby="payments-title">
             <h2 id="payments-title" className="text-h4">
               {t.payments.title}
@@ -107,6 +115,7 @@ async function CustomerContent({ id, page }: { id: string; page: number }) {
               </>
             )}
           </Card>
+          )}
         </div>
 
         <CustomerAccessForm

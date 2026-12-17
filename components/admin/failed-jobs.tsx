@@ -4,9 +4,9 @@ import { ADMIN_TEXT } from "@/lib/constants";
 import type { FailedJob } from "@/lib/services/admin";
 
 /** Background jobs that stopped retrying. Nothing is shown when there are none. */
-export function FailedJobs({ jobs }: { jobs: FailedJob[] }) {
+export function FailedJobs({ jobs }: { jobs: readonly FailedJob[] }) {
   if (jobs.length === 0) return null;
-  const t = ADMIN_TEXT.overview.failedJobs;
+  const t = ADMIN_TEXT.dashboard.failedJobs;
   return (
     <section aria-labelledby="failed-jobs-title" className="flex flex-col gap-3">
       <FormAlert tone="error" title={t.title}>

@@ -45,6 +45,13 @@ beyond what Vercel and Supabase provide.
   Phone numbers, purchases, payment status and anything specific to one
   customer are never cached. The database reads them live and enforces who
   may see them.
+- **The audit log is a Postgres table** (`private.audit_events`, migration
+  0014), written by triggers in the same transaction as the change. Cost: one
+  small extra row per important change. Counts stop at 10,000 rows so the
+  Audit Logs page stays quick as it grows.
+- **Dashboard figures are computed live** by `admin_dashboard`, with indexes
+  on `payments (succeeded_at)` and `contact_purchases (created_at)`. Summary
+  tables can come later, if the page is measured to be slow.
 - **Images go through our own loader, not Vercel's optimiser.** Vercel's
   Hobby quota returned 402 (commit 51e60e9). `lib/media-loader.ts` asks
   Cloudflare to resize worker photos when `NEXT_PUBLIC_MEDIA_RESIZE=on`
@@ -65,3 +72,4 @@ beyond what Vercel and Supabase provide.
 |---|---|---|---|
 | 2026-12-06 | Turned off Vercel image optimisation | The Hobby plan's optimisation quota returned 402 | None. Photos are served at their original size |
 | 2026-12-15 | Clerk replaces Supabase Auth; Cloudflare R2 and image resizing replace Supabase Storage; outbox and cron added | Spec 0004 | See the table above |
+| 2026-12-17 | Audit log table (`private.audit_events`) and live dashboard figures in Postgres; charts are our own SVG | [Spec 0010](specs/0010-admin-dashboard-from-design.md) | None. No new service or package |

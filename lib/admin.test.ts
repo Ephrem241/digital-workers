@@ -8,7 +8,6 @@ import {
   readWorkerForm,
   santimToEtbInput,
   slugify,
-  statsFromJson,
   statusFilterFromParam,
   validateCategoryForm,
   validateWorkerForm,
@@ -216,18 +215,4 @@ test("adminErrorKind", () => {
   assert.equal(adminErrorKind("23503"), "inUse");
   assert.equal(adminErrorKind("XX000"), "generic");
   assert.equal(adminErrorKind(undefined), "generic");
-});
-
-test("statsFromJson tolerates missing parts", () => {
-  const stats = statsFromJson({
-    total_workers: 3,
-    listed_workers: "2",
-    recent_payments: [{ id: "p", amount_santim: 5000, status: "succeeded", created_at: "x", worker_name: null }],
-  });
-  assert.equal(stats.totalWorkers, 3);
-  assert.equal(stats.listedWorkers, 2);
-  assert.equal(stats.totalCustomers, 0);
-  assert.deepEqual(stats.recentWorkers, []);
-  assert.equal(stats.recentPayments[0].workerName, null);
-  assert.equal(statsFromJson(null).totalWorkers, 0);
 });

@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import { Logo } from "@/components/layout/logo";
+import { ShellDrawer } from "@/components/shell/shell-drawer";
 import { greetingName, shortName } from "@/lib/account";
-import { ROUTES } from "@/lib/constants";
+import { ACCOUNT_TEXT, ROUTES } from "@/lib/constants";
 import { getCurrentUser } from "@/lib/services/auth";
 import { initials } from "@/lib/worker-profile";
-import { AccountDrawer } from "./account-drawer";
+import { ACCOUNT_NAV_ITEMS } from "./account-nav";
 import { AccountUserMenu } from "./account-user-menu";
 
 /**
@@ -16,7 +17,13 @@ export function AccountTopbar({ canSignOut }: { canSignOut: boolean }) {
   return (
     <div className="flex min-h-18 items-center justify-between gap-3 px-4 pt-4 md:px-6 lg:justify-end lg:px-10 lg:pt-6">
       <div className="flex items-center gap-3 lg:hidden">
-        <AccountDrawer canSignOut={canSignOut} />
+        <ShellDrawer
+          label={ACCOUNT_TEXT.nav.label}
+          menuLabel={ACCOUNT_TEXT.nav.menu}
+          closeLabel={ACCOUNT_TEXT.nav.closeMenu}
+          items={ACCOUNT_NAV_ITEMS}
+          canSignOut={canSignOut}
+        />
         <Logo href={ROUTES.home} />
       </div>
       <Suspense fallback={<UserMenuSkeleton />}>
@@ -40,7 +47,7 @@ async function UserMenu({ canSignOut }: { canSignOut: boolean }) {
   );
 }
 
-function UserMenuSkeleton() {
+export function UserMenuSkeleton() {
   return (
     <div aria-hidden="true" className="flex items-center gap-3">
       <span className="size-11 animate-pulse rounded-full bg-surface-muted motion-reduce:animate-none" />

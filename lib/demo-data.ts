@@ -9,6 +9,9 @@
  *   without a database). With Supabase configured, pages show real workers.
  * - Testimonials: still demo in development until real, permitted quotes exist.
  */
+import type { AdminPermission } from "./admin-access.ts";
+import type { ActivityEvent } from "./admin-activity.ts";
+import { addDays, daysInPeriod, type AdminDashboard, type Figure, type Period } from "./admin-dashboard.ts";
 import type { PurchaseDetail } from "./account.ts";
 import type { Checkout, CheckoutWorker, PaymentMethod } from "./checkout.ts";
 import type { Availability, Testimonial, WorkerProfile, WorkerSummary } from "@/types";
@@ -427,3 +430,107 @@ export const DEMO_CHECKOUT: {
     { label: "refunded", purchase: demoPayment("refunded") },
   ],
 };
+
+/* Admin dashboard preview, /design-system/admin only (development, spec 0010). Every figure is invented. */
+
+/** Demo figures for a period, with the sections a role may not see left out, as the database does. */
+export function demoAdminDashboard(
+  period: Period,
+  permissions: readonly AdminPermission[],
+  empty: boolean,
+  now: Date,
+): AdminDashboard {
+  const has = (p: AdminPermission) => permissions.includes(p);
+  const step = { day: 1, week: 7, month: 30, year: 365 }[period.view];
+  const count = Math.ceil(daysInPeriod(period.from, period.to) / step);
+  // A fixed wave that grows, so screenshots of the same period always match.
+  const wave = (i: number, scale: number) =>
+    empty ? 0 : Math.round(scale * step * (0.35 + (0.5 * i) / Math.max(1, count - 1) + 0.15 * Math.sin(i * 1.7)));
+  const series = Array.from({ length: count }, (_, i) => ({
+    date: addDays(period.from, i * step),
+    ...(has("workers") && { workers: wave(i, 4) }),
+    ...(has("customers") && { customers: wave(i, 30) }),
+    ...((has("customers") || has("finance")) && { purchases: wave(i, 12) }),
+    ...(has("finance") && { revenue: wave(i, 12) * 5000 }),
+  }));
+  const figure = (total: number, current: number, previous: number): Figure =>
+    empty ? { total: 0, current: 0, previous: 0 } : { total, current, previous };
+  const ago = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
+  return {
+    workers: has("workers")
+      ? { ...figure(1248, 112, 100), verified: empty ? 0 : 1072, pending: empty ? 0 : 148, suspended: empty ? 0 : 21 }
+      : null,
+    customers: has("customers") ? figure(24_560, 1150, 1000) : null,
+    purchases: has("customers") || has("finance") ? figure(24_900, 480, 500) : null,
+    revenue: has("finance") ? figure(124_500_000, 2_400_000, 2_000_000) : null,
+    recentWorkers: has("workers")
+      ? empty
+        ? []
+        : [
+            { id: "demo-1", displayName: "Selam A. (demo)", profession: "Houseworker", photoKey: "/images/demo/worker-selam-a.jpg", isListed: true, verificationStatus: "verified" },
+            { id: "demo-2", displayName: "Abebe K. (demo)", profession: "Delivery Worker", photoKey: null, isListed: false, verificationStatus: "pending" },
+            { id: "demo-3", displayName: "Fitsum G. (demo)", profession: "Chef", photoKey: null, isListed: false, verificationStatus: "suspended" },
+          ]
+      : null,
+    sales: has("finance")
+      ? empty
+        ? []
+        : [
+            { category: "Houseworkers", amountSantim: 1_008_000 },
+            { category: "Delivery Workers", amountSantim: 816_000 },
+            { category: "Chefs", amountSantim: 336_000 },
+            { category: "Drivers", amountSantim: 160_000 },
+            { category: null, amountSantim: 80_000 },
+          ]
+      : null,
+    transactions: has("finance")
+      ? empty
+        ? []
+        : (["succeeded", "succeeded", "pending", "failed", "refunded"] as const).map((status, i) => ({
+            id: `demo-${i}`,
+            amountSantim: 5000,
+            status,
+            needsReview: status === "failed",
+            createdAt: ago(i),
+            workerName: i === 4 ? null : "Selam A. (demo)",
+            customerName: "Demo Customer",
+          }))
+      : null,
+    needsReview: has("finance") && !empty ? 1 : 0,
+    series,
+  };
+}
+
+/** One demo event per common kind, newest first. */
+export function demoAdminActivity(now: Date): ActivityEvent[] {
+  const worker = { id: "demo-3", name: "Fitsum G. (demo)", profession: "Chef", photoKey: null };
+  const selam = { id: "demo-1", name: "Selam A. (demo)", profession: "Houseworker", photoKey: "/images/demo/worker-selam-a.jpg" };
+  const customer = { id: "demo-customer", name: "Demo Customer" };
+  const admin = { name: "Demo Admin", role: "super_admin" };
+  const base = {
+    actor: null, worker: null, profile: null, paymentId: null, amountSantim: null, category: null, changed: [],
+    oldStatus: null, status: null, oldPriceSantim: null, priceSantim: null, oldRole: null, role: null,
+    issue: null, revokedAccess: false, testMode: false, backfilled: false,
+  };
+  const events: (Partial<ActivityEvent> & Pick<ActivityEvent, "area" | "kind">)[] = [
+    { area: "worker", kind: "worker_verified", worker, actor: admin, changed: ["status"], oldStatus: "pending", status: "verified" },
+    { area: "purchase", kind: "contact_purchased", worker: selam, profile: customer, paymentId: "demo-0", amountSantim: 5000 },
+    { area: "customer", kind: "customer_registered", profile: customer, actor: { name: "Demo Customer", role: "customer" } },
+    { area: "finance", kind: "payment_confirmed", worker: selam, profile: customer, paymentId: "demo-0", amountSantim: 5000 },
+    { area: "worker", kind: "worker_price_changed", worker: selam, actor: admin, changed: ["price"], oldPriceSantim: 5000, priceSantim: 6000 },
+    { area: "worker", kind: "worker_suspended", worker, actor: admin, changed: ["status"], oldStatus: "verified", status: "suspended" },
+    { area: "finance", kind: "refund_recorded", worker: selam, profile: customer, actor: admin, paymentId: "demo-4", amountSantim: 5000, revokedAccess: true },
+    { area: "worker", kind: "worker_updated", worker: selam, actor: admin, changed: ["about", "skills", "languages", "location"] },
+    { area: "role", kind: "role_changed", profile: { id: "demo-admin", name: "Demo Colleague" }, oldRole: "customer", role: "finance_admin" },
+    { area: "category", kind: "category_created", category: "Gardeners", actor: admin },
+    { area: "worker", kind: "worker_deleted", actor: admin },
+    { area: "worker", kind: "worker_created", worker: selam, backfilled: true },
+  ];
+  const minutes = [2, 5, 12, 18, 95, 300, 1500, 3000, 5000, 9000, 20_000, 40_000];
+  return events.map((e, i) => ({
+    ...base,
+    ...e,
+    id: i + 1,
+    occurredAt: new Date(now.getTime() - minutes[i] * 60_000).toISOString(),
+  }));
+}
