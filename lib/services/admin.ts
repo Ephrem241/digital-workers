@@ -3,11 +3,9 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import {
   ADMIN_PAGE_SIZE,
-  statsFromJson,
   workerDetailFromRow,
   workerListItemFromRow,
   type AdminCategory,
-  type AdminStats,
   type AdminStatusFilter,
   type AdminWorkerDetail,
   type AdminWorkerDetailRow,
@@ -15,6 +13,14 @@ import {
   type AdminWorkerListRow,
 } from "@/lib/admin";
 import { pageOffset, toPage, type Page } from "@/lib/account";
+import { accessFromRow, can, type AdminAccess, type AdminAccessRow, type AdminPermission } from "@/lib/admin-access";
+import {
+  activityFromRow,
+  AUDIT_PAGE_SIZE,
+  type ActivityEvent,
+  type ActivityRow,
+  type AuditFilters,
+} from "@/lib/admin-activity";
 import {
   customerDetailFromRow,
   customerListItemFromRow,
@@ -27,6 +33,7 @@ import {
   type AdminCustomerPaymentRow,
   type CustomerStatusFilter,
 } from "@/lib/admin-customers";
+import { dashboardFromJson, type AdminDashboard, type Period } from "@/lib/admin-dashboard";
 import {
   paymentDetailFromRow,
   paymentListItemFromRow,
@@ -45,8 +52,9 @@ import { createClient } from "@/lib/supabase/server";
  * Admin dashboard reads. Admin access is checked in three places:
  *   1. proxy.ts sends signed-out visitors to /login,
  *   2. requireAdmin() below, on every admin page and Server Action, and
- *   3. the database: every admin RPC raises 42501 unless is_admin(), and RLS
- *      allows category writes only for admins.
+ *   3. the database: every admin RPC raises 42501 without the permission it
+ *      needs (has_admin_permission, spec 0010), and RLS does the same for
+ *      direct table access.
  *
  * Never cache anything from this file: it is per admin and includes phone
  * numbers. Call it only inside a <Suspense> boundary (it reads cookies).
@@ -54,27 +62,48 @@ import { createClient } from "@/lib/supabase/server";
 
 type Client = NonNullable<Awaited<ReturnType<typeof createClient>>>;
 
+type Session =
+  | { kind: "signed-out" }
+  | { kind: "not-admin" }
+  | { kind: "admin"; supabase: Client; userId: string; access: AdminAccess };
+
+/**
+ * Who is asking. The user comes from the verified Clerk session; the role and
+ * its permissions come from Postgres (profiles.role through
+ * get_my_admin_access), never from Clerk metadata. Cached for one request only.
+ */
+const readSession = cache(async function readSession(): Promise<Session> {
+  const userId = await getSignedInUserId();
+  if (!userId) return { kind: "signed-out" };
+  const supabase = await createClient();
+  if (!supabase) return { kind: "not-admin" };
+  const { data, error } = await supabase.rpc("get_my_admin_access");
+  const access = error ? null : accessFromRow((data as AdminAccessRow[] | null)?.[0]);
+  return access ? { kind: "admin", supabase, userId, access } : { kind: "not-admin" };
+});
+
 /**
  * The signed-in admin and a Supabase client acting as them. Signed-out
- * visitors go to log in; signed-in customers go to the home page. The user
- * comes from the verified Clerk session and the role from `is_admin()` in
- * Postgres (profiles.role), never from Clerk metadata. Cached for one
- * request only.
+ * visitors go to log in, customers to the home page, and an admin whose role
+ * lacks `permission` to the "no access" page. Pass null only where every
+ * admin role is welcome.
  */
-export const requireAdmin = cache(async function requireAdmin(
-  returnTo: string = ROUTES.admin,
-): Promise<{ supabase: Client; userId: string }> {
-  const userId = await getSignedInUserId();
-  if (!userId) redirect(ROUTES.loginThen(returnTo));
+export async function requireAdmin(
+  returnTo: string,
+  permission: AdminPermission | null,
+): Promise<{ supabase: Client; userId: string; access: AdminAccess }> {
+  const session = await readSession();
+  if (session.kind === "signed-out") redirect(ROUTES.loginThen(returnTo));
+  if (session.kind === "not-admin") redirect(ROUTES.home);
+  if (permission !== null && !can(session.access, permission)) redirect(ROUTES.adminNoAccess);
+  return session;
+}
 
-  const supabase = await createClient();
-  if (!supabase) redirect(ROUTES.home);
-
-  const { data: isAdmin, error } = await supabase.rpc("is_admin");
-  if (error || isAdmin !== true) redirect(ROUTES.home);
-
-  return { supabase, userId };
-});
+/** For the admin frame (menu, name, role). null for anyone else; the page itself redirects them. */
+export async function getAdminAccess(): Promise<AdminAccess | null> {
+  const session = await readSession();
+  return session.kind === "admin" ? session.access : null;
+}
 
 export type FailedJob = {
   id: number;
@@ -87,7 +116,7 @@ export type FailedJob = {
 
 /** Outbox jobs that gave up (spec 0004). Empty when there are none or on error. */
 export async function listFailedJobs(): Promise<FailedJob[]> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin(ROUTES.admin, "workers");
   const { data, error } = await supabase.rpc("admin_list_failed_jobs");
   if (error || !Array.isArray(data)) return [];
   return (data as Record<string, unknown>[]).map((r) => ({
@@ -100,11 +129,33 @@ export async function listFailedJobs(): Promise<FailedJob[]> {
   }));
 }
 
-export async function getAdminStats(): Promise<AdminStats | null> {
-  const { supabase } = await requireAdmin();
-  const { data, error } = await supabase.rpc("admin_stats");
+/** Every figure on the dashboard. Sections the role may not see are null. */
+export async function getAdminDashboard(period: Period): Promise<AdminDashboard | null> {
+  const { supabase } = await requireAdmin(ROUTES.admin, null);
+  const { data, error } = await supabase.rpc("admin_dashboard", {
+    p_from: period.from,
+    p_to: period.to,
+    p_bucket: period.view,
+  });
+  return error ? null : dashboardFromJson(data);
+}
+
+/** One page of the audit log, newest first, limited by the database to the caller's areas. */
+export async function listAdminActivity(
+  filters: AuditFilters,
+  page = 1,
+  pageSize: number = AUDIT_PAGE_SIZE,
+): Promise<Page<ActivityEvent> | null> {
+  const { supabase } = await requireAdmin(ROUTES.adminAuditLog, null);
+  const { data, error } = await supabase.rpc("admin_list_activity", {
+    p_area: filters.area,
+    p_from: filters.from,
+    p_to: filters.to,
+    p_limit: pageSize,
+    p_offset: pageOffset(page, pageSize),
+  });
   if (error) return null;
-  return statsFromJson(data);
+  return toPage(data as ActivityRow[] | null, page, activityFromRow, pageSize);
 }
 
 export async function listAdminWorkers(params: {
@@ -113,7 +164,7 @@ export async function listAdminWorkers(params: {
   categorySlug: string | null;
   status: AdminStatusFilter | null;
 }): Promise<Page<AdminWorkerListItem> | null> {
-  const { supabase } = await requireAdmin(ROUTES.adminWorkers);
+  const { supabase } = await requireAdmin(ROUTES.adminWorkers, "workers");
   const { data, error } = await supabase.rpc("admin_list_workers", {
     p_search: params.search || null,
     p_category_slug: params.categorySlug,
@@ -127,7 +178,7 @@ export async function listAdminWorkers(params: {
 
 /** One worker for the edit page, with phone number. null if there is none. */
 export async function getAdminWorker(id: string): Promise<AdminWorkerDetail | null | "error"> {
-  const { supabase } = await requireAdmin(ROUTES.adminWorker(id));
+  const { supabase } = await requireAdmin(ROUTES.adminWorker(id), "workers");
   const { data, error } = await supabase.rpc("admin_get_worker", { p_id: id });
   if (error) return "error";
   const row = (data as AdminWorkerDetailRow[] | null)?.[0];
@@ -136,7 +187,7 @@ export async function getAdminWorker(id: string): Promise<AdminWorkerDetail | nu
 
 /** All categories, active or not. RLS lets admins read inactive ones. */
 export async function listAdminCategories(): Promise<AdminCategory[] | null> {
-  const { supabase } = await requireAdmin(ROUTES.adminCategories);
+  const { supabase } = await requireAdmin(ROUTES.adminCategories, "workers");
   const { data, error } = await supabase
     .from("categories")
     .select("id, slug, name, sort_order, is_active")
@@ -161,7 +212,7 @@ export async function listAdminCustomers(params: {
   search: string;
   status: CustomerStatusFilter | null;
 }): Promise<Page<AdminCustomerListItem> | null> {
-  const { supabase } = await requireAdmin(ROUTES.adminCustomers);
+  const { supabase } = await requireAdmin(ROUTES.adminCustomers, "customers");
   const { data, error } = await supabase.rpc("admin_list_customers", {
     p_search: params.search || null,
     p_status: params.status,
@@ -174,7 +225,7 @@ export async function listAdminCustomers(params: {
 
 /** One customer account with totals. null if there is none (or it is an admin). */
 export async function getAdminCustomer(id: string): Promise<AdminCustomerDetail | null | "error"> {
-  const { supabase } = await requireAdmin(ROUTES.adminCustomer(id));
+  const { supabase } = await requireAdmin(ROUTES.adminCustomer(id), "customers");
   const { data, error } = await supabase.rpc("admin_get_customer", { p_id: id });
   if (error) return "error";
   const row = (data as AdminCustomerDetailRow[] | null)?.[0];
@@ -186,7 +237,7 @@ export async function listAdminCustomerPayments(
   customerId: string,
   page: number,
 ): Promise<Page<AdminCustomerPayment> | null> {
-  const { supabase } = await requireAdmin(ROUTES.adminCustomer(customerId));
+  const { supabase } = await requireAdmin(ROUTES.adminCustomer(customerId), "finance");
   const { data, error } = await supabase.rpc("admin_list_customer_payments", {
     p_customer_id: customerId,
     p_limit: ADMIN_PAGE_SIZE,
@@ -206,7 +257,7 @@ export async function listAdminPayments(params: {
   search: string;
   status: PaymentStatus | null;
 }): Promise<Page<AdminPaymentListItem> | null> {
-  const { supabase } = await requireAdmin(ROUTES.adminPayments);
+  const { supabase } = await requireAdmin(ROUTES.adminPayments, "finance");
   const { data, error } = await supabase.rpc("admin_list_payments", {
     p_search: params.search || null,
     p_status: params.status,
@@ -237,7 +288,7 @@ export async function listAdminPayments(params: {
 
 /** One payment with its customer, worker, purchase and refund. null if there is none. */
 export async function getAdminPayment(id: string): Promise<AdminPaymentDetail | null | "error"> {
-  const { supabase } = await requireAdmin(ROUTES.adminPayment(id));
+  const { supabase } = await requireAdmin(ROUTES.adminPayment(id), "finance");
   const { data, error } = await supabase.rpc("admin_get_payment", { p_id: id });
   if (error) return "error";
   const row = (data as AdminPaymentDetailRow[] | null)?.[0];

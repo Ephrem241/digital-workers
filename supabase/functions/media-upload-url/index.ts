@@ -1,7 +1,7 @@
 /**
  * Upload URL for a worker photo (admins only). Deploy with verify_jwt = false
  * (Supabase's own check would reject Clerk tokens); the caller's Clerk token
- * goes to Supabase, and `is_admin()` is the gate (spec 0004).
+ * goes to Supabase, where the `workers` permission is the gate (spec 0010).
  *
  * Body: { workerId, contentType, size }. Returns { uploadUrl, key, headers,
  * expiresIn }. The function picks the bucket and key; the client never does.
@@ -40,9 +40,10 @@ Deno.serve(async (req) => {
   const { workerId, contentType, size } = parsed.value;
 
   const supabase = userClient(token);
-  const { data: isAdmin, error: adminError } = await supabase.rpc("is_admin");
+  // Uploading a worker's photo needs the same permission as editing the worker.
+  const { data: allowed, error: adminError } = await supabase.rpc("has_admin_permission", { p_permission: "workers" });
   if (adminError) return json({ error: "unauthorized" }, 401, cors);
-  if (isAdmin !== true) return json({ error: "forbidden" }, 403, cors);
+  if (allowed !== true) return json({ error: "forbidden" }, 403, cors);
 
   const { data: rows, error: workerError } = await supabase.rpc("admin_get_worker", { p_id: workerId });
   if (workerError) return json({ error: "server" }, 500, cors);

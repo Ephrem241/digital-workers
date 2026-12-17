@@ -53,6 +53,7 @@ test("detail hides the reason when the account is not disabled", () => {
   assert.equal(enabled.disabledReason, null);
   assert.equal(enabled.disabledByName, null);
   assert.equal(enabled.paidSantim, 15000);
+  assert.equal(customerDetailFromRow({ ...base, disabled_at: null, paid_santim: null }).paidSantim, null);
 
   const disabled = customerDetailFromRow({ ...base, disabled_at: "2026-12-02T00:00:00Z" });
   assert.equal(disabled.disabledReason, "left over");

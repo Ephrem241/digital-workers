@@ -54,7 +54,7 @@ export function authPageHref(mode: AuthMode, next: unknown): string {
 /**
  * Paths that need a signed-in user. For /admin this only sends signed-out
  * visitors to log in; the admin role is checked on the server (requireAdmin)
- * and in the database (is_admin()).
+ * and in the database (has_admin_permission()).
  */
 export function isProtectedPath(pathname: string): boolean {
   return (

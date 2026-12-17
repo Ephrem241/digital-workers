@@ -33,6 +33,10 @@ const textPairs: [fg: string, bg: string][] = [
   [WHITE, "error"], // destructive
   ["navy", "background"],
   ["navy", "surface"],
+  ["navy", "admin-background"], // admin dashboard (spec 0010)
+  ["text", "admin-background"],
+  ["muted", "admin-background"],
+  ["green-700", "admin-background"],
   ["navy", "green-50"], // alerts, category tiles
   ["navy", "info-50"],
   ["navy", "warning-50"],

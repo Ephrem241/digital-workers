@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Plus, UsersRound } from "lucide-react";
+import { FolderOpen, Plus, UsersRound } from "lucide-react";
 import { ListError, ListSkeleton } from "@/components/account/list-states";
 import { WorkerFilters } from "@/components/admin/worker-filters";
 import { WorkerList } from "@/components/admin/worker-list";
@@ -27,9 +27,14 @@ export default function AdminWorkersPage({ searchParams }: { searchParams: Promi
           <h1 className="text-h2">{t.title}</h1>
           <p className="text-muted">{t.text}</p>
         </div>
-        <ButtonLink href={ROUTES.adminNewWorker} size="md" leadingIcon={<Plus aria-hidden="true" className="size-4" />}>
-          {t.add}
-        </ButtonLink>
+        <div className="flex flex-wrap gap-3">
+          <ButtonLink href={ROUTES.adminCategories} variant="outline" size="md" leadingIcon={<FolderOpen aria-hidden="true" />}>
+            {t.categories}
+          </ButtonLink>
+          <ButtonLink href={ROUTES.adminNewWorker} size="md" leadingIcon={<Plus aria-hidden="true" className="size-4" />}>
+            {t.add}
+          </ButtonLink>
+        </div>
       </div>
       <Suspense fallback={<div aria-busy="true" aria-label={ADMIN_TEXT.loading}><ListSkeleton rows={4} /></div>}>
         {searchParams.then((sp) => (

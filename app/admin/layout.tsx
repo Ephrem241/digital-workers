@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
-import { AdminNav, AdminNavLinks } from "@/components/admin/admin-nav";
-import { SiteFooter } from "@/components/layout/site-footer";
-import { SiteHeader } from "@/components/navigation/site-header";
-import { Container } from "@/components/ui/container";
-import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
+import { AdminDrawer, AdminSidebarNav, AdminUserMenu } from "@/components/admin/admin-frame";
+import { AdminShell } from "@/components/admin/admin-shell";
+import { ShellSidebar } from "@/components/shell/shell-sidebar";
+import { isClerkConfigured } from "@/lib/clerk";
+import { ADMIN_TEXT } from "@/lib/constants";
+import { getAdminAccess } from "@/lib/services/admin";
 
 export const metadata: Metadata = {
   title: { template: `%s · ${ADMIN_TEXT.label}`, default: ADMIN_TEXT.label },
@@ -12,26 +13,50 @@ export const metadata: Metadata = {
 };
 
 /**
- * Frame for every admin page. Static: it shows no data, so it renders before
- * the admin check. Each page checks the admin (requireAdmin) inside its own
+ * Frame for every admin page (spec 0010): no site header or footer. Only the
+ * menu, the name and the role depend on the admin, and they stream in. Each
+ * page checks the permission it needs (requireAdmin) inside its own
  * <Suspense> boundary, and the database checks again on every read and write.
  */
 export default function AdminLayout({ children }: { children: ReactNode }) {
+  const canSignOut = isClerkConfigured();
   return (
-    <>
-      <SiteHeader currentHref={ROUTES.admin} />
-      <main id="main" className="flex-1 py-10 sm:py-14">
-        <Container>
-          <div className="flex flex-col gap-8">
-            <p className="text-small font-semibold tracking-wide text-green-700 uppercase">{ADMIN_TEXT.label}</p>
-            <Suspense fallback={<AdminNavLinks pathname={null} />}>
-              <AdminNav />
+    <AdminShell
+      sidebar={
+        <ShellSidebar
+          label={ADMIN_TEXT.nav.label}
+          canSignOut={canSignOut}
+          nav={
+            <Suspense fallback={<AdminSidebarNav access={null} />}>
+              <SidebarNav />
             </Suspense>
-            {children}
-          </div>
-        </Container>
-      </main>
-      <SiteFooter />
-    </>
+          }
+        />
+      }
+      drawer={
+        <Suspense fallback={<AdminDrawer access={null} canSignOut={canSignOut} />}>
+          <Drawer canSignOut={canSignOut} />
+        </Suspense>
+      }
+      account={
+        <Suspense fallback={<AdminUserMenu access={null} canSignOut={canSignOut} />}>
+          <UserMenu canSignOut={canSignOut} />
+        </Suspense>
+      }
+    >
+      {children}
+    </AdminShell>
   );
+}
+
+async function SidebarNav() {
+  return <AdminSidebarNav access={await getAdminAccess()} />;
+}
+
+async function Drawer({ canSignOut }: { canSignOut: boolean }) {
+  return <AdminDrawer access={await getAdminAccess()} canSignOut={canSignOut} />;
+}
+
+async function UserMenu({ canSignOut }: { canSignOut: boolean }) {
+  return <AdminUserMenu access={await getAdminAccess()} canSignOut={canSignOut} />;
 }

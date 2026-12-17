@@ -14,7 +14,7 @@ grant insert, select on t_results to anon, authenticated;
 insert into public.profiles (id, full_name, role, email) values
   ('user_testA', 'Customer A', 'customer', 'a@example.test'),
   ('user_testB', 'Customer B', 'customer', 'b@example.test'),
-  ('user_testAdmin', 'Admin', 'admin', 'admin@example.test'),
+  ('user_testAdmin', 'Admin', 'super_admin', 'admin@example.test'),
   ('user_testGone', '', 'customer', null),
   ('user_testOff', 'Disabled', 'customer', 'off@example.test');
 update public.profiles set deleted_at = now() where id = 'user_testGone';

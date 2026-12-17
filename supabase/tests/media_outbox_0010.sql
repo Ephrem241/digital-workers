@@ -7,7 +7,7 @@ create temp table t_results (check_name text, ok boolean);
 grant insert, select on t_results to anon, authenticated;
 
 insert into public.profiles (id, full_name, role) values
-  ('user_testAdmin', 'Admin', 'admin'),
+  ('user_testAdmin', 'Admin', 'super_admin'),
   ('user_testA', 'Customer A', 'customer');
 
 create temp table t_w as

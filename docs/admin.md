@@ -1,18 +1,21 @@
 # Admin Dashboard
 
 Pages for administrators to manage workers, categories, customer accounts and payments. Customers and
-signed-out visitors cannot use them. To make someone an admin, see
-`docs/auth.md`.
+signed-out visitors cannot use them. To give someone an admin role, see
+`docs/auth.md`. Design and decisions:
+[spec 0010](specs/0010-admin-dashboard-from-design.md).
 
 ## Routes
 
 | Route | Shows | Data source |
 |---|---|---|
-| `/admin` | Counts and recent workers and payments | `admin_stats` RPC |
+| `/admin` | Totals, charts, recent activity, workers, sales and transactions for a date range | `admin_dashboard`, `admin_list_activity`, `admin_list_failed_jobs` |
+| `/admin/audit-log` | Every recorded change, filter by area and date | `admin_list_activity` RPC |
+| `/admin/no-access` | Shown when the role lacks a permission | none |
 | `/admin/workers` | All workers (listed and hidden), search, filters, paging | `admin_list_workers` RPC |
 | `/admin/workers/new` | Create a worker | `saveWorker` → `admin_save_worker` |
 | `/admin/workers/[id]` | Edit details, phone and listing; upload or remove the photo; delete | `admin_get_worker`, `admin_save_worker`, `admin_set_worker_photo`, `admin_delete_worker` |
-| `/admin/categories` | Add, rename, reorder, deactivate and delete categories | `categories` table (RLS: admins only) |
+| `/admin/categories` | Add, rename, reorder, deactivate and delete categories (linked from the Workers page) | `categories` table (RLS: `workers` permission) |
 | `/admin/customers` | Customer accounts, search by name or email, filter active / disabled, paging | `admin_list_customers` RPC |
 | `/admin/customers/[id]` | One customer: totals, payments, disable or re-enable | `admin_get_customer`, `admin_list_customer_payments`, `admin_set_customer_disabled` |
 | `/admin/payments` | All payments, search by reference, customer, email or worker, filter by status, paging | `admin_list_payments` RPC |
@@ -23,13 +26,27 @@ signed-out visitors cannot use them. To make someone an admin, see
 Admin access is checked in three places:
 
 1. `proxy.ts` sends signed-out visitors to `/login?next=/admin…`.
-2. `requireAdmin()` (`lib/services/admin.ts`) runs on every admin page and
-   in every Server Action. It reads the verified Clerk session and calls
-   `is_admin()` (the role in `profiles`). Customers go to the home page.
-3. The database: every admin RPC raises `42501` unless `is_admin()`, and the
-   RLS policies on `categories`, `workers` and `worker_contacts` allow
-   writes only for admins. The `media-upload-url` Edge Function checks
-   `is_admin()` before signing an upload.
+2. `requireAdmin(returnTo, permission)` (`lib/services/admin.ts`) runs on
+   every admin page and in every Server Action. It reads the verified Clerk
+   session and calls `get_my_admin_access()` (the role in `profiles`).
+   Customers go to the home page; an admin without the permission goes to
+   `/admin/no-access`.
+3. The database: every admin RPC raises `42501` without its permission, and
+   the RLS policies check the same one. The `media-upload-url` Edge Function
+   checks the `workers` permission before signing an upload.
+
+### Roles (migration 0014)
+
+| Permission | Covers | Super Admin | Admin | Finance Admin |
+|---|---|:-:|:-:|:-:|
+| `workers` | Workers, phone numbers, prices, photos, categories, failed jobs | yes | yes | |
+| `customers` | Customer accounts, disabling | yes | yes | |
+| `finance` | Payments, refunds, revenue, sales by category | yes | | yes |
+| `roles` | Role changes in the audit log | yes | | |
+
+`private.role_has_permission` is the only place with this table. The website
+gets the permission list and hides what is not on it. The Admin role sees no
+money anywhere: a customer's paid total comes back as null.
 
 The mobile app or any other client can call the same RPCs and gets the same
 rules.
@@ -51,6 +68,31 @@ rules.
 - **Categories** with workers cannot be deleted (foreign key, `23503`).
   Deactivate them, or move the workers first. A category's link name (slug)
   cannot be changed after creation because links use it.
+
+## Dashboard figures
+
+- **Revenue** is the sum of `succeeded`, `live` payments by the day they were
+  paid. A refunded payment leaves the total and the day it was paid.
+- **Contact purchases** count only purchases with such a payment.
+- Days are Ethiopian days; weeks start on Monday. Badges compare with the
+  period just before, of the same length, and are left out when it was zero.
+- The range and step are in the URL (`range`, `from`, `to`, `view`). At most
+  400 points; the database refuses more.
+- Nothing is cached: the figures depend on the role.
+- Reports and Settings are "Coming soon" and are not links.
+
+## Audit log
+
+Database triggers write one row per change to `private.audit_events`, in the
+same transaction, whoever makes the change. Rows hold ids, never names,
+emails or phone numbers, and cannot be edited or deleted. "System" means no
+signed-in person (provider, webhook, SQL). Older records copied in by the
+migration show "Not recorded". Counts stop at 10,000; use the dates to go
+further back.
+
+To look at the dashboard without an admin account, open
+`/design-system/admin/super_admin` in development (also `/admin`,
+`/finance_admin`, `/empty`, `/audit-log`). Its figures are invented.
 
 ## Customer accounts (migration 0006)
 

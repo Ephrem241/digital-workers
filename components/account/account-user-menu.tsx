@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId } from "react";
 import { ChevronDown, Settings, UserRound } from "lucide-react";
+import { useDisclosure } from "@/components/ui/use-disclosure";
 import { ACCOUNT_TEXT, ROUTES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { AccountLogout } from "./account-logout";
@@ -14,37 +15,19 @@ import { AccountLogout } from "./account-logout";
 export function AccountUserMenu({
   name,
   initials,
+  role,
   canSignOut,
 }: {
   /** "Daniel M.", or "" when the customer has not set a name. */
   name: string;
   initials: string;
+  /** Admin dashboard only: the role, under the name. */
+  role?: string;
   canSignOut: boolean;
 }) {
-  const [open, setOpen] = useState(false);
   const menuId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const { open, setOpen, rootRef, buttonRef } = useDisclosure();
   const shown = name || ACCOUNT_TEXT.userMenu.fallbackName;
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        buttonRef.current?.focus();
-      }
-    };
-    const onPointerDown = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPointerDown);
-    };
-  }, [open]);
 
   const item = "flex min-h-11 items-center gap-3.5 rounded-control px-3 text-small font-medium text-navy hover:bg-surface-muted";
 
@@ -55,7 +38,7 @@ export function AccountUserMenu({
         type="button"
         aria-expanded={open}
         aria-controls={menuId}
-        aria-label={ACCOUNT_TEXT.userMenu.label(shown)}
+        aria-label={role ? `${ACCOUNT_TEXT.userMenu.label(shown)}, ${role}` : ACCOUNT_TEXT.userMenu.label(shown)}
         onClick={() => setOpen((v) => !v)}
         className="flex min-h-11 items-center gap-3 rounded-full py-1 pr-2 pl-1 transition-colors hover:bg-surface-muted"
       >
@@ -65,8 +48,9 @@ export function AccountUserMenu({
         >
           {initials || <UserRound className="size-5" />}
         </span>
-        <span aria-hidden="true" className="hidden font-semibold text-navy sm:inline">
-          {shown}
+        <span aria-hidden="true" className="hidden flex-col text-left sm:flex">
+          <span className="font-semibold text-navy">{shown}</span>
+          {role && <span className="text-caption text-muted">{role}</span>}
         </span>
         <ChevronDown
           aria-hidden="true"

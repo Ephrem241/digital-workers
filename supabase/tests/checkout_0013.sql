@@ -12,7 +12,7 @@ insert into public.profiles (id, full_name, role, email) values
   ('user_t13A', 'Customer A', 'customer', 'a13@example.test'),
   ('user_t13B', 'Customer B', 'customer', 'b13@example.test'),
   ('user_t13D', 'Disabled D', 'customer', 'd13@example.test'),
-  ('user_t13Z', 'Admin Z', 'admin', 'z13@example.test');
+  ('user_t13Z', 'Admin Z', 'super_admin', 'z13@example.test');
 update public.profiles set disabled_at = now() where id = 'user_t13D';
 
 insert into public.categories (slug, name, is_active) values ('t13-active', 'T13 Active', true);

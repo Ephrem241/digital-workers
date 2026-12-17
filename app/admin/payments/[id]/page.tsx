@@ -10,11 +10,12 @@ import { NeedsReviewBadge, PaymentBadge } from "@/components/admin/status-badges
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { formatAccountDate } from "@/lib/account";
+import { can } from "@/lib/admin-access";
 import { canRefund, paymentCustomerName, type AdminPaymentDetail } from "@/lib/admin-payments";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
 import { isWorkerUuid } from "@/lib/contact-unlock";
 import { formatEtb, SANTIM_PER_BIRR } from "@/lib/pricing";
-import { getAdminPayment } from "@/lib/services/admin";
+import { getAdminPayment, requireAdmin } from "@/lib/services/admin";
 
 export const metadata: Metadata = { title: ADMIN_TEXT.payments.detailTitle };
 
@@ -48,7 +49,10 @@ async function PaymentContent({ id }: { id: string }) {
   // Payment ids are UUIDs, like worker ids.
   if (!isWorkerUuid(id)) notFound();
 
-  const payment = await getAdminPayment(id);
+  const [{ access }, payment] = await Promise.all([
+    requireAdmin(ROUTES.adminPayment(id), "finance"),
+    getAdminPayment(id),
+  ]);
   if (payment === null) notFound();
   if (payment === "error") return <ListError title={ADMIN_TEXT.errors.loadTitle} text={ADMIN_TEXT.errors.loadText} />;
 
@@ -82,7 +86,7 @@ async function PaymentContent({ id }: { id: string }) {
             </h2>
             <dl className="grid gap-4 sm:grid-cols-2">
               <Field label={t.customer}>
-                {payment.customer ? (
+                {payment.customer && can(access, "customers") ? (
                   <Link href={ROUTES.adminCustomer(payment.customer.id)} className={linkClass}>
                     {customerName}
                   </Link>
@@ -94,12 +98,12 @@ async function PaymentContent({ id }: { id: string }) {
                 )}
               </Field>
               <Field label={t.worker}>
-                {payment.worker ? (
+                {payment.worker && can(access, "workers") ? (
                   <Link href={ROUTES.adminWorker(payment.worker.id)} className={linkClass}>
                     {payment.worker.name}
                   </Link>
                 ) : (
-                  t.deletedWorker
+                  (payment.worker?.name ?? t.deletedWorker)
                 )}
               </Field>
               <Field label={t.provider}>{payment.provider}</Field>

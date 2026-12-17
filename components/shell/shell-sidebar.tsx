@@ -1,15 +1,24 @@
+import type { ReactNode } from "react";
+import { AccountLogout } from "@/components/account/account-logout";
 import { Logo } from "@/components/layout/logo";
 import { SkylinePlaceholder } from "@/components/ui/skyline-placeholder";
 import { Swoosh } from "@/components/ui/swoosh";
 import { ACCOUNT_TEXT, ROUTES } from "@/lib/constants";
-import { AccountLogout } from "./account-logout";
-import { AccountNavLinks } from "./account-nav-links";
 
 /**
- * The navy sidebar on every account page from the lg breakpoint (spec 0007).
- * Static: it renders before any per-customer data streams in.
+ * The navy sidebar from the lg breakpoint, shared by the account pages
+ * (spec 0007) and the admin dashboard (spec 0010).
  */
-export function AccountSidebar({ canSignOut }: { canSignOut: boolean }) {
+export function ShellSidebar({
+  label,
+  nav,
+  canSignOut,
+}: {
+  label: string;
+  /** A <ShellNav>, or a Suspense boundary around one. */
+  nav: ReactNode;
+  canSignOut: boolean;
+}) {
   return (
     <aside className="sticky top-0 hidden h-dvh w-65 shrink-0 flex-col overflow-hidden bg-navy text-white lg:flex">
       <span
@@ -20,8 +29,8 @@ export function AccountSidebar({ canSignOut }: { canSignOut: boolean }) {
         <div className="px-5 pb-10">
           <Logo theme="dark" size="lg" href={ROUTES.home} />
         </div>
-        <nav aria-label={ACCOUNT_TEXT.nav.label} className="flex flex-col">
-          <AccountNavLinks />
+        <nav aria-label={label} className="flex flex-col">
+          {nav}
           {canSignOut && (
             <div className="mt-6 border-t border-white/15 pt-6">
               <AccountLogout look="nav" />
@@ -35,7 +44,7 @@ export function AccountSidebar({ canSignOut }: { canSignOut: boolean }) {
 }
 
 /** Skyline (development placeholder until the art exists) and the tagline. */
-export function SidebarFooter() {
+function SidebarFooter() {
   const [first, second] = ACCOUNT_TEXT.tagline;
   return (
     <div className="mt-auto flex flex-col gap-6 pt-10">

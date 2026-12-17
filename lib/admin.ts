@@ -96,31 +96,6 @@ export type AdminCategory = {
   isActive: boolean;
 };
 
-export type AdminStats = {
-  totalWorkers: number;
-  listedWorkers: number;
-  verifiedWorkers: number;
-  pendingWorkers: number;
-  activeCategories: number;
-  totalCustomers: number;
-  recentWorkers: {
-    id: string;
-    displayName: string;
-    profession: string;
-    isListed: boolean;
-    verificationStatus: VerificationStatus;
-    createdAt: string;
-  }[];
-  recentPayments: {
-    id: string;
-    amountSantim: number;
-    status: string;
-    createdAt: string;
-    /** null when the worker was deleted. */
-    workerName: string | null;
-  }[];
-};
-
 /** What an admin form action returns. Messages are already user-facing text. */
 export type AdminFormState = {
   status: "idle" | "error" | "success";
@@ -604,34 +579,5 @@ export function workerDetailFromRow(row: AdminWorkerDetailRow): AdminWorkerDetai
     purchaseCount: num(row.purchase_count),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-  };
-}
-
-/** Map the `admin_stats` JSON. Missing or malformed parts become zero / empty. */
-export function statsFromJson(json: unknown): AdminStats {
-  const o = (json && typeof json === "object" ? json : {}) as Record<string, unknown>;
-  const list = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
-  return {
-    totalWorkers: num(o.total_workers),
-    listedWorkers: num(o.listed_workers),
-    verifiedWorkers: num(o.verified_workers),
-    pendingWorkers: num(o.pending_workers),
-    activeCategories: num(o.active_categories),
-    totalCustomers: num(o.total_customers),
-    recentWorkers: list(o.recent_workers).map((w) => ({
-      id: str(w.id),
-      displayName: str(w.display_name),
-      profession: str(w.profession),
-      isListed: w.is_listed === true,
-      verificationStatus: asVerification(w.verification_status),
-      createdAt: str(w.created_at),
-    })),
-    recentPayments: list(o.recent_payments).map((p) => ({
-      id: str(p.id),
-      amountSantim: num(p.amount_santim),
-      status: str(p.status),
-      createdAt: str(p.created_at),
-      workerName: typeof p.worker_name === "string" ? p.worker_name : null,
-    })),
   };
 }

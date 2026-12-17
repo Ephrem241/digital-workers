@@ -17,9 +17,9 @@ import { isWorkerPhotoKey } from "@/lib/media";
 import { requireAdmin } from "@/lib/services/admin";
 
 /*
- * Admin writes. Each action checks the admin on the server (requireAdmin) and
- * then calls the database, which checks is_admin() again and enforces the
- * rules (consent before listing, no deleting bought contacts, E.164 phones).
+ * Admin writes. Each action names the permission it needs (requireAdmin) and
+ * then calls the database, which checks the same permission again, records the
+ * change in the audit log and enforces the rules (consent before listing, no deleting bought contacts, E.164 phones).
  *
  * After a write that changes public data, the public cache tags are expired,
  * so cached worker and category reads never outlive an admin edit.
@@ -55,7 +55,7 @@ export async function saveWorker(_prev: AdminFormState, formData: FormData): Pro
   const id = typeof rawId === "string" && rawId ? rawId : null;
   if (id !== null && !isWorkerUuid(id)) return { status: "error", message: T.errors.notFound };
 
-  const { supabase } = await requireAdmin(id ? ROUTES.adminWorker(id) : ROUTES.adminNewWorker);
+  const { supabase } = await requireAdmin(id ? ROUTES.adminWorker(id) : ROUTES.adminNewWorker, "workers");
 
   const { data: categories, error: catError } = await supabase.from("categories").select("slug");
   if (catError) return { status: "error", message: T.errors.generic };
@@ -108,7 +108,7 @@ export async function saveWorker(_prev: AdminFormState, formData: FormData): Pro
 export async function saveWorkerPhoto(workerId: string, key: string): Promise<AdminFormState> {
   if (!isWorkerUuid(workerId)) return { status: "error", message: T.errors.notFound };
   if (!isWorkerPhotoKey(workerId, key)) return { status: "error", message: T.errors.photoNotForWorker };
-  const { supabase } = await requireAdmin(ROUTES.adminWorker(workerId));
+  const { supabase } = await requireAdmin(ROUTES.adminWorker(workerId), "workers");
 
   const { error } = await supabase.rpc("admin_set_worker_photo", { p_id: workerId, p_key: key });
   if (error) return dbError(error.code);
@@ -121,7 +121,7 @@ export async function saveWorkerPhoto(workerId: string, key: string): Promise<Ad
 export async function removeWorkerPhoto(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
   const workerId = String(formData.get("workerId") ?? "");
   if (!isWorkerUuid(workerId)) return { status: "error", message: T.errors.notFound };
-  const { supabase } = await requireAdmin(ROUTES.adminWorker(workerId));
+  const { supabase } = await requireAdmin(ROUTES.adminWorker(workerId), "workers");
 
   // The trigger on workers queues the R2 delete and cache purge.
   const { error } = await supabase.rpc("admin_set_worker_photo", { p_id: workerId, p_key: null });
@@ -138,7 +138,7 @@ export async function deleteWorker(_prev: AdminFormState, formData: FormData): P
   if (formData.get("confirm") !== "on") {
     return { status: "error", message: T.errors.fixFields, fieldErrors: { confirm: T.fieldErrors.required } };
   }
-  const { supabase } = await requireAdmin(ROUTES.adminWorker(workerId));
+  const { supabase } = await requireAdmin(ROUTES.adminWorker(workerId), "workers");
 
   // The trigger on workers queues the photo's R2 delete and cache purge.
   const { error } = await supabase.rpc("admin_delete_worker", { p_id: workerId });
@@ -168,7 +168,7 @@ function expireCategories() {
 }
 
 export async function createCategory(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
-  const { supabase } = await requireAdmin(ROUTES.adminCategories);
+  const { supabase } = await requireAdmin(ROUTES.adminCategories, "workers");
   const values = categoryValues(formData);
   const { value, errors } = validateCategoryForm({ ...values, slug: values.slug });
   if (!value) {
@@ -196,7 +196,7 @@ export async function createCategory(_prev: AdminFormState, formData: FormData):
 export async function updateCategory(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
   const id = String(formData.get("id") ?? "");
   if (!isWorkerUuid(id)) return { status: "error", message: T.errors.notFound };
-  const { supabase } = await requireAdmin(ROUTES.adminCategories);
+  const { supabase } = await requireAdmin(ROUTES.adminCategories, "workers");
 
   // The slug is fixed after creation, so it is not read here.
   const { name, sortOrder, isActive } = categoryValues(formData);
@@ -220,7 +220,7 @@ export async function updateCategory(_prev: AdminFormState, formData: FormData):
 export async function deleteCategory(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
   const id = String(formData.get("id") ?? "");
   if (!isWorkerUuid(id)) return { status: "error", message: T.errors.notFound };
-  const { supabase } = await requireAdmin(ROUTES.adminCategories);
+  const { supabase } = await requireAdmin(ROUTES.adminCategories, "workers");
 
   // Fails with 23503 while workers still use the category (on delete restrict).
   const { data, error } = await supabase.from("categories").delete().eq("id", id).select("id");
@@ -253,7 +253,7 @@ export async function setCustomerDisabled(_prev: AdminFormState, formData: FormD
       : { status: "error", message: T.errors.generic };
   }
 
-  const { supabase } = await requireAdmin(ROUTES.adminCustomer(customerId));
+  const { supabase } = await requireAdmin(ROUTES.adminCustomer(customerId), "customers");
   const { error } = await supabase.rpc("admin_set_customer_disabled", {
     p_id: customerId,
     p_disabled: parsed.disable,
@@ -289,7 +289,7 @@ export async function recordRefund(_prev: AdminFormState, formData: FormData): P
     return { status: "error", message: T.errors.fixFields, fieldErrors, values: parsed.values };
   }
 
-  const { supabase } = await requireAdmin(ROUTES.adminPayment(paymentId));
+  const { supabase } = await requireAdmin(ROUTES.adminPayment(paymentId), "finance");
   const { error } = await supabase.rpc("admin_record_refund", {
     p_payment_id: paymentId,
     p_reason: parsed.value.reason,

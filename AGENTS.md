@@ -199,6 +199,7 @@ every component state is shown there
 | Accent | #F59E0B (orange highlights only, never behind white text) |
 | Light Green | #E6F7F1 (`green-50` tint) |
 | Background | #FAFBFC (Warm White) |
+| Admin Background | #F7F9FC (`admin-background`, admin pages only; green text on it uses `green-700`) |
 | Surface | #FFFFFF |
 | Text | #1F2937 |
 | Muted Text | #64748B |
@@ -241,7 +242,9 @@ every component state is shown there
 - Body text: Regular
 - Buttons: Semibold
 - Caveat (`font-script`, self-hosted) only for the handwritten tagline on
-  the auth pages; nowhere else ([spec 0006](docs/specs/0006-auth-pages-from-design.md)).
+  the auth pages and the account and admin sidebars; nowhere else
+  ([spec 0006](docs/specs/0006-auth-pages-from-design.md),
+  [spec 0010](docs/specs/0010-admin-dashboard-from-design.md)).
 
 ### Typography Scale
 
@@ -369,8 +372,19 @@ Administrators can:
 - Manage refunds and payment issues
 
 Admin access is checked in at least two places: the server (route protection)
-and the database (RLS, with an `is_admin()` check). A hidden button in the UI
-is not protection.
+and the database (a permission check in RLS and in every admin function). A
+hidden button in the UI is not protection.
+
+Three admin roles, stored in `profiles.role` and given only with SQL by the
+owner ([spec 0010](docs/specs/0010-admin-dashboard-from-design.md)):
+- `super_admin`: everything.
+- `admin`: workers, categories and customers. Sees no money at all.
+- `finance_admin`: payments, refunds, revenue and financial reports only.
+
+Every check asks `has_admin_permission('workers' | 'customers' | 'finance' |
+'roles')`, whose role map exists only in Postgres; `is_admin()` means "any
+admin role" and protects no data by itself. Reason: one place to change what
+a role may do, for the website and the mobile app.
 
 ### Customer
 Customers can:
@@ -445,6 +459,9 @@ yet" state on the checkout page, not a simulated success.
   `record_verified_payment` (service role), after the provider's verify API
   confirmed the payment. Reason: one place checks the amount, currency, mode
   and duplicates ([spec 0009](docs/specs/0009-checkout-page.md)).
+- Revenue is the sum of `succeeded`, `live` payments, so a refunded payment
+  drops out of every total. Reason: the dashboard shows money we kept
+  ([spec 0010](docs/specs/0010-admin-dashboard-from-design.md)).
 - The methods offered at checkout come from `payment_providers`; enable a row
   only after real test payments pass. Reason: the website and the mobile app
   never offer a method that does not work
@@ -506,6 +523,11 @@ docs/
   Supabase client or `next/headers`, so it can be unit-tested.
 - RLS is on for every table. A new table needs its RLS policies in the same
   migration.
+- Important changes are recorded by database triggers in
+  `private.audit_events`: ids only, never names, emails or phone numbers. A
+  new table that admins manage adds its trigger in the same migration.
+  Reason: no client can skip the log, and a deleted person does not live on
+  in it ([spec 0010](docs/specs/0010-admin-dashboard-from-design.md)).
 - Never use the Supabase service-role key in the app. Never give a server
   secret a `NEXT_PUBLIC_` prefix. R2 keys, the cache purge token and the
   Clerk webhook secret live
@@ -561,7 +583,7 @@ bytes ([spec 0004](docs/specs/0004-clerk-auth-r2-media/index.md)).
   - **Private documents** (`R2_PRIVATE_BUCKET`): ID scans, verification
     documents and consent records. Never public, no custom domain. Admins
     view them only through presigned GET URLs that expire within 5 minutes,
-    issued by an Edge Function after an `is_admin()` check, never cached or
+    issued by an Edge Function after a `workers` permission check, never cached or
     stored.
 - Uploads are admin only, straight from the browser:
   1. The admin dashboard resizes and re-encodes the image in the browser
@@ -569,7 +591,7 @@ bytes ([spec 0004](docs/specs/0004-clerk-auth-r2-media/index.md)).
      can contain the GPS location where the photo was taken.
   2. It asks the `media-upload-url` Edge Function for an upload URL, sending
      the worker id, file type and size, with the Clerk token.
-  3. The function checks `is_admin()` and that the worker is listed, allows
+  3. The function checks the `workers` permission and that the worker is listed, allows
      only JPEG, PNG or WebP up to 5 MB, creates the object key itself, and
      returns a presigned PUT URL that expires within 5 minutes, with
      `Content-Type`, `Content-Length` and `Cache-Control` signed.

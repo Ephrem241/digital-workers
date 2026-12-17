@@ -41,7 +41,8 @@ export type AdminCustomerDetail = AdminCustomerListItem & {
   disabledByName: string | null;
   paymentCount: number;
   /** Sum of succeeded payments, in santim. */
-  paidSantim: number;
+  /** null when the caller may not see money (no finance permission). */
+  paidSantim: number | null;
 };
 
 export type AdminCustomerPayment = {
@@ -74,7 +75,7 @@ export type AdminCustomerDetailRow = Omit<AdminCustomerListRow, "total_count"> &
   disabled_reason: string | null;
   disabled_by_name: string | null;
   payment_count: number | string;
-  paid_santim: number | string;
+  paid_santim: number | string | null;
 };
 
 /** Row returned by `admin_list_customer_payments`. */
@@ -121,7 +122,7 @@ export function customerDetailFromRow(row: AdminCustomerDetailRow): AdminCustome
     disabledReason: row.disabled_at ? row.disabled_reason : null,
     disabledByName: row.disabled_at ? row.disabled_by_name : null,
     paymentCount: num(row.payment_count),
-    paidSantim: num(row.paid_santim),
+    paidSantim: row.paid_santim === null ? null : num(row.paid_santim),
   };
 }
 

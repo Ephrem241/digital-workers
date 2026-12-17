@@ -1,0 +1,219 @@
+/**
+ * Pure helpers for Recent Activity and the Audit Logs page: filters and
+ * mapping rows from `admin_list_activity`. No Supabase or Next.js imports, so
+ * this file can be unit-tested directly.
+ *
+ * Events are written by database triggers (migration 0014). They hold ids;
+ * the names come from the rows those ids still point to, so a deleted person
+ * has no name here.
+ */
+
+import { can, type AdminAccess } from "./admin-access.ts";
+import { parseDay } from "./admin-dashboard.ts";
+import { ADMIN_TEXT, ROUTES } from "./constants.ts";
+import { formatEtb } from "./pricing.ts";
+
+export const AUDIT_PAGE_SIZE = 20;
+/** The database counts at most this many events for one filter. */
+export const AUDIT_MAX_TOTAL = 10_000;
+
+export const AUDIT_AREAS = ["worker", "category", "customer", "purchase", "finance", "role"] as const;
+export type AuditArea = (typeof AUDIT_AREAS)[number];
+
+/** Areas this admin can filter by. The database applies the same rule. */
+export function visibleAreas(access: Pick<AdminAccess, "permissions">): AuditArea[] {
+  const seen: Record<AuditArea, boolean> = {
+    worker: can(access, "workers"),
+    category: can(access, "workers"),
+    customer: can(access, "customers"),
+    purchase: can(access, "customers") || can(access, "finance"),
+    finance: can(access, "finance"),
+    role: can(access, "roles"),
+  };
+  return AUDIT_AREAS.filter((a) => seen[a]);
+}
+
+export type ActivityEvent = {
+  id: number;
+  occurredAt: string;
+  area: AuditArea;
+  kind: string;
+  /** null when no signed-in user did it (the provider, the webhook, SQL). */
+  actor: { name: string; role: string | null } | null;
+  /** null when the event has no worker, or the worker was deleted. */
+  worker: { id: string; name: string; profession: string; photoKey: string | null } | null;
+  /** The customer, or the admin whose role changed. The name can be empty. */
+  profile: { id: string; name: string } | null;
+  paymentId: string | null;
+  amountSantim: number | null;
+  category: string | null;
+  changed: string[];
+  oldStatus: string | null;
+  status: string | null;
+  oldPriceSantim: number | null;
+  priceSantim: number | null;
+  oldRole: string | null;
+  role: string | null;
+  issue: string | null;
+  revokedAccess: boolean;
+  testMode: boolean;
+  /** Copied from older records when the log was created, so without an actor. */
+  backfilled: boolean;
+};
+
+/** Row returned by `admin_list_activity`. */
+export type ActivityRow = {
+  id: number | string;
+  occurred_at: string;
+  area: string;
+  kind: string;
+  actor_id: string | null;
+  actor_name: string | null;
+  actor_role: string | null;
+  worker_id: string | null;
+  worker_name: string | null;
+  worker_profession: string | null;
+  worker_photo_key: string | null;
+  profile_id: string | null;
+  profile_name: string | null;
+  payment_id: string | null;
+  amount_santim: number | null;
+  details: Record<string, unknown> | null;
+  total_count: number | string;
+};
+
+const text = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+const santim = (v: unknown): number | null => (typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : null);
+
+/** null for an area this version does not know, so it is skipped, not shown wrongly. */
+export function activityFromRow(row: ActivityRow): ActivityEvent | null {
+  const area = AUDIT_AREAS.find((a) => a === row.area);
+  if (!area) return null;
+  const d = row.details ?? {};
+  return {
+    id: Number(row.id),
+    occurredAt: row.occurred_at,
+    area,
+    kind: row.kind,
+    actor: row.actor_id ? { name: row.actor_name ?? "", role: row.actor_role } : null,
+    worker:
+      row.worker_id && row.worker_name
+        ? { id: row.worker_id, name: row.worker_name, profession: row.worker_profession ?? "", photoKey: row.worker_photo_key }
+        : null,
+    profile: row.profile_id ? { id: row.profile_id, name: row.profile_name ?? "" } : null,
+    paymentId: row.payment_id,
+    amountSantim: santim(row.amount_santim),
+    category: text(d.category),
+    changed: Array.isArray(d.changed) ? d.changed.filter((c): c is string => typeof c === "string") : [],
+    oldStatus: text(d.old_status),
+    status: text(d.status),
+    oldPriceSantim: santim(d.old_price_santim),
+    priceSantim: santim(d.price_santim),
+    oldRole: text(d.old_role),
+    role: text(d.role),
+    issue: text(d.issue),
+    revokedAccess: d.revoked_access === true,
+    testMode: d.mode === "test",
+    backfilled: d.backfilled === true,
+  };
+}
+
+/**
+ * The event in words: what happened, to which record, and a link when that
+ * record still exists and this admin may open it.
+ */
+export function describeActivity(
+  e: ActivityEvent,
+  access: Pick<AdminAccess, "permissions">,
+): { title: string; subject: string; href: string | null } {
+  const t = ADMIN_TEXT.activity;
+  const title = t.kinds[e.kind] ?? e.kind;
+  const join = (parts: (string | null | false)[]) => parts.filter(Boolean).join(" – ");
+  const role = (r: string | null) => (r ? (ADMIN_TEXT.roles[r] ?? r) : "");
+  const status = (s: string | null) => (s ? ((ADMIN_TEXT.verification as Record<string, string>)[s] ?? s) : "");
+  const person = e.profile ? e.profile.name || t.unnamed : t.deletedAccount;
+  const amount = e.amountSantim === null ? null : formatEtb(e.amountSantim);
+
+  switch (e.area) {
+    case "worker": {
+      const extra: (string | null)[] = [];
+      if (e.kind === "worker_status_changed" && e.status) extra.push(t.fromTo(status(e.oldStatus), status(e.status)));
+      if (e.oldPriceSantim !== null && e.priceSantim !== null) {
+        extra.push(t.fromTo(formatEtb(e.oldPriceSantim), formatEtb(e.priceSantim)));
+      }
+      if (e.kind === "worker_updated" || (e.changed.length > 1 && e.kind !== "worker_created")) {
+        extra.push(t.changed(e.changed.join(", ")));
+      }
+      return {
+        title,
+        subject: join([e.worker?.name ?? t.deletedWorker, ...(extra.length > 0 ? extra : [e.worker?.profession ?? null])]),
+        href: e.worker && can(access, "workers") ? ROUTES.adminWorker(e.worker.id) : null,
+      };
+    }
+    case "category":
+      return {
+        title,
+        subject: join([e.category, e.changed.length > 0 && t.changed(e.changed.join(", "))]),
+        href: e.kind !== "category_deleted" && can(access, "workers") ? ROUTES.adminCategories : null,
+      };
+    case "customer":
+      return {
+        title,
+        subject: person,
+        href:
+          e.profile && e.kind !== "customer_deleted" && can(access, "customers") ? ROUTES.adminCustomer(e.profile.id) : null,
+      };
+    case "role":
+      return { title, subject: join([person, t.fromTo(role(e.oldRole) || ADMIN_TEXT.roles.customer, role(e.role))]), href: null };
+    case "purchase":
+    case "finance": {
+      const note =
+        e.kind === "refund_recorded"
+          ? e.revokedAccess
+            ? t.accessRemoved
+            : t.accessKept
+          : e.testMode
+            ? t.testMode
+            : null;
+      return {
+        title,
+        subject: join([amount, e.worker?.name ?? t.deletedWorker, note]),
+        href:
+          e.paymentId && can(access, "finance")
+            ? ROUTES.adminPayment(e.paymentId)
+            : e.profile && can(access, "customers")
+              ? ROUTES.adminCustomer(e.profile.id)
+              : null,
+      };
+    }
+  }
+}
+
+/** Who did it: a name and role, "System", or "Not recorded" for older records. */
+export function activityActor(e: ActivityEvent): { name: string; role: string | null } {
+  const t = ADMIN_TEXT.activity;
+  if (e.actor) return { name: e.actor.name || t.unnamed, role: e.actor.role ? (ADMIN_TEXT.roles[e.actor.role] ?? e.actor.role) : null };
+  return { name: e.backfilled ? t.notRecorded : t.system, role: null };
+}
+
+export type AuditFilters = { area: AuditArea | null; from: string | null; to: string | null };
+
+type RawParams = Record<string, string | string[] | undefined>;
+
+export function readAuditFilters(raw: RawParams): AuditFilters {
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  let from = parseDay(one(raw.from));
+  let to = parseDay(one(raw.to));
+  if (from && to && from > to) [from, to] = [to, from];
+  return { area: AUDIT_AREAS.find((a) => a === one(raw.area)) ?? null, from, to };
+}
+
+export function auditHref(path: string, filters: AuditFilters, page = 1): string {
+  const q = new URLSearchParams();
+  if (filters.area) q.set("area", filters.area);
+  if (filters.from) q.set("from", filters.from);
+  if (filters.to) q.set("to", filters.to);
+  if (page > 1) q.set("page", String(page));
+  const s = q.toString();
+  return s ? `${path}?${s}` : path;
+}

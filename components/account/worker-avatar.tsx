@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils";
 
 const SIZES = {
   sm: { box: "size-8 text-caption", px: 32 },
+  /** Admin dashboard lists. */
+  ml: { box: "size-11 text-small", px: 44 },
   md: { box: "size-14 text-small", px: 56 },
   /** Comparison table: 56 px on phones, 72 px from md up. */
   lg: { box: "size-14 text-small md:size-18 md:text-body", px: 72 },

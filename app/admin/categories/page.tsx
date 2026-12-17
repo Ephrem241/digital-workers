@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ListError, ListSkeleton } from "@/components/account/list-states";
+import { BackToWorkers } from "@/components/admin/back-link";
 import { CategoryRow, NewCategoryForm } from "@/components/admin/category-forms";
 import { ADMIN_TEXT } from "@/lib/constants";
 import { listAdminCategories } from "@/lib/services/admin";
@@ -12,6 +13,7 @@ export default function AdminCategoriesPage() {
   return (
     <>
       <div className="flex max-w-2xl flex-col gap-2">
+        <BackToWorkers />
         <h1 className="text-h2">{t.title}</h1>
         <p className="text-muted">{t.text}</p>
       </div>

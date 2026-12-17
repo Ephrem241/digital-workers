@@ -32,6 +32,7 @@
 
   /* Surfaces and text */
   --dw-background: #fafbfc; /* Warm White */
+  --dw-admin-background: #f7f9fc; /* admin pages only (spec 0010); green text on it uses green-700 */
   --dw-surface: #ffffff;
   --dw-surface-muted: #f1f5f9;
   --dw-text: #1f2937;
@@ -73,6 +74,7 @@
   --color-green-700: var(--dw-green-700);
   --color-accent: var(--dw-accent);
   --color-background: var(--dw-background);
+  --color-admin-background: var(--dw-admin-background);
   --color-surface: var(--dw-surface);
   --color-surface-muted: var(--dw-surface-muted);
   --color-text: var(--dw-text);
@@ -91,7 +93,7 @@
 
   /* Manrope is loaded by next/font in app/layout.tsx. */
   --font-sans: var(--font-manrope), Arial, sans-serif;
-  /* Caveat, only for the handwritten tagline on the auth pages (spec 0006). */
+  /* Caveat, only for the handwritten tagline on the auth pages and sidebars. */
   --font-script: var(--font-caveat), "Comic Sans MS", cursive;
 
   /* Radius. Buttons, inputs, chips and the search bar are pills (rounded-full). */
