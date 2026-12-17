@@ -9,6 +9,8 @@
 
 import { isE164 } from "./contact-unlock.ts";
 import { workerPhotoKey } from "./public-workers.ts";
+import { AVAILABILITIES } from "./worker-search.ts";
+import type { Availability } from "@/types";
 
 /** Items per page on the dashboard lists. The database caps this at 100. */
 export const ACCOUNT_PAGE_SIZE = 20;
@@ -64,6 +66,13 @@ export type SavedWorker = {
   photo: string | null;
   verified: boolean;
   unlockPriceSantim: number;
+  yearsExperience: number;
+  skills: readonly string[];
+  languages: readonly string[];
+  /** null when the database holds a value this version does not know. */
+  availability: Availability | null;
+  /** This customer already bought the contact. Decided by the database. */
+  hasContact: boolean;
   savedAt: string;
 };
 
@@ -120,6 +129,11 @@ export type SavedWorkerRow = {
   photo_key: string | null;
   verification_status: string;
   unlock_price_santim: number;
+  years_experience: number;
+  skills: string[] | null;
+  languages: string[] | null;
+  availability: string;
+  has_contact: boolean;
   saved_at: string;
   total_count: number | string;
 };
@@ -232,6 +246,11 @@ export function savedWorkerFromRow(row: SavedWorkerRow): SavedWorker {
     photo: workerPhotoKey(row.worker_id, row.photo_key),
     verified: row.verification_status === "verified",
     unlockPriceSantim: row.unlock_price_santim,
+    yearsExperience: row.years_experience,
+    skills: row.skills ?? [],
+    languages: row.languages ?? [],
+    availability: AVAILABILITIES.find((a) => a === row.availability) ?? null,
+    hasContact: row.has_contact === true,
     savedAt: row.saved_at,
   };
 }

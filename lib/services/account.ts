@@ -21,6 +21,7 @@ import {
   type UnlockedContact,
 } from "@/lib/account";
 import { isWorkerUuid } from "@/lib/contact-unlock";
+import { inPickedOrder, MAX_COMPARE, type FavoriteSort } from "@/lib/favorites";
 import { createClient } from "@/lib/supabase/server";
 
 /*
@@ -77,18 +78,44 @@ export async function listMyPurchases(
   return { kind: "ok", page: toPage(data as PurchaseListRow[] | null, page, purchaseFromRow, limit) };
 }
 
-/** Workers this customer saved, newest first. Listed workers only, no phone numbers. */
+/**
+ * Workers this customer saved, newest first unless sorted otherwise. Public
+ * workers only, no phone numbers. Search and sort run in Postgres.
+ */
 export async function listMySavedWorkers(
   page: number,
   limit: number = ACCOUNT_PAGE_SIZE,
+  { q = "", sort = "recent" }: { q?: string; sort?: FavoriteSort } = {},
 ): Promise<ListResult<SavedWorker>> {
   const supabase = await createClient();
   if (!supabase) return { kind: "error" };
 
   const { data, error } = await supabase
-    .rpc("list_my_saved_workers", { p_limit: limit, p_offset: pageOffset(page, limit) });
+    .rpc("list_my_saved_workers", { p_limit: limit, p_offset: pageOffset(page, limit), p_query: q, p_sort: sort });
   if (error) return failure(error.code);
   return { kind: "ok", page: toPage(data as SavedWorkerRow[] | null, page, savedWorkerFromRow, limit) };
+}
+
+export type ComparisonResult =
+  | { kind: "ok"; workers: SavedWorker[] }
+  | { kind: "signed-out" }
+  | { kind: "error" };
+
+/**
+ * The workers picked for comparison, in the order picked. The same function
+ * as the list: an id this customer has not saved, or that is no longer
+ * public, is simply not returned.
+ */
+export async function getMyComparison(workerIds: readonly string[]): Promise<ComparisonResult> {
+  if (workerIds.length === 0) return { kind: "ok", workers: [] };
+  const supabase = await createClient();
+  if (!supabase) return { kind: "error" };
+
+  const { data, error } = await supabase
+    .rpc("list_my_saved_workers", { p_limit: MAX_COMPARE, p_offset: 0, p_worker_ids: [...workerIds] });
+  if (error) return error.code === "42501" ? { kind: "signed-out" } : { kind: "error" };
+  const rows = (data ?? []) as SavedWorkerRow[];
+  return { kind: "ok", workers: inPickedOrder(workerIds, rows.map(savedWorkerFromRow)) };
 }
 
 export type SummaryResult =

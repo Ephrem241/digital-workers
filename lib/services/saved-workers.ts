@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 
 /*
  * Saved (favourite) workers. Reads and writes go through Postgres functions
- * (is_worker_saved, save_worker, unsave_worker) as the signed-in customer, so
+ * (is_worker_saved, save_worker, unsave_worker, clear_my_saved_workers) as the signed-in customer, so
  * the database enforces who may save what, the 200 limit and the rate limit,
  * and the mobile app calls the same functions.
  *
@@ -39,6 +39,20 @@ export async function setWorkerSaved(workerId: string, save: boolean): Promise<S
   const { error } = await supabase.rpc(save ? "save_worker" : "unsave_worker", {
     p_worker_id: workerId,
   });
+  return outcomeOf(error);
+}
+
+/** Remove every saved worker. Purchases are not touched. */
+export async function clearSavedWorkers(): Promise<SaveOutcome> {
+  const supabase = await createClient();
+  if (!supabase) return "error";
+  if (!(await getSignedInUserId())) return "signed-out";
+
+  const { error } = await supabase.rpc("clear_my_saved_workers");
+  return outcomeOf(error);
+}
+
+function outcomeOf(error: { code?: string } | null): SaveOutcome {
   if (!error) return "ok";
   switch (error.code) {
     case "42501":

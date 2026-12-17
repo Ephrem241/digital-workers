@@ -12,7 +12,7 @@ header or footer on these pages.
 |---|---|---|
 | `/account` | Overview: greeting, 4 stat tiles, browse banner, 3 newest contacts, 3 newest favourites, 5 newest purchases, help card | `get_my_dashboard_summary`, `list_my_contacts`, `list_my_saved_workers`, `list_my_purchases` |
 | `/account/contacts` | Unlocked contacts with Call, Copy and the number (`/account?page=N` redirects here) | `list_my_contacts` |
-| `/account/favorites` | Saved workers, 20 per page | `list_my_saved_workers` |
+| `/account/favorites` | Saved workers (search, sort, 20 per page, Clear All) and a comparison of up to 3 ([spec 0008](specs/0008-favorites-and-comparison.md)) | `list_my_saved_workers`, `get_my_dashboard_summary` |
 | `/account/purchases` | Purchase history | `list_my_purchases` |
 | `/account/purchases/[id]` | One payment: worker, date, amount, status, reference; 404 for unknown or someone else's | `get_my_purchase` |
 | `/account/profile` | Edit display name form | Server Action `updateFullName` |
@@ -39,16 +39,32 @@ header or footer on these pages.
 - Table `saved_workers (customer_id, worker_id, created_at)`, primary key on
   both ids. RLS: a customer selects only their own rows; nobody writes
   directly.
-- Writes go through `save_worker(id)` / `unsave_worker(id)`: listed workers
-  only (`P0002`), at most 200 per customer (`PT400`), 120 changes per hour
+- Writes go through `save_worker(id)` / `unsave_worker(id)` /
+  `clear_my_saved_workers()`: public workers only (`P0002`), at most 200 per customer (`PT400`), 120 changes per hour
   (`PT429`). `is_worker_saved(id)` answers the profile heart (false when
   signed out).
-- A deleted worker's rows are removed by cascade. A hidden worker's row is
-  kept but not listed or counted.
+- "Public" is the same rule as the `workers` policy: listed, pending or
+  verified, in an active category. A deleted worker's rows are removed by
+  cascade. A worker who stops being public keeps the row, but is not listed,
+  counted or compared.
+- Removing favourites deletes `saved_workers` rows only. Purchases and contact
+  access stay.
 - The heart is `SaveWorkerButton` (optimistic, rolls back with a message),
   calling the `toggleSavedWorker` Server Action, which calls `refresh()`.
   Signed out it links to log in, then back to the worker.
-- Access checks: `supabase/tests/saved_workers_0011.sql`.
+- Access checks: `supabase/tests/saved_workers_0011.sql` and
+  `supabase/tests/favorites_compare_0012.sql`.
+
+### Search, sort and compare
+
+- `list_my_saved_workers(p_limit, p_offset, p_query, p_sort, p_worker_ids)`
+  serves the list and the comparison. Sorts: `recent`, `name`, `experience`,
+  `price-low`, `price-high`. More than 3 ids raises `22023`. It returns
+  `has_contact` (already purchased) but never a phone number.
+- The page keeps everything in the URL (`q`, `sort`, `page`, `compare`,
+  `show`), parsed in `lib/favorites.ts`. Ids the customer has not saved are
+  not returned, so an edited link shows nothing extra.
+- `show=1` (Compare Now) opens the table; it needs at least 2 workers.
 
 ## Name changes
 

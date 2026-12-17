@@ -139,12 +139,22 @@ test("savedWorkerFromRow: public fields only, verified flag", () => {
     photo_key: null,
     verification_status: "verified",
     unlock_price_santim: 5000,
+    years_experience: 4,
+    skills: ["Maths"],
+    languages: null,
+    availability: "part-time",
+    has_contact: false,
     saved_at: "2026-12-10T08:00:00Z",
     total_count: 1,
   });
   assert.equal(w.displayName, "Hana T.");
   assert.equal(w.verified, true);
   assert.equal(w.photo, null);
+  assert.equal(w.yearsExperience, 4);
+  assert.deepEqual(w.skills, ["Maths"]);
+  assert.deepEqual(w.languages, []);
+  assert.equal(w.availability, "part-time");
+  assert.equal(w.hasContact, false);
   assert.equal("phoneE164" in w, false);
 });
 
