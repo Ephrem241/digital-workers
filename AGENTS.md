@@ -381,6 +381,13 @@ Customers can:
 - View unlocked contacts
 - Review purchase history
 - Manage their account
+- Save workers as favourites and compare up to three
+
+Saved workers are read and compared only through `list_my_saved_workers`
+(public workers only, at most three ids per comparison, never a phone
+number), and the comparison selection lives in the URL. Reason: one function
+for the website and the mobile app, and no server state
+([spec 0008](docs/specs/0008-favorites-and-comparison.md)).
 
 ### Worker
 Workers do not have accounts. Do not create worker authentication, worker

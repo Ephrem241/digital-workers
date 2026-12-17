@@ -6,6 +6,7 @@ import { Heart } from "lucide-react";
 import { ACCOUNT_TEXT, ROUTES } from "@/lib/constants";
 import { toggleSavedWorker } from "@/lib/services/saved-worker-actions";
 import { cn } from "@/lib/utils";
+import { settleSavedAction } from "./saved-action";
 
 const look =
   "relative inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-wait";
@@ -64,7 +65,7 @@ export function SaveWorkerButton({
           setError(null);
           startTransition(async () => {
             setShown(next);
-            const result = await toggleSavedWorker(workerId, next);
+            const result = await settleSavedAction(toggleSavedWorker(workerId, next));
             if (!result.ok) setError(t.errors[result.outcome]);
           });
         }}

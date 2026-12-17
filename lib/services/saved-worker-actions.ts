@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ROUTES } from "@/lib/constants";
-import { setWorkerSaved, type SaveOutcome } from "@/lib/services/saved-workers";
+import { clearSavedWorkers, setWorkerSaved, type SaveOutcome } from "@/lib/services/saved-workers";
 
 export type ToggleSavedResult = { ok: true } | { ok: false; outcome: Exclude<SaveOutcome, "ok" | "signed-out"> };
 
@@ -22,6 +22,16 @@ export async function toggleSavedWorker(workerId: unknown, save: unknown): Promi
   if (outcome !== "ok") return { ok: false, outcome };
 
   // Counts and lists on the current page read the database again.
+  refresh();
+  return { ok: true };
+}
+
+/** "Clear All" on the favorites page. Takes nothing from the browser. */
+export async function clearAllSavedWorkers(): Promise<ToggleSavedResult> {
+  const outcome = await clearSavedWorkers();
+  if (outcome === "signed-out") redirect(ROUTES.loginThen(ROUTES.accountFavorites));
+  if (outcome !== "ok") return { ok: false, outcome };
+
   refresh();
   return { ok: true };
 }
