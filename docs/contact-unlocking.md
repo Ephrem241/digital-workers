@@ -5,8 +5,9 @@ provider has been chosen yet, so the flow currently ends at **"Payments are
 not available yet"**. Nothing simulates a successful payment.
 
 All the rules are in Postgres
-(`supabase/migrations/0002_workers_and_contact_unlocking.sql`), so the mobile
-app gets the same behaviour by calling the same functions.
+(`supabase/migrations/0002_workers_and_contact_unlocking.sql` and
+`0013_checkout.sql`), so the mobile app gets the same behaviour by calling the
+same functions.
 
 ## Flow today
 
@@ -15,14 +16,29 @@ app gets the same behaviour by calling the same functions.
 2. Customer selects **Unlock Contact**.
 3. Signed out: they go to `/login?next=/workers/[id]#contact` and come back
    to the same worker after logging in (or signing up).
-4. Signed in: the Server Action calls `start_contact_unlock`, which checks
-   the rate limit, the worker, and existing purchases, reads the price from
-   `workers`, and answers `payments_unavailable`. No payment row is created.
-5. Steps 5 to 7 (provider verifies payment, purchase recorded, number shown)
-   come with the payment integration (build step 8).
+4. Signed in: they go to `/account/checkout/[workerId]`. `get_checkout`
+   reads the price, existing access and any open payment. With no row enabled
+   in `payment_providers` it answers `payments_unavailable`, and Pay Now stays
+   disabled. No payment row is created.
+5. `/account/checkout/result/[paymentId]` shows what happened to one payment,
+   read from the stored row and never from the URL. No customer reaches it
+   until a provider creates payments.
 
-Demo workers (development only) are not in the database. Unlocking one says
-"This is a demo profile".
+Demo workers (development only) are not in the database, so they have no
+checkout.
+
+## Checkout rules (migration 0013)
+
+| Function | Who calls it | What it does |
+|---|---|---|
+| `get_checkout(p_worker_id)` | Signed-in customer | Reads the worker, price and status for the page. |
+| `create_contact_payment(p_worker_id, p_provider, p_expected_santim)` | Signed-in customer | Creates one `pending` payment at the server's price. Refuses a changed price, an owned contact, a disabled account and a disabled provider; returns the open payment instead of creating a second. |
+| `record_verified_payment(...)` | `service_role` only | The only way money becomes access. Checks amount, ETB, mode (test or live) and the provider's transaction id, then grants access once. A repeated event changes nothing. |
+| `close_unpaid_payment(...)` | `service_role` only | Marks a pending payment `failed` or `cancelled`, so the customer can try again. |
+
+A verified payment that does not match, or that did not give access, keeps the
+reason in `payments.issue`. The customer sees "We're checking this payment";
+admins see "Needs review" on `/admin/payments`. Recording a refund settles it.
 
 ## Tables
 
@@ -70,18 +86,15 @@ still returns only the contacts they bought, so it cannot reveal anything new.
 
 ## To do in build step 8 (payment integration)
 
-- Refuse to create a payment for a disabled account (`profiles.disabled_at`),
-  as `start_contact_unlock` already does.
-- In `start_contact_unlock`: insert a `pending` payment at the server-decided
-  price and return the provider's checkout details instead of
-  `payments_unavailable`.
-- A webhook handler (Edge Function, so it can use server credentials outside
-  this app) that verifies the event with the provider, marks the payment
-  `succeeded` and inserts the `contact_purchases` row, both in one
-  transaction. The unique constraints make repeated webhooks harmless.
-  Insert the purchase with
-  `on conflict (customer_id, worker_id) where revoked_at is null do nothing`
-  (the live-purchase index from migration 0007).
+The database side is ready. A provider still needs:
+
+- A row in `payment_providers`, enabled only after real test payments pass.
+- An Edge Function that calls `create_contact_payment`, starts the payment
+  with the provider, and returns its checkout address. Then Pay Now is enabled.
+- A webhook Edge Function that checks the signature, asks the provider's
+  verify API for the truth, and calls `record_verified_payment` or
+  `close_unpaid_payment`. It must be safe to receive the same event many times.
+- A scheduled check of payments left `pending`, through the outbox worker.
 - Refunds through the provider: call the provider's refund API first, then
   `admin_record_refund` to record it. Until then the admin pays back outside
   the app and only records it.

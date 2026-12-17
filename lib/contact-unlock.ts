@@ -13,7 +13,7 @@ export type ContactAccess =
   | { kind: "unconfigured" }
   /** Not signed in: "Unlock Contact" goes to log in, then back here. */
   | { kind: "signed-out" }
-  /** Signed in, not bought: "Unlock Contact" starts the unlock. */
+  /** Signed in, not bought: "Unlock Contact" goes to checkout. */
   | { kind: "locked" }
   /** Bought (or admin): the phone number, read live from the database. */
   | { kind: "unlocked"; phoneE164: string }
@@ -24,27 +24,8 @@ export type ContactAccess =
   /** The database could not be reached or answered unexpectedly. */
   | { kind: "error" };
 
-/** Outcome of selecting "Unlock Contact", shown in the panel. */
-export type UnlockResult =
-  | "idle"
-  | "payments-unavailable"
-  | "already-unlocked"
-  | "not-available"
-  | "rate-limited"
-  /** An admin has disabled this account: no new unlocks. */
-  | "account-disabled"
-  | "demo"
-  | "error";
-
-export type UnlockFormState = { result: UnlockResult };
-
-export const initialUnlockState: UnlockFormState = { result: "idle" };
-
 /** Row returned by the `get_worker_contact` RPC. */
 export type WorkerContactRow = { status: string; phone_e164: string | null };
-
-/** Row returned by the `start_contact_unlock` RPC. */
-export type StartUnlockRow = { status: string; price_santim: number | null };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -68,28 +49,6 @@ export function contactAccessFromRow(row: WorkerContactRow | null | undefined): 
       return { kind: "rate-limited" };
     default:
       return { kind: "error" };
-  }
-}
-
-/**
- * Map a `start_contact_unlock` row to a result. Nothing here can produce a
- * successful purchase: access only ever comes from the database after a
- * verified payment.
- */
-export function unlockResultFromRow(row: StartUnlockRow | null | undefined): UnlockResult {
-  switch (row?.status) {
-    case "payments_unavailable":
-      return "payments-unavailable";
-    case "already_unlocked":
-      return "already-unlocked";
-    case "not_available":
-      return "not-available";
-    case "rate_limited":
-      return "rate-limited";
-    case "account_disabled":
-      return "account-disabled";
-    default:
-      return "error";
   }
 }
 

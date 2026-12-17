@@ -2,10 +2,7 @@ import "server-only";
 import {
   contactAccessFromRow,
   isWorkerUuid,
-  unlockResultFromRow,
   type ContactAccess,
-  type StartUnlockRow,
-  type UnlockResult,
   type WorkerContactRow,
 } from "@/lib/contact-unlock";
 import { getSignedInUserId } from "@/lib/services/auth";
@@ -13,17 +10,16 @@ import { createClient } from "@/lib/supabase/server";
 import type { WorkerSummary } from "@/types";
 
 /*
- * Contact access and unlocking. Both calls go to Postgres functions
- * (get_worker_contact, start_contact_unlock) as the signed-in customer, so the
- * database decides access, price and rate limits, and the mobile app calls the
- * same functions.
+ * Contact access. Calls the Postgres function get_worker_contact as the
+ * signed-in customer, so the database decides access and rate limits, and the
+ * mobile app calls the same function. Paying is in lib/services/checkout.ts.
  *
  * Never cache anything from this file: it is per customer and includes phone
  * numbers. Call it only inside a <Suspense> boundary (it reads the session).
  */
 
 /** What the contact panel should show for this customer and worker. */
-export async function getContactAccess(worker: WorkerSummary): Promise<ContactAccess> {
+export async function getContactAccess(worker: Pick<WorkerSummary, "id" | "isDemo">): Promise<ContactAccess> {
   const supabase = await createClient();
   if (!supabase) return { kind: "unconfigured" };
 
@@ -40,26 +36,4 @@ export async function getContactAccess(worker: WorkerSummary): Promise<ContactAc
     return error.code === "42501" ? { kind: "signed-out" } : { kind: "error" };
   }
   return contactAccessFromRow(data);
-}
-
-export type StartUnlockOutcome = UnlockResult | "signed-out";
-
-/**
- * The customer selected "Unlock Contact". Until a payment provider is
- * integrated the best possible answer is "payments-unavailable"; nothing here
- * creates a payment or grants access.
- */
-export async function startContactUnlock(worker: WorkerSummary): Promise<StartUnlockOutcome> {
-  const supabase = await createClient();
-  if (!supabase) return "error";
-
-  if (!(await getSignedInUserId())) return "signed-out";
-
-  if (worker.isDemo || !isWorkerUuid(worker.id)) return "demo";
-
-  const { data, error } = await supabase
-    .rpc("start_contact_unlock", { p_worker_id: worker.id })
-    .maybeSingle<StartUnlockRow>();
-  if (error) return error.code === "42501" ? "signed-out" : "error";
-  return unlockResultFromRow(data);
 }

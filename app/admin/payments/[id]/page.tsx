@@ -6,13 +6,14 @@ import { ListError, ListSkeleton } from "@/components/account/list-states";
 import { BackToPayments } from "@/components/admin/back-link";
 import { PaymentAccessNote } from "@/components/admin/payment-list";
 import { RefundForm } from "@/components/admin/refund-form";
-import { PaymentBadge } from "@/components/admin/status-badges";
+import { NeedsReviewBadge, PaymentBadge } from "@/components/admin/status-badges";
+import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { formatAccountDate } from "@/lib/account";
 import { canRefund, paymentCustomerName, type AdminPaymentDetail } from "@/lib/admin-payments";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
 import { isWorkerUuid } from "@/lib/contact-unlock";
-import { formatEtb } from "@/lib/pricing";
+import { formatEtb, SANTIM_PER_BIRR } from "@/lib/pricing";
 import { getAdminPayment } from "@/lib/services/admin";
 
 export const metadata: Metadata = { title: ADMIN_TEXT.payments.detailTitle };
@@ -64,7 +65,13 @@ async function PaymentContent({ id }: { id: string }) {
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-h4 font-bold text-navy tabular-nums">{amount}</span>
           <PaymentBadge status={payment.status} />
+          {payment.issue && <NeedsReviewBadge />}
         </div>
+        {payment.issue && (
+          <Alert tone="warning" title={t.needsReview} size="sm">
+            {t.issues[payment.issue] ?? t.issueUnknown}
+          </Alert>
+        )}
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -99,6 +106,14 @@ async function PaymentContent({ id }: { id: string }) {
               <Field label={t.providerReference}>
                 <span className="break-all">{payment.reference}</span>
               </Field>
+              {payment.receivedSantim !== null && (
+                <Field label={t.received}>
+                  {/* The currency is in the issue text: a mismatch may not be ETB. */}
+                  {payment.issue === "currency_mismatch"
+                    ? (payment.receivedSantim / SANTIM_PER_BIRR).toFixed(2)
+                    : formatEtb(payment.receivedSantim)}
+                </Field>
+              )}
               <Field label={t.created}>{formatAccountDate(payment.createdAt)}</Field>
               {payment.succeededAt && <Field label={t.succeeded}>{formatAccountDate(payment.succeededAt)}</Field>}
               {payment.refundedAt && <Field label={t.refunded}>{formatAccountDate(payment.refundedAt)}</Field>}

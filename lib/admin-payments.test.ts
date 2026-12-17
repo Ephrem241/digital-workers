@@ -80,6 +80,20 @@ test("list rows: deleted people, unknown access, bad rows", () => {
   assert.equal(paymentListItemFromRow({ ...listRow, amount_santim: 1.5 }), null);
 });
 
+test("review: issue and received amount, cleared by a refund", () => {
+  const review = { id: "p1", issue: "amount_mismatch", received_santim: 100 };
+  const open = paymentDetailFromRow({ ...detailRow, status: "failed" }, review);
+  assert.equal(open?.issue, "amount_mismatch");
+  assert.equal(open?.receivedSantim, 100);
+  assert.equal(paymentDetailFromRow({ ...detailRow, status: "refunded" }, review)?.issue, null);
+  // The normal case: what was received is the price.
+  const normal = paymentDetailFromRow(detailRow, { id: "p1", issue: null, received_santim: detailRow.amount_santim });
+  assert.equal(normal?.issue, null);
+  assert.equal(normal?.receivedSantim, null);
+  assert.equal(paymentListItemFromRow(listRow)?.issue, null);
+  assert.equal(paymentListItemFromRow(listRow, "duplicate_payment")?.issue, "duplicate_payment");
+});
+
 test("detail without a refund", () => {
   const d = paymentDetailFromRow(detailRow);
   assert.ok(d);

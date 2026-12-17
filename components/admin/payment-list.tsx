@@ -5,7 +5,7 @@ import { formatAccountDate } from "@/lib/account";
 import { paymentCustomerName, type AdminPaymentListItem, type PaymentAccess } from "@/lib/admin-payments";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
 import { formatEtb } from "@/lib/pricing";
-import { PaymentBadge } from "./status-badges";
+import { NeedsReviewBadge, PaymentBadge } from "./status-badges";
 
 /** What the payment did for access, as an icon plus text (never colour alone). */
 export function PaymentAccessNote({ access }: { access: PaymentAccess }) {
@@ -48,9 +48,10 @@ export function PaymentList({ payments }: { payments: readonly AdminPaymentListI
                 </p>
                 <PaymentAccessNote access={p.access} />
               </div>
-              <div className="flex shrink-0 items-center gap-3 md:flex-col md:items-end md:gap-1.5">
+              <div className="flex shrink-0 flex-wrap items-center gap-3 md:flex-col md:items-end md:gap-1.5">
                 <span className="font-bold text-navy tabular-nums">{amount}</span>
                 <PaymentBadge status={p.status} />
+                {p.issue && <NeedsReviewBadge />}
               </div>
             </Card>
           </li>

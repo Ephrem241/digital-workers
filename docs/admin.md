@@ -56,8 +56,7 @@ rules.
 
 - **Disabling** stops the account from starting new contact unlocks:
   `start_contact_unlock` answers `account_disabled` and the profile page says
-  so. The payment integration must check the same flag before it creates a
-  payment.
+  so. `get_checkout` and `create_contact_payment` (0013) check the same flag.
 - **Bought contacts stay readable** after disabling, as AGENTS.md requires
   that purchased contacts remain accessible. The customer already has those
   numbers.
@@ -151,3 +150,11 @@ database (they still use demo data), an admin edit shows up immediately.
   failed payments with the provider. These come with the payment integration
   (build step 8).
 - An audit log of admin changes.
+
+## Payments that need review (migration 0013)
+
+A payment the provider confirmed can still not match ours: wrong amount, wrong
+currency, test instead of live, a reused transaction, or a second payment for
+a contact the customer already has. The reason is stored in `payments.issue`.
+The payment list shows a "Needs review" badge, and the payment page explains
+the reason in words with the amount received. Recording a refund settles it.

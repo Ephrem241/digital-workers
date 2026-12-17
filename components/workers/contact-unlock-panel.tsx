@@ -5,7 +5,6 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { formatPhone, telHref, type ContactAccess } from "@/lib/contact-unlock";
 import { PROFILE_TEXT, ROUTES } from "@/lib/constants";
 import { formatEtb } from "@/lib/pricing";
-import { UnlockContactForm } from "./unlock-contact-form";
 
 export type ContactUnlockPanelProps = {
   workerId: string;
@@ -20,9 +19,9 @@ export type ContactUnlockPanelProps = {
 /**
  * The contact box on a worker profile. The state comes from the database
  * (see lib/services/contacts.ts); the phone number reaches this component only
- * when the database says the customer bought it. There is no simulated
- * success: until a payment provider is integrated, unlocking ends at
- * "Payments are not available yet".
+ * when the database says the customer bought it. "Unlock Contact" goes to
+ * checkout, which says "Payments are not available yet" until a payment
+ * provider is integrated.
  */
 export function ContactUnlockPanel({ workerId, workerName, priceSantim, access }: ContactUnlockPanelProps) {
   const t = PROFILE_TEXT.contact;
@@ -122,7 +121,11 @@ function PanelAction({ workerId, access }: { workerId: string; access: ContactAc
       );
 
     case "locked":
-      return <UnlockContactForm workerId={workerId} />;
+      return (
+        <ButtonLink href={ROUTES.checkout(workerId)} fullWidth leadingIcon={lockIcon}>
+          {t.unlock}
+        </ButtonLink>
+      );
 
     case "unlocked": {
       const href = telHref(access.phoneE164);

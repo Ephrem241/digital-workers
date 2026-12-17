@@ -26,13 +26,13 @@ export function PurchaseStatusBadge({ status }: { status: PaymentStatus }) {
   );
 }
 
-/** "View Details →" for one payment. */
+/** "View Details →" for one payment. An open payment goes to its status page. */
 export function PurchaseDetailsLink({ purchase: p }: { purchase: PurchaseRecord }) {
   const t = ACCOUNT_TEXT.purchaseTable;
   const name = p.worker?.displayName ?? ACCOUNT_TEXT.purchases.removedWorker;
   return (
     <Link
-      href={ROUTES.accountPurchase(p.paymentId)}
+      href={p.status === "pending" ? ROUTES.checkoutResult(p.paymentId) : ROUTES.accountPurchase(p.paymentId)}
       aria-label={t.viewDetailsOf(name, formatAccountDate(p.createdAt))}
       className="relative inline-flex items-center gap-1.5 text-small font-semibold whitespace-nowrap text-green-700 before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[''] hover:underline"
     >

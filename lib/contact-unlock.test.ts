@@ -5,7 +5,6 @@ import {
   formatPhone,
   isWorkerUuid,
   telHref,
-  unlockResultFromRow,
 } from "./contact-unlock.ts";
 
 test("only UUIDs are treated as real worker ids", () => {
@@ -33,16 +32,6 @@ test("unexpected contact rows never show a number", () => {
   assert.deepEqual(contactAccessFromRow({ status: "unlocked", phone_e164: null }), { kind: "error" });
   assert.deepEqual(contactAccessFromRow({ status: "unlocked", phone_e164: "<script>" }), { kind: "error" });
   assert.deepEqual(contactAccessFromRow({ status: "paid", phone_e164: "+251911234567" }), { kind: "error" });
-});
-
-test("unlock rows map to results, with no success state", () => {
-  assert.equal(unlockResultFromRow({ status: "payments_unavailable", price_santim: 5000 }), "payments-unavailable");
-  assert.equal(unlockResultFromRow({ status: "already_unlocked", price_santim: null }), "already-unlocked");
-  assert.equal(unlockResultFromRow({ status: "not_available", price_santim: null }), "not-available");
-  assert.equal(unlockResultFromRow({ status: "account_disabled", price_santim: null }), "account-disabled");
-  assert.equal(unlockResultFromRow({ status: "rate_limited", price_santim: null }), "rate-limited");
-  assert.equal(unlockResultFromRow({ status: "succeeded", price_santim: 5000 }), "error");
-  assert.equal(unlockResultFromRow(null), "error");
 });
 
 test("formats Ethiopian numbers and leaves others as stored", () => {

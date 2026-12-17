@@ -43,7 +43,12 @@ export type AdminPaymentListItem = {
   /** null when the worker has been deleted. */
   worker: { id: string; name: string } | null;
   access: PaymentAccess;
+  /** Why a verified payment needs an admin (payments.issue), or null. */
+  issue: string | null;
 };
+
+/** The review columns of `payments`, read by admins through RLS. */
+export type PaymentIssueRow = { id: string; issue: string | null; received_santim: number | null };
 
 export type AdminRefund = {
   amountSantim: number;
@@ -63,6 +68,8 @@ export type AdminPaymentDetail = Omit<AdminPaymentListItem, "access"> & {
   /** The contact purchase this payment paid for, if one was recorded. */
   purchase: { createdAt: string; revokedAt: string | null } | null;
   refund: AdminRefund | null;
+  /** What the provider says was paid, when it was not the price. */
+  receivedSantim: number | null;
 };
 
 /** Row returned by `admin_list_payments`. */
@@ -126,7 +133,10 @@ function workerFromRow(row: Pick<AdminPaymentListRow, "worker_id" | "worker_name
 }
 
 /** Map a list row. Rows with an unknown status or a bad amount are dropped. */
-export function paymentListItemFromRow(row: AdminPaymentListRow): AdminPaymentListItem | null {
+export function paymentListItemFromRow(
+  row: AdminPaymentListRow,
+  issue: string | null = null,
+): AdminPaymentListItem | null {
   if (!isPaymentStatus(row.status) || !isAmount(row.amount_santim)) return null;
   const access: PaymentAccess = row.access === "unlocked" || row.access === "revoked" ? row.access : "none";
   return {
@@ -139,11 +149,15 @@ export function paymentListItemFromRow(row: AdminPaymentListRow): AdminPaymentLi
     customer: customerFromRow(row),
     worker: workerFromRow(row),
     access,
+    issue,
   };
 }
 
 /** Map the detail row. null when the row is unusable. */
-export function paymentDetailFromRow(row: AdminPaymentDetailRow): AdminPaymentDetail | null {
+export function paymentDetailFromRow(
+  row: AdminPaymentDetailRow,
+  review: PaymentIssueRow | null = null,
+): AdminPaymentDetail | null {
   if (!isPaymentStatus(row.status) || !isAmount(row.amount_santim)) return null;
   const refund: AdminRefund | null =
     row.refund_created_at && isAmount(row.refund_amount_santim)
@@ -173,6 +187,10 @@ export function paymentDetailFromRow(row: AdminPaymentDetailRow): AdminPaymentDe
       ? { createdAt: row.purchase_created_at, revokedAt: row.purchase_revoked_at }
       : null,
     refund,
+    // A refund settles the issue.
+    issue: row.status === "refunded" ? null : (review?.issue ?? null),
+    receivedSantim:
+      review?.received_santim != null && review.received_santim !== row.amount_santim ? review.received_santim : null,
   };
 }
 

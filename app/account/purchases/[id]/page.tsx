@@ -11,7 +11,7 @@ import { WorkerAvatar } from "@/components/account/worker-avatar";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatAccountDate } from "@/lib/account";
-import { ACCOUNT_TEXT, ROUTES } from "@/lib/constants";
+import { ACCOUNT_TEXT, CHECKOUT_TEXT, ROUTES } from "@/lib/constants";
 import { formatEtb } from "@/lib/pricing";
 import { getMyPurchase } from "@/lib/services/account";
 
@@ -109,7 +109,7 @@ async function PurchaseContent({ id }: { id: string }) {
       ) : (
         <p className="flex items-start gap-2 text-small text-text">
           <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-navy" />
-          {t.noAccess}
+          {p.needsReview ? CHECKOUT_TEXT.result.states.review.text : t.noAccess}
         </p>
       )}
     </Card>

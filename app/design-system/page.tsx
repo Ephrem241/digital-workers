@@ -20,6 +20,8 @@ import {
   Users,
 } from "lucide-react";
 import { CategoryCard } from "@/components/categories/category-card";
+import { CheckoutView } from "@/components/checkout/checkout-view";
+import { PaymentResultView } from "@/components/checkout/payment-result-view";
 import { FormAlert } from "@/components/forms/form-alert";
 import { BrandBanner } from "@/components/layout/brand-banner";
 import { BrandPanel } from "@/components/layout/brand-panel";
@@ -42,7 +44,7 @@ import { Switch } from "@/components/ui/switch";
 import { VerificationBadge } from "@/components/workers/verification-badge";
 import { WorkerCard } from "@/components/workers/worker-card";
 import { ProfileHighlights } from "@/components/workers/worker-profile";
-import { DEMO_SHOWCASE as D } from "@/lib/demo-data";
+import { DEMO_CHECKOUT as C, DEMO_SHOWCASE as D } from "@/lib/demo-data";
 import { LOCATIONS, ROUTES, UI_TEXT } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -568,6 +570,22 @@ export default function DesignSystemPage() {
               <FormAlert tone="success">Your changes were saved.</FormAlert>
               <FormAlert tone="info">We sent a link to your email.</FormAlert>
             </State>
+          </div>
+        </Block>
+
+        <Block id="st-checkout" title="Checkout">
+          <div className="flex flex-col gap-12">
+            {C.checkouts.map(({ label, checkout }) => (
+              <State key={label} label={`checkout: ${label}`} className="[&>div]:block">
+                <CheckoutView checkout={checkout} methods={C.methods} />
+              </State>
+            ))}
+            {C.results.map(({ label, purchase }) => (
+              <State key={label} label={`payment result: ${label}`} className="[&>div]:block">
+                {/* No phone number in demo data: the paid state shows the "missing number" message. */}
+                <PaymentResultView purchase={purchase} contact={{ kind: "missing" }} />
+              </State>
+            ))}
           </div>
         </Block>
 
