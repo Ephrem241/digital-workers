@@ -390,12 +390,13 @@ needs moving.
   notes never go in the audit log.
 
 ## Result
-Built on 2026-12-19, branch `feat/admin-dashboard-design`. **Not live yet:**
-migration 0015, the three Edge Functions and the private bucket wait for the
-owner's go-ahead, in the order under "Going live".
+Built on 2026-12-19 and merged in PR #26. The website, migration 0015 and the
+three Edge Functions went live the same day. The merge deployed the website
+before the migration, because Vercel deploys `main` automatically.
 
 Not tested: the signed-in admin pages in a browser (no admin account exists)
-and uploads to real R2. The database rules passed in PGlite, not on Supabase.
+and uploads to real R2. The SQL tests ran in PGlite; on Supabase only
+read-only checks were made.
 
 Differences from the plan:
 - Table or cards depends on the space beside the sidebar, so 1024 px shows
