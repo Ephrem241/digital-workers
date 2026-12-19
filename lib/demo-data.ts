@@ -9,9 +9,11 @@
  *   without a database). With Supabase configured, pages show real workers.
  * - Testimonials: still demo in development until real, permitted quotes exist.
  */
+import type { AdminCategory, AdminWorkerDetail, AdminWorkerListItem } from "./admin.ts";
 import type { AdminPermission } from "./admin-access.ts";
 import type { ActivityEvent } from "./admin-activity.ts";
 import { addDays, daysInPeriod, type AdminDashboard, type Figure, type Period } from "./admin-dashboard.ts";
+import type { WorkerCounts, WorkerHistoryEntry, WorkerLocation } from "./admin-workers.ts";
 import type { PurchaseDetail } from "./account.ts";
 import type { Checkout, CheckoutWorker, PaymentMethod } from "./checkout.ts";
 import type { Availability, Testimonial, WorkerProfile, WorkerSummary } from "@/types";
@@ -534,3 +536,105 @@ export function demoAdminActivity(now: Date): ActivityEvent[] {
     occurredAt: new Date(now.getTime() - minutes[i] * 60_000).toISOString(),
   }));
 }
+
+/* ------------------------------------------------------------------------- */
+/* Worker Management previews, /design-system/admin/workers (spec 0011)      */
+/* ------------------------------------------------------------------------- */
+
+const demoId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+/** [name, profession, category slug, city, years, status, price in ETB, published] */
+const DEMO_ADMIN_WORKERS = [
+  ["Selam A. (demo)", "Houseworker", "houseworkers", "Addis Ababa", 5, "verified", 50, true],
+  ["Abebe K. (demo)", "Delivery Worker", "delivery-workers", "Adama", 3, "pending", 50, true],
+  ["Meron T. (demo)", "Nanny", "nannies", "Hawassa", 8, "verified", 75, true],
+  ["Dawit M. (demo)", "Driver", "drivers", "Bahir Dar", 0, "suspended", 60, true],
+  ["Hana G. (demo)", "Private Tutor for Mathematics and Physics", "tutors", "Dire Dawa", 12, "rejected", 1250, false],
+  ["Fitsum G. (demo)", "Chef", "chefs", "Mekelle", 1, "pending", 100, false],
+] as const;
+
+export const DEMO_ADMIN_CATEGORIES: readonly AdminCategory[] = [
+  ["houseworkers", "Houseworkers"],
+  ["delivery-workers", "Delivery Workers"],
+  ["nannies", "Nannies"],
+  ["drivers", "Drivers"],
+  ["tutors", "Tutors"],
+  ["chefs", "Chefs"],
+].map(([slug, name], i) => ({ id: demoId(900 + i), slug, name, sortOrder: i, isActive: slug !== "chefs" }));
+
+export const DEMO_WORKER_COUNTS: WorkerCounts = {
+  total: 1248,
+  verified: 1072,
+  pending: 148,
+  rejected: 7,
+  suspended: 21,
+  drafts: 64,
+};
+
+export const DEMO_WORKER_LOCATIONS: readonly WorkerLocation[] = [
+  { slug: "addis-ababa", name: "Addis Ababa" },
+  { slug: "adama", name: "Adama" },
+  { slug: "hawassa", name: "Hawassa" },
+];
+
+export const DEMO_ADMIN_WORKER_LIST: readonly AdminWorkerListItem[] = DEMO_ADMIN_WORKERS.map(
+  ([displayName, profession, categorySlug, location, yearsExperience, verificationStatus, price, isListed], i) => ({
+    id: demoId(i + 1),
+    workerNumber: 123 + i,
+    displayName,
+    profession,
+    categorySlug,
+    categoryName: DEMO_ADMIN_CATEGORIES.find((c) => c.slug === categorySlug)?.name ?? categorySlug,
+    location,
+    yearsExperience,
+    verificationStatus,
+    unlockPriceSantim: price * 100,
+    photoKey: i === 0 ? "/images/demo/worker-selam-a.jpg" : null,
+    mainPhotoId: null,
+    isListed,
+    hasPhone: i !== 5,
+    createdAt: "2026-12-01T09:00:00Z",
+  }),
+);
+
+/** One worker's page. Private fields say "demo" and there is never a phone number. */
+export function demoAdminWorker(status: AdminWorkerDetail["verificationStatus"] = "pending"): AdminWorkerDetail {
+  return {
+    ...DEMO_ADMIN_WORKER_LIST[0],
+    fullName: "Demo Full Name",
+    email: "demo@example.com",
+    area: "Bole",
+    bio: "Experienced and reliable houseworker with over 5 years of experience in home care and cleaning.",
+    skills: ["Cleaning", "Cooking", "Child Care"],
+    languages: ["Amharic", "English"],
+    availability: "flexible",
+    verificationStatus: status,
+    suspendedFrom: status === "suspended" ? "verified" : null,
+    photos: [1, 2, 3].map((n) => ({ id: demoId(800 + n), isMain: n === 1 })),
+    consentRecordedAt: "2026-12-01T09:00:00Z",
+    phoneE164: null,
+    purchaseCount: status === "verified" ? 3 : 0,
+    updatedAt: "2026-12-10T09:00:00Z",
+  };
+}
+
+export const DEMO_WORKER_HISTORY: readonly WorkerHistoryEntry[] = [
+  {
+    id: 2,
+    oldStatus: "rejected",
+    newStatus: "verified",
+    checks: ["id_seen", "phone_confirmed", "references_called"],
+    note: null,
+    actorName: "Demo Admin",
+    createdAt: "2026-12-10T09:00:00Z",
+  },
+  {
+    id: 1,
+    oldStatus: "pending",
+    newStatus: "rejected",
+    checks: [],
+    note: "The phone number did not answer. Call again next week.",
+    actorName: null,
+    createdAt: "2026-12-05T09:00:00Z",
+  },
+];

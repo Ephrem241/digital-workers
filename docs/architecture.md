@@ -12,9 +12,10 @@ every layer you add here, with its reason and its cost.
 | Next.js 16 on Vercel | Website and admin dashboard. Server components by default, Cache Components (`cacheComponents: true`) | One app for the public site and the admin. Vercel runs it with no servers to manage | Vercel Hobby plan (free, with usage quotas) |
 | Supabase Postgres | All data: categories, workers, worker contacts, payments, purchases, refunds, profiles | One database. RLS and Postgres functions hold the business rules, so the future mobile app shares them | Supabase plan (free tier during development) |
 | Clerk | Customer and admin sign in and sessions; Supabase trusts its tokens (third party auth) | Prebuilt sign in, sign up and account screens, and an Expo SDK for the mobile app ([spec 0004](specs/0004-clerk-auth-r2-media/index.md)) | Clerk plan (free tier during development; check the limits before launch) |
-| Cloudflare R2, public bucket | Worker profile photos, by object key (`workers.photo_key`) | No fee each time a photo is viewed, and it sits behind Cloudflare's CDN | 10 GB a month free, then storage per GB-month (USD 0.015, rising to 0.0185 from 2027-01-01) plus a fee per write and read operation |
+| Cloudflare R2, public bucket | Copies of the main photo of public workers (`workers.photo_key`) | No fee each time a photo is viewed, and it sits behind Cloudflare's CDN | 10 GB a month free, then storage per GB-month (USD 0.015, rising to 0.0185 from 2027-01-01) plus a fee per write and read operation |
+| Cloudflare R2, private bucket | Original worker photos (`worker_photos.photo_key`), opened by admins through links that expire within 5 minutes | A draft or suspended worker's photo must not be public ([spec 0011](specs/0011-admin-worker-management.md)) | Shares the same free 10 GB and prices. A public worker's main photo is stored twice |
 | Cloudflare Image Transformations | Resizes photos per device from the media domain (`lib/media-loader.ts`) | Small images on phones without Vercel's optimiser | 5,000 unique transformations a month free, then USD 0.50 per 1,000. Widths are fixed (96, 256, 384, 640, 828, 1200) to keep this small |
-| Outbox (`private.outbox_jobs`) + `outbox-worker` Edge Function + Supabase Cron | R2 deletes and cache purges after a photo is replaced, hidden or deleted | The customer and admin never wait on Cloudflare, and a failure retries | Included in the Supabase plan (one cron run a minute, only when jobs are due) |
+| Outbox (`private.outbox_jobs`) + `outbox-worker` Edge Function + Supabase Cron | Copies a main photo to the public bucket when a worker goes public; R2 deletes and cache purges when it is replaced, hidden or deleted | The customer and admin never wait on Cloudflare, and a failure retries | Included in the Supabase plan (one cron run a minute, only when jobs are due) |
 
 There is no Redis, queue service, search service, read replica or CDN layer
 beyond what Vercel and Supabase provide.
@@ -62,7 +63,7 @@ beyond what Vercel and Supabase provide.
 ## Not yet added
 
 - **More outbox job kinds** (emails, SMS, push, payment reconciliation).
-  The outbox exists for R2 clean-up; add a `kind` per new job.
+  The outbox exists for R2 copies and clean-up; add a `kind` per new job.
 - **Payment provider.** Not chosen yet, so payments are blocked.
 - **Analytics and error tracking.** Not chosen yet. Ask before adding one.
 
@@ -73,3 +74,4 @@ beyond what Vercel and Supabase provide.
 | 2026-12-06 | Turned off Vercel image optimisation | The Hobby plan's optimisation quota returned 402 | None. Photos are served at their original size |
 | 2026-12-15 | Clerk replaces Supabase Auth; Cloudflare R2 and image resizing replace Supabase Storage; outbox and cron added | Spec 0004 | See the table above |
 | 2026-12-17 | Audit log table (`private.audit_events`) and live dashboard figures in Postgres; charts are our own SVG | [Spec 0010](specs/0010-admin-dashboard-from-design.md) | None. No new service or package |
+| 2026-12-19 | Private R2 bucket for original photos, `media-view-url` function, and a publish job in the outbox (built, not live yet) | [Spec 0011](specs/0011-admin-worker-management.md) | See the table above. No new package |

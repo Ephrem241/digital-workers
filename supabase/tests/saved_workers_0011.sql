@@ -16,8 +16,8 @@ insert into public.profiles (id, full_name, role, email) values
   ('user_t11B', 'Customer B', 'customer', 'b11@example.test');
 
 create temp table t_ids as
-  select (select id from public.workers where is_listed order by created_at limit 1) as w1,
-         (select id from public.workers where is_listed order by created_at offset 1 limit 1) as w2,
+  select (select id from public.workers where is_listed and verification_status = 'verified' order by created_at limit 1) as w1,
+         (select id from public.workers where is_listed and verification_status = 'verified' order by created_at offset 1 limit 1) as w2,
          null::uuid as hidden_w,
          null::uuid as pay_a;
 grant select on t_ids to anon, authenticated;
@@ -25,9 +25,9 @@ grant select on t_ids to anon, authenticated;
 -- 200 listed fixture workers, all saved by B (to test the limit), plus one
 -- hidden worker.
 insert into public.workers (display_name, profession, category_id, location, location_slug,
-                            unlock_price_santim, is_listed, consent_recorded_at)
+                            unlock_price_santim, is_listed, consent_recorded_at, verification_status)
 select 'Fixture ' || g, 'Tester', (select id from public.categories limit 1), 'Addis Ababa',
-       'addis-ababa', 5000, true, now()
+       'addis-ababa', 5000, true, now(), 'verified'
 from generate_series(1, 201) g;
 update t_ids set hidden_w = (select id from public.workers where display_name = 'Fixture 201');
 update public.workers set is_listed = false where id = (select hidden_w from t_ids);

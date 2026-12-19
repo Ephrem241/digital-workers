@@ -135,8 +135,6 @@ export function ProfileHighlights({ worker, className }: { worker: WorkerProfile
   const items: Highlight[] = [];
   if (worker.verificationStatus === "verified") {
     items.push({ key: "verified", icon: <ShieldCheck />, ...t.verified });
-  } else if (worker.verificationStatus === "pending") {
-    items.push({ key: "pending", icon: <Clock />, ...t.pending });
   }
   items.push(
     { key: "experience", icon: <Users />, title: t.experience(worker.yearsExperience) },

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Ban, CircleCheck, CircleX, Clock, Eye, EyeOff, TriangleAlert, Undo2 } from "lucide-react";
+import { Ban, CircleCheck, CirclePause, CircleX, Clock, Eye, FileText, TriangleAlert, Undo2 } from "lucide-react";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { ADMIN_TEXT } from "@/lib/constants";
 import type { VerificationStatus } from "@/types";
@@ -10,7 +10,7 @@ const VERIFICATION: Record<VerificationStatus, { tone: BadgeTone; icon: ReactNod
   pending: { tone: "warning", icon: <Clock /> },
   verified: { tone: "success", icon: <CircleCheck /> },
   rejected: { tone: "error", icon: <CircleX /> },
-  suspended: { tone: "neutral", icon: <Ban /> },
+  suspended: { tone: "error", icon: <CirclePause /> },
 };
 
 export function VerificationBadge({ status }: { status: VerificationStatus }) {
@@ -28,7 +28,7 @@ export function ListingBadge({ listed }: { listed: boolean }) {
       {ADMIN_TEXT.listing.listed}
     </Badge>
   ) : (
-    <Badge tone="neutral" icon={<EyeOff />}>
+    <Badge tone="neutral" icon={<FileText />}>
       {ADMIN_TEXT.listing.hidden}
     </Badge>
   );

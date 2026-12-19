@@ -30,7 +30,6 @@ export type WorkerSearchParams = {
   /** Category slugs; empty for all. Known slugs only, no duplicates, in URL order. */
   categories: readonly string[];
   location: string | null;
-  verifiedOnly: boolean;
   /** At least this many years of experience. 0 for any. */
   minExperience: ExperienceMinimum;
   availability: Availability | null;
@@ -44,7 +43,6 @@ export const DEFAULT_SEARCH: WorkerSearchParams = {
   q: "",
   categories: [],
   location: null,
-  verifiedOnly: false,
   minExperience: 0,
   availability: null,
   sort: "recommended",
@@ -87,7 +85,6 @@ export function parseWorkerSearchParams(
     q,
     categories,
     location: known.locations.includes(location) ? location : null,
-    verifiedOnly: first(raw.verified) === "1",
     minExperience: (exp !== undefined && /^\d+$/.test(exp) && oneOf(EXPERIENCE_MINIMUMS, Number(exp))) || 0,
     availability: oneOf(AVAILABILITIES, first(raw.availability)) ?? null,
     sort: oneOf(WORKER_SORTS, first(raw.sort)) ?? "recommended",
@@ -102,7 +99,6 @@ export function activeFilterCount(p: WorkerSearchParams): number {
     Number(p.q !== "") +
     p.categories.length +
     Number(p.location !== null) +
-    Number(p.verifiedOnly) +
     Number(p.minExperience > 0) +
     Number(p.availability !== null)
   );
@@ -123,10 +119,8 @@ function matchesQuery(w: WorkerSummary, q: string, categoryName: string | undefi
 }
 
 const compare: Record<WorkerSort, (a: WorkerSummary, b: WorkerSummary) => number> = {
-  // Verified first, then more experience. Ties keep their original order.
-  recommended: (a, b) =>
-    Number(b.verificationStatus === "verified") - Number(a.verificationStatus === "verified") ||
-    b.yearsExperience - a.yearsExperience,
+  // More experience first. Ties keep their original order.
+  recommended: (a, b) => b.yearsExperience - a.yearsExperience,
   experience: (a, b) => b.yearsExperience - a.yearsExperience,
   "price-low": (a, b) => a.unlockPriceSantim - b.unlockPriceSantim,
   "price-high": (a, b) => b.unlockPriceSantim - a.unlockPriceSantim,
@@ -139,10 +133,8 @@ function matchesOtherFilters(
   categoryNames: Readonly<Record<string, string>>,
 ): boolean {
   return (
-    w.verificationStatus !== "rejected" &&
-    w.verificationStatus !== "suspended" &&
+    w.verificationStatus === "verified" &&
     (p.location === null || w.locationSlug === p.location) &&
-    (!p.verifiedOnly || w.verificationStatus === "verified") &&
     w.yearsExperience >= p.minExperience &&
     (p.availability === null || w.availability === p.availability) &&
     matchesQuery(w, p.q, categoryNames[w.categorySlug])
@@ -150,9 +142,8 @@ function matchesOtherFilters(
 }
 
 /**
- * Filter and sort workers. Only verified workers are public-facing as
- * "verified"; rejected and suspended workers are never listed.
- * Same rules as `search_public_workers` (migration 0008).
+ * Filter and sort workers. Only verified workers are public.
+ * Same rules as `search_public_workers` (migrations 0008 and 0015).
  */
 export function filterAndSortWorkers(
   workers: readonly WorkerSummary[],
@@ -235,7 +226,6 @@ export function browseHref(
   if (p.q) qs.set("q", p.q);
   for (const c of p.categories) qs.append("category", c);
   if (p.location) qs.set("location", p.location);
-  if (p.verifiedOnly) qs.set("verified", "1");
   if (p.minExperience > 0) qs.set("exp", String(p.minExperience));
   if (p.availability) qs.set("availability", p.availability);
   if (p.sort !== DEFAULT_SEARCH.sort) qs.set("sort", p.sort);

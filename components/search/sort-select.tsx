@@ -21,7 +21,6 @@ export function SortSelect({ params }: { params: WorkerSearchParams }) {
         <input key={c} type="hidden" name="category" value={c} />
       ))}
       {params.location && <input type="hidden" name="location" value={params.location} />}
-      {params.verifiedOnly && <input type="hidden" name="verified" value="1" />}
       {params.minExperience > 0 && <input type="hidden" name="exp" value={String(params.minExperience)} />}
       {params.availability && <input type="hidden" name="availability" value={params.availability} />}
       {params.view !== DEFAULT_SEARCH.view && <input type="hidden" name="view" value={params.view} />}

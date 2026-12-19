@@ -28,7 +28,7 @@ header or footer on these pages.
   contacts preview counts as one read.
 - Phone numbers are read live and never cached. Nothing on these pages is
   cached.
-- Workers whose profiles have been hidden (`is_listed = false`) still appear in
+- Workers who have been hidden, suspended or rejected still appear in
   the customer's contacts and purchases (access is permanent), without a photo.
 - Stat tiles: Purchased Contacts = non-revoked `contact_purchases`; Saved
   Workers = saved workers still listed; Total Purchases and Total Spent =
@@ -43,7 +43,7 @@ header or footer on these pages.
   `clear_my_saved_workers()`: public workers only (`P0002`), at most 200 per customer (`PT400`), 120 changes per hour
   (`PT429`). `is_worker_saved(id)` answers the profile heart (false when
   signed out).
-- "Public" is the same rule as the `workers` policy: listed, pending or
+- "Public" is the same rule as the `workers` policy: listed and
   verified, in an active category. A deleted worker's rows are removed by
   cascade. A worker who stops being public keeps the row, but is not listed,
   counted or compared.

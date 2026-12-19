@@ -110,7 +110,8 @@ export function categoryCountArgs(p: WorkerSearchParams): {
   return {
     p_query: p.q,
     p_location: p.location,
-    p_verified_only: p.verifiedOnly,
+    // Every public worker is verified (migration 0015).
+    p_verified_only: true,
     p_min_experience: p.minExperience,
     p_availability: p.availability,
   };

@@ -4,11 +4,13 @@
  * this file can be unit-tested directly.
  *
  * The database enforces the same rules again
- * (supabase/migrations/0004_admin_dashboard.sql); validation here only gives
+ * (supabase/migrations/0015_admin_worker_management.sql); validation here only gives
  * admins clear, per-field messages.
  */
 
 import { isE164 } from "./contact-unlock.ts";
+import { missingToPublish, validateReview, type ReviewInput } from "./admin-workers.ts";
+import { cleanText, isSlug } from "./text.ts";
 import type { Availability, VerificationStatus } from "../types/index.ts";
 
 /** Items per page on the admin worker list. The database caps this at 100. */
@@ -25,6 +27,11 @@ export const WORKER_LIMITS = {
   skillsMax: 20,
   languagesMax: 10,
   listItemMax: 40,
+  fullNameMax: 120,
+  emailMax: 254,
+  areaMax: 80,
+  noteMax: 500,
+  photosMax: 5,
   /** 1 ETB to 1,000,000 ETB, in santim. */
   priceMinSantim: 100,
   priceMaxSantim: 100_000_000,
@@ -40,45 +47,57 @@ export const VERIFICATION_STATUSES: readonly VerificationStatus[] = [
   "suspended",
 ];
 
-/** Filters on the worker list: listing state or a verification status. */
-export type AdminStatusFilter = "listed" | "hidden" | VerificationStatus;
-export const STATUS_FILTERS: readonly AdminStatusFilter[] = ["listed", "hidden", ...VERIFICATION_STATUSES];
-
 /* ------------------------------------------------------------------------- */
 /* Types                                                                     */
 /* ------------------------------------------------------------------------- */
 
 export type AdminWorkerListItem = {
   id: string;
+  /** Shown as DW00123. Admin only. */
+  workerNumber: number;
   displayName: string;
   profession: string;
+  categorySlug: string;
   categoryName: string;
   location: string;
   yearsExperience: number;
   verificationStatus: VerificationStatus;
   unlockPriceSantim: number;
-  /** R2 object key; next/image's loader builds the URL. */
+  /** The public copy of the main photo, or null while the worker is not public. */
   photoKey: string | null;
+  /** The main photo; its private original needs a link from media-view-url. */
+  mainPhotoId: string | null;
   isListed: boolean;
   hasPhone: boolean;
   createdAt: string;
 };
 
+export type AdminWorkerPhoto = { id: string; isMain: boolean };
+
 export type AdminWorkerDetail = {
   id: string;
+  workerNumber: number;
   displayName: string;
+  /** Admin only, like email and area. */
+  fullName: string | null;
+  email: string | null;
   profession: string;
   categorySlug: string;
+  categoryName: string;
   location: string;
+  area: string | null;
   yearsExperience: number;
   bio: string;
   skills: string[];
   languages: string[];
   availability: Availability;
   verificationStatus: VerificationStatus;
+  /** The status a suspended worker goes back to. */
+  suspendedFrom: VerificationStatus | null;
   unlockPriceSantim: number;
-  /** R2 object key; next/image's loader builds the URL. */
+  /** The public copy of the main photo, or null while the worker is not public. */
   photoKey: string | null;
+  photos: AdminWorkerPhoto[];
   isListed: boolean;
   consentRecordedAt: string | null;
   phoneE164: string | null;
@@ -116,11 +135,6 @@ function str(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-/** Collapse whitespace and trim. */
-export function cleanText(value: unknown): string {
-  return str(value).trim().replace(/\s+/g, " ");
-}
-
 /** "Addis Ababa" -> "addis-ababa". Empty when nothing usable is left. */
 export function slugify(value: unknown, maxLength: number = WORKER_LIMITS.slugMax): string {
   return str(value)
@@ -131,10 +145,6 @@ export function slugify(value: unknown, maxLength: number = WORKER_LIMITS.slugMa
     .replace(/^-+|-+$/g, "")
     .slice(0, maxLength)
     .replace(/-+$/g, "");
-}
-
-export function isSlug(value: string, maxLength: number = WORKER_LIMITS.slugMax): boolean {
-  return value.length <= maxLength && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value);
 }
 
 /**
@@ -186,11 +196,6 @@ export function normalizePhone(value: unknown): string {
   return raw;
 }
 
-export function statusFilterFromParam(value: unknown): AdminStatusFilter | null {
-  const raw = Array.isArray(value) ? value[0] : value;
-  return (STATUS_FILTERS as readonly unknown[]).includes(raw) ? (raw as AdminStatusFilter) : null;
-}
-
 /** A search box value from the query string, trimmed and capped. */
 export function searchFromParam(value: unknown): string {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -211,11 +216,15 @@ export type WorkerField =
   | "skills"
   | "languages"
   | "availability"
-  | "verificationStatus"
   | "unlockPrice"
   | "phone"
-  | "isListed"
-  | "photo";
+  | "fullName"
+  | "email"
+  | "area"
+  | "consent"
+  | "decision"
+  | "checks"
+  | "note";
 
 export type WorkerErrorCode =
   | "required"
@@ -226,8 +235,11 @@ export type WorkerErrorCode =
   | "tooMany"
   | "itemTooLong"
   | "invalidPhone"
-  | "consentRequired"
-  | "invalidLocation";
+  | "invalidEmail"
+  | "invalidLocation"
+  | "neededToPublish"
+  | "checksRequired"
+  | "noteRequired";
 
 export type WorkerInput = {
   displayName: string;
@@ -240,12 +252,16 @@ export type WorkerInput = {
   skills: string[];
   languages: string[];
   availability: Availability;
-  verificationStatus: VerificationStatus;
   unlockPriceSantim: number;
   consent: boolean;
   isListed: boolean;
   /** E.164, or "" for no number. */
   phoneE164: string;
+  fullName: string;
+  email: string;
+  area: string;
+  /** The first decision, only when creating. */
+  review: ReviewInput | null;
 };
 
 /** The raw text of each field, to put back into the form after an error. */
@@ -259,19 +275,28 @@ export type WorkerFormValues = Record<
   | "skills"
   | "languages"
   | "availability"
-  | "verificationStatus"
   | "unlockPrice"
-  | "phone",
+  | "phone"
+  | "fullName"
+  | "email"
+  | "area",
   string
-> & { consent: boolean; isListed: boolean };
+> & {
+  consent: boolean;
+  isListed: boolean;
+  /** The first decision, read only when creating. */
+  decision: string;
+  checks: string[];
+  note: string;
+};
 
-type FieldSource = { get(name: string): unknown };
+type FieldSource = { get(name: string): unknown; getAll(name: string): unknown[] };
 
 function checkbox(value: unknown): boolean {
   return value === true || value === "on" || value === "true";
 }
 
-/** Read the worker form (FormData or any `get`-able source) as raw strings. */
+/** Read the worker form (FormData) as raw strings. */
 export function readWorkerForm(form: FieldSource): WorkerFormValues {
   return {
     displayName: str(form.get("displayName")),
@@ -283,11 +308,16 @@ export function readWorkerForm(form: FieldSource): WorkerFormValues {
     skills: str(form.get("skills")),
     languages: str(form.get("languages")),
     availability: str(form.get("availability")),
-    verificationStatus: str(form.get("verificationStatus")),
     unlockPrice: str(form.get("unlockPrice")),
     phone: str(form.get("phone")),
+    fullName: str(form.get("fullName")),
+    email: str(form.get("email")),
+    area: str(form.get("area")),
     consent: checkbox(form.get("consent")),
     isListed: checkbox(form.get("isListed")),
+    decision: str(form.get("decision")),
+    checks: form.getAll("checks").filter((c): c is string => typeof c === "string"),
+    note: str(form.get("note")),
   };
 }
 
@@ -303,21 +333,30 @@ export function workerFormValues(worker: AdminWorkerDetail): WorkerFormValues {
     skills: worker.skills.join(", "),
     languages: worker.languages.join(", "),
     availability: worker.availability,
-    verificationStatus: worker.verificationStatus,
     unlockPrice: santimToEtbInput(worker.unlockPriceSantim),
     phone: worker.phoneE164 ?? "",
+    fullName: worker.fullName ?? "",
+    email: worker.email ?? "",
+    area: worker.area ?? "",
     consent: worker.consentRecordedAt !== null,
     isListed: worker.isListed,
+    decision: "",
+    checks: [],
+    note: "",
   };
 }
 
 /**
  * Validate the worker form. `categorySlugs` are the categories that exist, so
- * an unknown one is caught here with a clear message.
+ * an unknown one is caught here with a clear message. `cities` are the
+ * allowed cities for a new worker, which may also carry a first decision;
+ * null means editing, where a city from before the list may stay and the
+ * status is never changed.
  */
 export function validateWorkerForm(
   values: WorkerFormValues,
   categorySlugs: readonly string[],
+  cities: readonly string[] | null,
 ): { input: WorkerInput | null; errors: Partial<Record<WorkerField, WorkerErrorCode>> } {
   const L = WORKER_LIMITS;
   const errors: Partial<Record<WorkerField, WorkerErrorCode>> = {};
@@ -339,6 +378,17 @@ export function validateWorkerForm(
   if (!location) errors.location = "required";
   else if (location.length > L.locationMax) errors.location = "tooLong";
   else if (!locationSlug) errors.location = "invalidLocation";
+  else if (cities && !cities.includes(location)) errors.location = "invalidChoice";
+
+  const area = cleanText(values.area);
+  if (area.length > L.areaMax) errors.area = "tooLong";
+
+  const fullName = cleanText(values.fullName);
+  if (fullName.length > L.fullNameMax) errors.fullName = "tooLong";
+
+  const email = values.email.trim();
+  if (email.length > L.emailMax) errors.email = "tooLong";
+  else if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "invalidEmail";
 
   const years = values.yearsExperience.trim() === "" ? 0 : parseWholeNumber(values.yearsExperience, 0, L.yearsMax);
   if (years === null) errors.yearsExperience = "invalidNumber";
@@ -357,9 +407,6 @@ export function validateWorkerForm(
   const availability = values.availability as Availability;
   if (!AVAILABILITIES.includes(availability)) errors.availability = "invalidChoice";
 
-  const verificationStatus = values.verificationStatus as VerificationStatus;
-  if (!VERIFICATION_STATUSES.includes(verificationStatus)) errors.verificationStatus = "invalidChoice";
-
   const price = values.unlockPrice.trim() === "" ? null : parseEtbToSantim(values.unlockPrice);
   if (values.unlockPrice.trim() === "") errors.unlockPrice = "required";
   else if (price === null) errors.unlockPrice = "invalidNumber";
@@ -368,7 +415,18 @@ export function validateWorkerForm(
   const phone = values.phone.trim() === "" ? "" : normalizePhone(values.phone);
   if (phone && !isE164(phone)) errors.phone = "invalidPhone";
 
-  if (values.isListed && !values.consent) errors.isListed = "consentRequired";
+  if (values.isListed) {
+    for (const item of missingToPublish({ phone, bio, skills, languages, consent: values.consent })) {
+      errors[item] ??= "neededToPublish";
+    }
+  }
+
+  let review: ReviewInput | null = null;
+  if (cities && values.decision && values.decision !== "pending") {
+    const checked = validateReview(values);
+    review = checked.input;
+    Object.assign(errors, checked.errors);
+  }
 
   if (Object.keys(errors).length > 0) return { input: null, errors };
 
@@ -384,11 +442,14 @@ export function validateWorkerForm(
       skills,
       languages,
       availability,
-      verificationStatus,
       unlockPriceSantim: price ?? 0,
       consent: values.consent,
       isListed: values.isListed,
       phoneE164: phone,
+      fullName,
+      email,
+      area,
+      review,
     },
     errors,
   };
@@ -439,12 +500,18 @@ export type AdminErrorKind =
   | "hasPurchases"
   | "consentRequired"
   | "invalidPhone"
+  | "phoneHasBuyers"
+  | "statusMove"
+  | "notPublishable"
+  | "tooManyPhotos"
+  | "noteRequired"
+  | "checksRequired"
   | "duplicate"
   | "inUse"
   | "notCustomer"
   | "notRefundable"
   | "photoNotForWorker"
-  | "workerHidden"
+  | "photoNeedsConsent"
   | "invalid"
   | "generic";
 
@@ -468,7 +535,19 @@ export function adminErrorKind(code: string | undefined): AdminErrorKind {
     case "DW006":
       return "photoNotForWorker";
     case "DW007":
-      return "workerHidden";
+      return "photoNeedsConsent";
+    case "DW008":
+      return "phoneHasBuyers";
+    case "DW009":
+      return "statusMove";
+    case "DW010":
+      return "notPublishable";
+    case "DW011":
+      return "tooManyPhotos";
+    case "DW012":
+      return "noteRequired";
+    case "DW013":
+      return "checksRequired";
     case "23505":
       return "duplicate";
     case "23503":
@@ -502,6 +581,7 @@ function num(value: unknown): number {
 /** Row returned by `admin_list_workers`. */
 export type AdminWorkerListRow = {
   id: string;
+  worker_number: number | string;
   display_name: string;
   profession: string;
   category_slug: string;
@@ -511,6 +591,7 @@ export type AdminWorkerListRow = {
   verification_status: string;
   unlock_price_santim: number;
   photo_key: string | null;
+  main_photo_id: string | null;
   is_listed: boolean;
   has_phone: boolean;
   created_at: string;
@@ -520,14 +601,17 @@ export type AdminWorkerListRow = {
 export function workerListItemFromRow(row: AdminWorkerListRow): AdminWorkerListItem {
   return {
     id: row.id,
+    workerNumber: num(row.worker_number),
     displayName: row.display_name,
     profession: row.profession,
+    categorySlug: row.category_slug,
     categoryName: row.category_name,
     location: row.location,
     yearsExperience: num(row.years_experience),
     verificationStatus: asVerification(row.verification_status),
     unlockPriceSantim: num(row.unlock_price_santim),
     photoKey: row.photo_key,
+    mainPhotoId: row.main_photo_id,
     isListed: row.is_listed === true,
     hasPhone: row.has_phone === true,
     createdAt: row.created_at,
@@ -537,19 +621,26 @@ export function workerListItemFromRow(row: AdminWorkerListRow): AdminWorkerListI
 /** Row returned by `admin_get_worker`. */
 export type AdminWorkerDetailRow = {
   id: string;
+  worker_number: number | string;
   display_name: string;
+  full_name: string | null;
+  email: string | null;
   profession: string;
   category_slug: string;
+  category_name: string;
   location: string;
   location_slug: string;
+  area: string | null;
   years_experience: number;
   bio: string;
   skills: string[] | null;
   languages: string[] | null;
   availability: string;
   verification_status: string;
+  suspended_from: string | null;
   unlock_price_santim: number;
   photo_key: string | null;
+  photos: { id: string; is_main: boolean }[] | null;
   is_listed: boolean;
   consent_recorded_at: string | null;
   phone_e164: string | null;
@@ -561,18 +652,25 @@ export type AdminWorkerDetailRow = {
 export function workerDetailFromRow(row: AdminWorkerDetailRow): AdminWorkerDetail {
   return {
     id: row.id,
+    workerNumber: num(row.worker_number),
     displayName: row.display_name,
+    fullName: row.full_name,
+    email: row.email,
     profession: row.profession,
     categorySlug: row.category_slug,
+    categoryName: row.category_name,
     location: row.location,
+    area: row.area,
     yearsExperience: num(row.years_experience),
     bio: row.bio ?? "",
     skills: row.skills ?? [],
     languages: row.languages ?? [],
     availability: asAvailability(row.availability),
     verificationStatus: asVerification(row.verification_status),
+    suspendedFrom: row.suspended_from === null ? null : asVerification(row.suspended_from),
     unlockPriceSantim: num(row.unlock_price_santim),
     photoKey: row.photo_key,
+    photos: (row.photos ?? []).map((p) => ({ id: p.id, isMain: p.is_main === true })),
     isListed: row.is_listed === true,
     consentRecordedAt: row.consent_recorded_at,
     phoneE164: row.phone_e164,

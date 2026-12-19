@@ -15,6 +15,12 @@ export const UPLOAD_TYPES: Readonly<Record<string, string>> = {
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 /** How long an upload URL works, in seconds (at most 5 minutes). */
 export const UPLOAD_URL_SECONDS = 300;
+/** How long a link to a private photo works, in seconds (at most 5 minutes). */
+export const VIEW_URL_SECONDS = 300;
+/** Most photos one request may ask links for; the database has the same limit. */
+export const MAX_VIEW_IDS = 100;
+/** Photos per worker; the database has the same limit (DW011). */
+export const MAX_WORKER_PHOTOS = 5;
 /** Safe because a key is never reused: a new photo always gets a new key. */
 export const PHOTO_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
@@ -42,6 +48,14 @@ export function readUploadRequest(body: unknown):
     return { ok: false, status: 422, error: "bad_size" };
   }
   return { ok: true, value: { workerId: workerId.toLowerCase(), contentType, size } };
+}
+
+/** Check the JSON body of a view URL request: 1 to 100 photo ids, duplicates dropped. */
+export function readViewRequest(body: unknown): string[] | null {
+  const ids = body && typeof body === "object" ? (body as { photoIds?: unknown }).photoIds : null;
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_VIEW_IDS) return null;
+  if (!ids.every((id): id is string => typeof id === "string" && UUID.test(id))) return null;
+  return [...new Set(ids.map((id) => id.toLowerCase()))];
 }
 
 /** The object key for a new photo, made by the server (the client never picks it). */

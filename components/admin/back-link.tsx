@@ -1,21 +1,34 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
+import { cn } from "@/lib/utils";
 
-function BackLink({ href, label }: { href: string; label: string }) {
+/** `boxed` puts the arrow in a white square, as on the Add New Worker design. */
+function BackLink({ href, label, boxed = false }: { href: string; label: string; boxed?: boolean }) {
   return (
     <Link
       href={href}
-      className="inline-flex min-h-11 items-center gap-1.5 self-start text-small font-semibold text-navy underline-offset-4 hover:underline"
+      className={cn(
+        "inline-flex min-h-11 items-center self-start text-small font-semibold text-navy underline-offset-4 hover:underline",
+        boxed ? "gap-3" : "gap-1.5",
+      )}
     >
-      <ArrowLeft aria-hidden="true" className="size-4" />
+      <span
+        aria-hidden="true"
+        className={cn(
+          boxed &&
+            "inline-flex h-9 w-11 items-center justify-center rounded-control border border-border bg-surface shadow-sm",
+        )}
+      >
+        <ArrowLeft className="size-4" />
+      </span>
       {label}
     </Link>
   );
 }
 
 export function BackToWorkers() {
-  return <BackLink href={ROUTES.adminWorkers} label={ADMIN_TEXT.workers.back} />;
+  return <BackLink href={ROUTES.adminWorkers} label={ADMIN_TEXT.workers.back} boxed />;
 }
 
 export function BackToCustomers() {

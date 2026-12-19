@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Menu } from "lucide-react";
+import { ToastProvider } from "@/components/ui/toast";
 import { ADMIN_TEXT, NAV_TEXT } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -48,7 +49,9 @@ export function AdminShell({
           {account}
         </div>
         <main id="main" className="flex-1 px-4 pt-6 pb-16 md:px-6 lg:px-10 lg:pt-8 lg:pb-12">
-          <div className="mx-auto flex w-full max-w-content flex-col gap-6">{children}</div>
+          <ToastProvider>
+            <div className="mx-auto flex w-full max-w-content flex-col gap-6">{children}</div>
+          </ToastProvider>
         </main>
       </div>
     </div>

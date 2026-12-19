@@ -94,7 +94,6 @@ test("searchRpcArgs turns a page into limit and offset", () => {
     ...DEFAULT_SEARCH,
     q: "chef",
     categories: ["chefs", "nannies"],
-    verifiedOnly: true,
     minExperience: 5,
     availability: "live-in",
     page: 3,
@@ -121,7 +120,7 @@ test("categoryCountArgs leaves out categories, sort and paging", () => {
   assert.deepEqual(args, {
     p_query: "",
     p_location: "adama",
-    p_verified_only: false,
+    p_verified_only: true,
     p_min_experience: 0,
     p_availability: null,
   });

@@ -11,23 +11,16 @@ insert into public.profiles (id, full_name, role) values
   ('user_testA', 'Customer A', 'customer');
 
 create temp table t_w as
-  select id from public.workers where is_listed order by created_at limit 3;
+  select id from public.workers where is_listed and verification_status = 'verified' order by created_at limit 3;
 create temp table t_ids as select
   (select id from t_w order by id limit 1) as w1,
   (select id from t_w order by id offset 1 limit 1) as w2,
   (select id from t_w order by id offset 2 limit 1) as w3;
 grant select on t_ids to authenticated;
 
--- Customer cannot set photos -----------------------------------------------------
+-- Customers cannot touch the outbox ------------------------------------------------
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"user_testA","role":"authenticated"}';
-do $$ begin
-  perform public.admin_set_worker_photo((select w1 from t_ids),
-    'workers/' || (select w1 from t_ids) || '/0123456789abcdef0123456789abcdef.webp');
-  insert into t_results values ('customer: set photo refused', false);
-exception when insufficient_privilege then
-  insert into t_results values ('customer: set photo refused', true);
-end $$;
 do $$ begin
   perform public.claim_outbox_jobs(5);
   insert into t_results values ('customer: claim_outbox_jobs refused', false);
@@ -35,41 +28,26 @@ exception when insufficient_privilege then
   insert into t_results values ('customer: claim_outbox_jobs refused', true);
 end $$;
 
--- Admin ---------------------------------------------------------------------------
-set local request.jwt.claims = '{"sub":"user_testAdmin","role":"authenticated"}';
-select public.admin_set_worker_photo((select w1 from t_ids),
-  'workers/' || (select w1 from t_ids) || '/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.webp');
-do $$ begin
-  perform public.admin_set_worker_photo((select w1 from t_ids),
-    'workers/' || (select w2 from t_ids) || '/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.webp');
-  insert into t_results values ('admin: other worker''s key refused (DW006)', false);
-exception when sqlstate 'DW006' then
-  insert into t_results values ('admin: other worker''s key refused (DW006)', true);
-end $$;
+-- photo_key changes (as the owner: since 0015 only the outbox writes it) -------------
+reset role;
+create function pg_temp.set_photo(p_id uuid, p_hex text) returns void language sql as $$
+  update public.workers set photo_key = 'workers/' || p_id || '/' || repeat(p_hex, 16) || '.webp' where id = p_id
+$$;
+select pg_temp.set_photo((select w1 from t_ids), 'aa');
 -- Replace: the old key gets one job.
-select public.admin_set_worker_photo((select w1 from t_ids),
-  'workers/' || (select w1 from t_ids) || '/cccccccccccccccccccccccccccccccc.webp');
+select pg_temp.set_photo((select w1 from t_ids), 'cc');
 -- Remove: the replacement gets a job.
-select public.admin_set_worker_photo((select w1 from t_ids), null);
+update public.workers set photo_key = null where id = (select w1 from t_ids);
 
 -- Hide with a photo, while replacing it in the same update: both keys get jobs.
-select public.admin_set_worker_photo((select w2 from t_ids),
-  'workers/' || (select w2 from t_ids) || '/dddddddddddddddddddddddddddddddd.webp');
+select pg_temp.set_photo((select w2 from t_ids), 'dd');
 update public.workers set is_listed = false,
   photo_key = 'workers/' || (select w2 from t_ids) || '/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.webp'
   where id = (select w2 from t_ids);
-do $$ begin
-  perform public.admin_set_worker_photo((select w2 from t_ids),
-    'workers/' || (select w2 from t_ids) || '/ffffffffffffffffffffffffffffffff.webp');
-  insert into t_results values ('admin: photo on hidden worker refused (DW007)', false);
-exception when sqlstate 'DW007' then
-  insert into t_results values ('admin: photo on hidden worker refused (DW007)', true);
-end $$;
 
 -- Delete a worker with a photo (no purchases): one job.
-select public.admin_set_worker_photo((select w3 from t_ids),
-  'workers/' || (select w3 from t_ids) || '/abababababababababababababababab.webp');
-select public.admin_delete_worker((select w3 from t_ids));
+select pg_temp.set_photo((select w3 from t_ids), 'ab');
+delete from public.workers where id = (select w3 from t_ids);
 
 reset role;
 insert into t_results values

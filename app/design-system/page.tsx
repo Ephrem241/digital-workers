@@ -42,6 +42,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { StoreBadge } from "@/components/ui/store-badge";
 import { Switch } from "@/components/ui/switch";
 import { VerificationBadge } from "@/components/workers/verification-badge";
+import { AdminPieces } from "@/components/admin/workers/admin-pieces-demo";
 import { WorkerCard } from "@/components/workers/worker-card";
 import { ProfileHighlights } from "@/components/workers/worker-profile";
 import { DEMO_CHECKOUT as C, DEMO_SHOWCASE as D } from "@/lib/demo-data";
@@ -508,7 +509,7 @@ export default function DesignSystemPage() {
             <State label="worker card: hover" className="[&>div]:block">
               <WorkerCard worker={D.worker} forceState="hover" />
             </State>
-            <State label="worker card: pending verification" className="[&>div]:block">
+            <State label="worker card: pending verification (saved workers only)" className="[&>div]:block">
               <WorkerCard worker={{ ...D.worker, id: "demo-state-pending", verificationStatus: "pending" }} />
             </State>
             <State label="worker card: no photo" className="[&>div]:block">
@@ -554,6 +555,10 @@ export default function DesignSystemPage() {
               />
             </State>
           </div>
+        </Block>
+
+        <Block id="st-admin-ui" title="Admin form and feedback pieces (spec 0011)">
+          <AdminPieces />
         </Block>
 
         <Block id="st-alerts" title="Alerts">

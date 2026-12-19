@@ -14,8 +14,8 @@ The seed adds no phone numbers. Demo contacts cannot be unlocked.
    workers start without photos.
 2. **Add the photos (optional).** Photos live in Cloudflare R2 under keys the
    upload flow makes (spec 0004), so they can't be seeded by SQL. Sign in as
-   an admin, open each demo worker in `/admin/workers` and upload the matching
-   file from `supabase/seed/worker-photos/seed/`.
+   an admin, choose Edit on each demo worker in `/admin/workers` and upload the
+   matching file from `supabase/seed/worker-photos/seed/`.
 
 The landing page caches public worker data for up to 60 seconds, so new rows
 can take a minute to appear. Admin edits clear the cache immediately.

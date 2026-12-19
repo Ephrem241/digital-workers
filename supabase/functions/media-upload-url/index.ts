@@ -1,31 +1,23 @@
 /**
- * Upload URL for a worker photo (admins only). Deploy with verify_jwt = false
- * (Supabase's own check would reject Clerk tokens); the caller's Clerk token
- * goes to Supabase, where the `workers` permission is the gate (spec 0010).
+ * Upload URL for a worker photo, always into the private bucket (admins
+ * only). The public copy is made later by the outbox worker (spec 0011).
+ * Deploy with verify_jwt = false (Supabase's own check would reject Clerk
+ * tokens); the caller's Clerk token goes to Supabase, where the `workers`
+ * permission is the gate (spec 0010).
  *
  * Body: { workerId, contentType, size }. Returns { uploadUrl, key, headers,
  * expiresIn }. The function picks the bucket and key; the client never does.
  */
-import { bearerToken, json, userClient } from "../_shared/http.ts";
+import { bearerToken, corsHeaders, json, userClient } from "../_shared/http.ts";
 import {
   allowedOrigin,
+  MAX_WORKER_PHOTOS,
   newPhotoKey,
   PHOTO_CACHE_CONTROL,
   readUploadRequest,
   UPLOAD_URL_SECONDS,
 } from "../_shared/media-rules.ts";
 import { presignPut, r2FromEnv } from "../_shared/r2.ts";
-
-function corsHeaders(origin: string | null): Record<string, string> {
-  const headers: Record<string, string> = {
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info",
-    "Access-Control-Max-Age": "600",
-    Vary: "Origin",
-  };
-  if (origin) headers["Access-Control-Allow-Origin"] = origin;
-  return headers;
-}
 
 Deno.serve(async (req) => {
   const cors = corsHeaders(allowedOrigin(req.headers.get("Origin"), Deno.env.get("SITE_ORIGINS")));
@@ -47,16 +39,17 @@ Deno.serve(async (req) => {
 
   const { data: rows, error: workerError } = await supabase.rpc("admin_get_worker", { p_id: workerId });
   if (workerError) return json({ error: "server" }, 500, cors);
-  const worker = (rows as { is_listed: boolean }[] | null)?.[0];
+  const worker = (rows as { consent_recorded_at: string | null; photos: unknown[] }[] | null)?.[0];
   if (!worker) return json({ error: "not_found" }, 404, cors);
-  // A hidden worker never keeps a photo (the database refuses one, DW007).
-  if (!worker.is_listed) return json({ error: "worker_hidden" }, 409, cors);
+  // The database checks both again when the key is saved (DW007, DW011).
+  if (!worker.consent_recorded_at) return json({ error: "no_consent" }, 409, cors);
+  if (worker.photos.length >= MAX_WORKER_PHOTOS) return json({ error: "too_many_photos" }, 409, cors);
 
   const r2 = r2FromEnv();
   if (!r2) return json({ error: "not_configured" }, 500, cors);
 
   const key = newPhotoKey(workerId, contentType, crypto.randomUUID());
-  const uploadUrl = await presignPut(r2, r2.publicBucket, key, {
+  const uploadUrl = await presignPut(r2, r2.privateBucket, key, {
     contentType,
     size,
     cacheControl: PHOTO_CACHE_CONTROL,

@@ -386,6 +386,16 @@ Every check asks `has_admin_permission('workers' | 'customers' | 'finance' |
 admin role" and protects no data by itself. Reason: one place to change what
 a role may do, for the website and the mobile app.
 
+- Only published (`is_listed`) and `verified` workers are public. Reason:
+  customers pay only for workers an admin has checked
+  ([spec 0011](docs/specs/0011-admin-worker-management.md)).
+- Suspending remembers the earlier status and restoring returns to it.
+  Reason: a restored worker is never verified by accident
+  ([spec 0011](docs/specs/0011-admin-worker-management.md)).
+- Verification decisions are kept in `worker_status_history`; its notes never
+  go in the audit log. Reason: notes can hold personal details
+  ([spec 0011](docs/specs/0011-admin-worker-management.md)).
+
 ### Customer
 Customers can:
 - Browse workers
@@ -438,6 +448,10 @@ The contact unlocking process must follow this sequence:
 - Store money as integers in the smallest unit (santim), not floats.
 - Decide with the user what a refund does to access. Until decided, a refund
   is recorded but access is not removed automatically.
+
+- A worker whose contact was bought cannot be deleted, and the phone number
+  can be changed but not removed. Reason: customers paid for permanent access
+  ([spec 0011](docs/specs/0011-admin-worker-management.md)).
 
 ### Security Rules
 - Never expose phone numbers in public API responses.
@@ -523,6 +537,9 @@ docs/
   Supabase client or `next/headers`, so it can be unit-tested.
 - RLS is on for every table. A new table needs its RLS policies in the same
   migration.
+- `workers` and `worker_contacts` are written only through the `admin_*`
+  functions; direct writes are revoked. Reason: no client can skip a rule or
+  the history ([spec 0011](docs/specs/0011-admin-worker-management.md)).
 - Important changes are recorded by database triggers in
   `private.audit_events`: ids only, never names, emails or phone numbers. A
   new table that admins manage adds its trigger in the same migration.
@@ -576,11 +593,13 @@ file's object key (for example `workers.photo_key`) and nothing else about the
 bytes ([spec 0004](docs/specs/0004-clerk-auth-r2-media/index.md)).
 
 - Two buckets:
-  - **Public media** (`R2_PUBLIC_BUCKET`): worker profile photos shown on
-    public pages, keys `workers/<worker_id>/<uuid>.webp`. Served through a
+  - **Public media** (`R2_PUBLIC_BUCKET`): only copies of the main photo of
+    public workers, made by the outbox worker, keys `workers/<worker_id>/<uuid>.webp`. Served through a
     Cloudflare custom domain (for example `media.<domain>`). Never use the
     rate-limited `r2.dev` URL in production.
-  - **Private documents** (`R2_PRIVATE_BUCKET`): ID scans, verification
+  - **Private files** (`R2_PRIVATE_BUCKET`): original worker photos (up to 5
+    per worker, so a draft's photo is never public;
+    [spec 0011](docs/specs/0011-admin-worker-management.md)), ID scans, verification
     documents and consent records. Never public, no custom domain. Admins
     view them only through presigned GET URLs that expire within 5 minutes,
     issued by an Edge Function after a `workers` permission check, never cached or
@@ -591,13 +610,15 @@ bytes ([spec 0004](docs/specs/0004-clerk-auth-r2-media/index.md)).
      can contain the GPS location where the photo was taken.
   2. It asks the `media-upload-url` Edge Function for an upload URL, sending
      the worker id, file type and size, with the Clerk token.
-  3. The function checks the `workers` permission and that the worker is listed, allows
+  3. The function checks the `workers` permission, the worker's consent and the photo
+     limit, allows
      only JPEG, PNG or WebP up to 5 MB, creates the object key itself, and
-     returns a presigned PUT URL that expires within 5 minutes, with
+     returns a presigned PUT URL for the private bucket that expires within
+     5 minutes, with
      `Content-Type`, `Content-Length` and `Cache-Control` signed.
   4. The browser uploads straight to R2 (the S3 API host; presigned URLs do
      not work on custom domains), then saves the key through
-     `admin_set_worker_photo`, which checks it belongs to that worker.
+     `admin_add_worker_photo`, which checks it belongs to that worker.
 - The client never chooses the bucket or the object key.
 - Store keys, not full URLs. `lib/media.ts` and `lib/media-loader.ts` build
   URLs from `NEXT_PUBLIC_MEDIA_BASE_URL`, so the domain can change without
@@ -614,11 +635,13 @@ bytes ([spec 0004](docs/specs/0004-clerk-auth-r2-media/index.md)).
   outbox purges every resized URL by exact address. A new width or quality
   must also be added to the purge list. Never set `images.unoptimized`,
   which would bypass the loader.
-- When a photo is replaced, or a worker is hidden or deleted, a database
-  trigger on `workers` writes an outbox job in the same transaction. The
-  outbox worker deletes the R2 object, then purges its original and resized
-  URLs from Cloudflare's cache. A hidden worker never keeps a photo (the
-  database refuses one), and its photo stops being served.
+- Database triggers write an outbox job in the same transaction when a worker
+  becomes or stops being public, or a photo changes. The outbox worker copies
+  the main photo to the public bucket, or deletes the public copy and purges
+  its original and resized URLs from Cloudflare's cache. A worker who is not
+  public never has a public photo (the database refuses one); the originals
+  stay private so restoring brings it back
+  ([spec 0011](docs/specs/0011-admin-worker-management.md)).
 - Sign R2 requests with `aws4fetch` (`npm:` import in Deno Edge
   Functions). Do not add the AWS SDK.
 - Environment variables:

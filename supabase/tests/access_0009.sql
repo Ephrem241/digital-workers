@@ -22,8 +22,8 @@ update public.profiles set disabled_at = now(), disabled_by = 'user_testAdmin'
   where id = 'user_testOff';
 
 create temp table t_ids as
-  select (select id from public.workers where is_listed order by created_at limit 1) as worker_id,
-         (select id from public.workers where is_listed order by created_at offset 1 limit 1) as other_worker_id;
+  select (select id from public.workers where is_listed and verification_status = 'verified' order by created_at limit 1) as worker_id,
+         (select id from public.workers where is_listed and verification_status = 'verified' order by created_at offset 1 limit 1) as other_worker_id;
 grant select on t_ids to anon, authenticated;
 
 insert into public.worker_contacts (worker_id, phone_e164)
