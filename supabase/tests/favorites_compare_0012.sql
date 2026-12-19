@@ -21,7 +21,7 @@ select v.n, v.p, (select id from public.categories where slug = v.c), 'Addis Aba
        '{Cleaning}', '{Amharic}', v.price, true, now(), v.s
 from (values
   ('T12 Cara', 'Tester',  't12-active',   3, 9000, 'verified'),
-  ('T12 Abel', 'Painter', 't12-active',   9, 5000, 'pending'),
+  ('T12 Abel', 'Painter', 't12-active',   9, 5000, 'verified'),
   ('T12 Beza', 'Tester',  't12-active',   1, 7000, 'verified'),
   ('T12 Dawit', 'Tester', 't12-active',   5, 8000, 'verified'),
   ('T12 Susp', 'Tester',  't12-active',   5, 8000, 'suspended'),

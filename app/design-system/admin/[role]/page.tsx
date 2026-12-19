@@ -1,28 +1,46 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { AdminDrawer, AdminSidebarNav, AdminUserMenu } from "@/components/admin/admin-frame";
 import { adminNavItems } from "@/components/admin/admin-nav";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { AuditLog } from "@/components/admin/audit-log";
 import { DashboardSkeleton, DashboardView } from "@/components/admin/dashboard/dashboard-view";
 import { RangePicker } from "@/components/admin/dashboard/range-picker";
+import { WorkerDetail } from "@/components/admin/workers/worker-detail";
+import { WorkerForm } from "@/components/admin/workers/worker-form";
+import { WorkerDetailSkeleton, WorkerFormHeading, WorkerFormSkeleton } from "@/components/admin/workers/worker-page-bits";
+import { WorkersHeading, WorkersSkeleton, WorkersView } from "@/components/admin/workers/workers-view";
 import { ShellNav } from "@/components/shell/shell-nav";
 import { ShellSidebar } from "@/components/shell/shell-sidebar";
+import { BackToWorkers } from "@/components/admin/back-link";
+import { workerFormValues } from "@/lib/admin";
 import { ADMIN_ROLES, can, type AdminAccess, type AdminPermission, type AdminRole } from "@/lib/admin-access";
 import { visibleAreas } from "@/lib/admin-activity";
+import { readWorkerFilters, workerCode } from "@/lib/admin-workers";
 import { ethiopianToday, readPeriod } from "@/lib/admin-dashboard";
 import { isClerkConfigured } from "@/lib/clerk";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
-import { demoAdminActivity, demoAdminDashboard } from "@/lib/demo-data";
+import {
+  DEMO_ADMIN_CATEGORIES,
+  DEMO_ADMIN_WORKER_LIST,
+  DEMO_WORKER_COUNTS,
+  DEMO_WORKER_HISTORY,
+  DEMO_WORKER_LOCATIONS,
+  demoAdminActivity,
+  demoAdminDashboard,
+  demoAdminWorker,
+} from "@/lib/demo-data";
 
 export const metadata: Metadata = { title: "Admin dashboard (demo)", robots: { index: false, follow: false } };
 
 /*
  * Development-only preview of the admin dashboard with invented figures
  * (spec 0010): /design-system/admin/super_admin, /admin, /finance_admin,
- * /empty and /audit-log. The permission lists below are for this preview
+ * /empty and /audit-log. Worker Management (spec 0011): /workers, /workers-empty,
+ * /workers-loading, /worker, /worker-verified, /worker-suspended, /worker-new and
+ * /worker-edit. The permission lists below are for this preview
  * only; the real ones come from Postgres.
  */
 const PREVIEW: Record<AdminRole, AdminPermission[]> = {
@@ -65,10 +83,11 @@ async function Preview({ params, searchParams }: Props) {
         .map((e) => (can(access, "finance") ? e : { ...e, amountSantim: null, paymentId: null }));
 
   // The current item is marked by path, so point it at this page.
-  const currentHref = audit ? ROUTES.adminAuditLog : ROUTES.admin;
+  const workers = workersPreview(slug, path, sp);
+  const currentHref = audit ? ROUTES.adminAuditLog : workers ? ROUTES.adminWorkers : ROUTES.admin;
   const items = adminNavItems(access).map((i) => (i.href === currentHref ? { ...i, href: path } : i));
 
-  return (
+  const frame = (children: ReactNode) => (
     <AdminShell
       sidebar={
         <ShellSidebar
@@ -80,6 +99,13 @@ async function Preview({ params, searchParams }: Props) {
       drawer={<AdminDrawer access={access} canSignOut={canSignOut} />}
       account={<AdminUserMenu access={access} canSignOut={canSignOut} />}
     >
+      {children}
+    </AdminShell>
+  );
+  if (workers) return frame(workers);
+
+  return frame(
+    <>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1">
           <h1 className={audit ? "text-h2" : "text-h1"}>{t.title}</h1>
@@ -106,6 +132,70 @@ async function Preview({ params, searchParams }: Props) {
           now={now}
         />
       )}
-    </AdminShell>
+    </>,
+  );
+}
+
+/** The Worker Management screens, or null for the other previews. Saving needs a real admin. */
+function workersPreview(slug: string, path: string, sp: Record<string, string | string[] | undefined>): ReactNode {
+  if (slug.startsWith("workers")) {
+    const items = slug === "workers" ? [...DEMO_ADMIN_WORKER_LIST] : [];
+    return (
+      <>
+        <WorkersHeading />
+        {slug === "workers-loading" ? (
+          <WorkersSkeleton />
+        ) : (
+          <WorkersView
+            path={path}
+            filters={readWorkerFilters(sp)}
+            counts={DEMO_WORKER_COUNTS}
+            categories={DEMO_ADMIN_CATEGORIES}
+            locations={DEMO_WORKER_LOCATIONS}
+            result={{ items, total: items.length ? 1248 : 0, page: readWorkerFilters(sp).page, totalPages: items.length ? 63 : 1 }}
+          />
+        )}
+      </>
+    );
+  }
+  if (slug === "worker-new") {
+    return (
+      <>
+        <BackToWorkers />
+        <WorkerFormHeading />
+        <WorkerForm categories={DEMO_ADMIN_CATEGORIES} />
+      </>
+    );
+  }
+  if (slug === "worker-loading") {
+    return (
+      <>
+        <WorkerDetailSkeleton />
+        <WorkerFormSkeleton />
+      </>
+    );
+  }
+  if (!slug.startsWith("worker")) return null;
+  const worker = demoAdminWorker(
+    slug === "worker-verified" ? "verified" : slug === "worker-suspended" ? "suspended" : "pending",
+  );
+  if (slug === "worker-edit") {
+    return (
+      <>
+        <BackToWorkers />
+        <WorkerFormHeading editing text={ADMIN_TEXT.form.editText(worker.displayName, workerCode(worker.workerNumber))} />
+        <WorkerForm
+          worker={{ id: worker.id, status: worker.verificationStatus, consentOn: "1 December 2026", photos: worker.photos }}
+          values={workerFormValues(worker)}
+          categories={DEMO_ADMIN_CATEGORIES}
+        />
+      </>
+    );
+  }
+  return (
+    <>
+      <BackToWorkers />
+      <WorkerDetail worker={worker} history={DEMO_WORKER_HISTORY} categoryActive />
+    </>
   );
 }

@@ -6,7 +6,6 @@ import {
   workerDetailFromRow,
   workerListItemFromRow,
   type AdminCategory,
-  type AdminStatusFilter,
   type AdminWorkerDetail,
   type AdminWorkerDetailRow,
   type AdminWorkerListItem,
@@ -33,6 +32,15 @@ import {
   type AdminCustomerPaymentRow,
   type CustomerStatusFilter,
 } from "@/lib/admin-customers";
+import {
+  workerCountsFromRow,
+  workerHistoryFromRow,
+  type AdminWorkerFilters,
+  type WorkerCounts,
+  type WorkerHistoryEntry,
+  type WorkerHistoryRow,
+  type WorkerLocation,
+} from "@/lib/admin-workers";
 import { dashboardFromJson, type AdminDashboard, type Period } from "@/lib/admin-dashboard";
 import {
   paymentDetailFromRow,
@@ -158,25 +166,45 @@ export async function listAdminActivity(
   return toPage(data as ActivityRow[] | null, page, activityFromRow, pageSize);
 }
 
-export async function listAdminWorkers(params: {
-  page: number;
-  search: string;
-  categorySlug: string | null;
-  status: AdminStatusFilter | null;
-}): Promise<Page<AdminWorkerListItem> | null> {
+/** One page of workers. Searching, filtering, sorting and paging run in the database. */
+export async function listAdminWorkers(filters: AdminWorkerFilters): Promise<Page<AdminWorkerListItem> | null> {
   const { supabase } = await requireAdmin(ROUTES.adminWorkers, "workers");
   const { data, error } = await supabase.rpc("admin_list_workers", {
-    p_search: params.search || null,
-    p_category_slug: params.categorySlug,
-    p_status: params.status,
+    p_search: filters.search || null,
+    p_category_slug: filters.categorySlug,
+    p_location_slug: filters.locationSlug,
+    p_status: filters.status,
+    p_sort: filters.sort,
     p_limit: ADMIN_PAGE_SIZE,
-    p_offset: pageOffset(params.page, ADMIN_PAGE_SIZE),
+    p_offset: pageOffset(filters.page, ADMIN_PAGE_SIZE),
   });
   if (error) return null;
-  return toPage(data as AdminWorkerListRow[] | null, params.page, workerListItemFromRow, ADMIN_PAGE_SIZE);
+  return toPage(data as AdminWorkerListRow[] | null, filters.page, workerListItemFromRow, ADMIN_PAGE_SIZE);
 }
 
-/** One worker for the edit page, with phone number. null if there is none. */
+/** Totals for the cards and tabs. They ignore the filters. */
+export async function getAdminWorkerCounts(): Promise<WorkerCounts | null> {
+  const { supabase } = await requireAdmin(ROUTES.adminWorkers, "workers");
+  const { data, error } = await supabase.rpc("admin_worker_counts");
+  const row = (data as Record<keyof WorkerCounts, unknown>[] | null)?.[0];
+  return error || !row ? null : workerCountsFromRow(row);
+}
+
+/** Cities at least one worker has, for the location filter. */
+export async function listAdminWorkerLocations(): Promise<WorkerLocation[] | null> {
+  const { supabase } = await requireAdmin(ROUTES.adminWorkers, "workers");
+  const { data, error } = await supabase.rpc("admin_worker_locations");
+  return error ? null : ((data ?? []) as WorkerLocation[]);
+}
+
+/** The newest 50 verification decisions on one worker. null when they could not be read. */
+export async function listWorkerHistory(id: string): Promise<WorkerHistoryEntry[] | null> {
+  const { supabase } = await requireAdmin(ROUTES.adminWorker(id), "workers");
+  const { data, error } = await supabase.rpc("admin_list_worker_history", { p_id: id });
+  return error ? null : ((data ?? []) as WorkerHistoryRow[]).map(workerHistoryFromRow);
+}
+
+/** One worker, with the phone number and private details. null if there is none. */
 export async function getAdminWorker(id: string): Promise<AdminWorkerDetail | null | "error"> {
   const { supabase } = await requireAdmin(ROUTES.adminWorker(id), "workers");
   const { data, error } = await supabase.rpc("admin_get_worker", { p_id: id });

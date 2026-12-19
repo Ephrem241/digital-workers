@@ -4,10 +4,12 @@ import {
   allowedOrigin,
   chunk,
   isPhotoKey,
+  MAX_VIEW_IDS,
   MAX_UPLOAD_BYTES,
   newPhotoKey,
   purgeUrls,
   readUploadRequest,
+  readViewRequest,
   safeEqual,
 } from "./media-rules.ts";
 import { mediaPurgeUrls } from "../../../lib/media.ts";
@@ -50,4 +52,14 @@ test("CORS origins, batching and secret comparison", () => {
   assert.equal(safeEqual("abc", "abc"), true);
   assert.equal(safeEqual("abc", "abd"), false);
   assert.equal(safeEqual("", ""), false);
+});
+
+test("view requests: 1 to 100 uuids, no duplicates", () => {
+  assert.deepEqual(readViewRequest({ photoIds: [WORKER, WORKER.toUpperCase()] }), [WORKER]);
+  assert.equal(readViewRequest(null), null);
+  assert.equal(readViewRequest({}), null);
+  assert.equal(readViewRequest({ photoIds: [] }), null);
+  assert.equal(readViewRequest({ photoIds: [WORKER, "../secret"] }), null);
+  assert.equal(readViewRequest({ photoIds: [WORKER, 5] }), null);
+  assert.equal(readViewRequest({ photoIds: Array(MAX_VIEW_IDS + 1).fill(WORKER) }), null);
 });

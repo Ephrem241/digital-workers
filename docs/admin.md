@@ -3,7 +3,8 @@
 Pages for administrators to manage workers, categories, customer accounts and payments. Customers and
 signed-out visitors cannot use them. To give someone an admin role, see
 `docs/auth.md`. Design and decisions:
-[spec 0010](specs/0010-admin-dashboard-from-design.md).
+[spec 0010](specs/0010-admin-dashboard-from-design.md) and, for workers,
+[spec 0011](specs/0011-admin-worker-management.md).
 
 ## Routes
 
@@ -12,9 +13,10 @@ signed-out visitors cannot use them. To give someone an admin role, see
 | `/admin` | Totals, charts, recent activity, workers, sales and transactions for a date range | `admin_dashboard`, `admin_list_activity`, `admin_list_failed_jobs` |
 | `/admin/audit-log` | Every recorded change, filter by area and date | `admin_list_activity` RPC |
 | `/admin/no-access` | Shown when the role lacks a permission | none |
-| `/admin/workers` | All workers (listed and hidden), search, filters, paging | `admin_list_workers` RPC |
-| `/admin/workers/new` | Create a worker | `saveWorker` → `admin_save_worker` |
-| `/admin/workers/[id]` | Edit details, phone and listing; upload or remove the photo; delete | `admin_get_worker`, `admin_save_worker`, `admin_set_worker_photo`, `admin_delete_worker` |
+| `/admin/workers` | All workers: counts, tabs, search, filters, sort, table or grid, paging, row and bulk actions | `admin_list_workers`, `admin_worker_counts`, `admin_worker_locations`, `admin_update_workers` |
+| `/admin/workers/new` | Create a worker, with photos and a first review | `saveWorker` → `admin_save_worker`, then the photo uploads |
+| `/admin/workers/[id]` | View a worker: details, review, suspend, publish, price, history, delete | `admin_get_worker`, `admin_list_worker_history`, `admin_review_worker`, `admin_update_workers`, `admin_delete_worker` |
+| `/admin/workers/[id]/edit` | Edit details, phone and photos | `admin_save_worker`, `admin_add_worker_photo`, `admin_set_main_photo`, `admin_remove_worker_photo` |
 | `/admin/categories` | Add, rename, reorder, deactivate and delete categories (linked from the Workers page) | `categories` table (RLS: `workers` permission) |
 | `/admin/customers` | Customer accounts, search by name or email, filter active / disabled, paging | `admin_list_customers` RPC |
 | `/admin/customers/[id]` | One customer: totals, payments, disable or re-enable | `admin_get_customer`, `admin_list_customer_payments`, `admin_set_customer_disabled` |
@@ -32,8 +34,9 @@ Admin access is checked in three places:
    Customers go to the home page; an admin without the permission goes to
    `/admin/no-access`.
 3. The database: every admin RPC raises `42501` without its permission, and
-   the RLS policies check the same one. The `media-upload-url` Edge Function
-   checks the `workers` permission before signing an upload.
+   the RLS policies check the same one. The `media-upload-url` and
+   `media-view-url` Edge Functions check the `workers` permission before
+   signing a link.
 
 ### Roles (migration 0014)
 
@@ -53,21 +56,51 @@ rules.
 
 ## Rules the database enforces
 
-- **Listing needs consent.** A worker is public only when "listed" is on and
-  the worker's consent is recorded (`DW002` otherwise). Turning consent off
-  clears the recorded time and hides the profile.
+- **Only published and verified workers are public.** A pending worker can be
+  published, and goes live when verified.
+- **Publishing needs** recorded consent, a phone number, a description, a
+  skill and a language (`DW010`). Withdrawing consent hides the profile and
+  deletes the worker's photos.
 - **No deleting bought contacts.** A worker with any `contact_purchases` row
   cannot be deleted (`DW001`), because deleting would remove access customers
   paid for. Hide the profile instead; customers keep the contact.
 - **Phone numbers** are E.164 (`DW003` otherwise) and stored only in
-  `worker_contacts`. Leaving the field empty removes the number. The form
-  also accepts local numbers such as `0911 234 567`.
+  `worker_contacts`. A number that customers bought can be changed but
+  not removed (`DW008`), and an unpublished worker needs none. The form also
+  accepts local numbers such as `0911 234 567`.
 - **Prices** are integer santim between 100 and 100,000,000 (ETB 1 to
   ETB 1,000,000). Admins type birr; the server converts. A price change
   applies to new purchases only.
 - **Categories** with workers cannot be deleted (foreign key, `23503`).
   Deactivate them, or move the workers first. A category's link name (slug)
   cannot be changed after creation because links use it.
+
+- **Workers are written only through the `admin_*` functions.** Signed-in
+  users cannot write `workers` or `worker_contacts` directly, so no rule or
+  log entry can be skipped.
+
+## Verification and status (migration 0015)
+
+| From | To | Needs |
+|---|---|---|
+| Pending, Rejected | Verified | `id_seen` and `phone_confirmed` ticked (`DW013`) |
+| Pending, Verified | Rejected | a note (`DW012`) |
+| Verified, Rejected | Pending | |
+| Any except Suspended | Suspended | a note (`DW012`) |
+| Suspended | the status it had before | |
+
+- Any other move answers `DW009`.
+- Every change adds a row to `worker_status_history`: who, when, from, to, the
+  checks and the note. Only admins with the `workers` permission read it. The
+  audit log records the change, never the note.
+- No ID files are stored. Notes must not contain ID numbers.
+- Full name, email and area live in `worker_private_details`, admin only.
+- Suspending never touches purchases: buyers keep the phone number.
+
+**Bulk actions** (`admin_update_workers`, 1 to 100 workers): publish,
+unpublish, suspend, restore, set price. Each worker succeeds or fails on its
+own, and the page names the ones that failed and why. Verifying in bulk is
+left out on purpose, because each worker is checked by hand.
 
 ## Dashboard figures
 
@@ -92,7 +125,8 @@ further back.
 
 To look at the dashboard without an admin account, open
 `/design-system/admin/super_admin` in development (also `/admin`,
-`/finance_admin`, `/empty`, `/audit-log`). Its figures are invented.
+`/finance_admin`, `/empty`, `/audit-log`, `/workers`, `/workers-empty`,
+`/worker`, `/worker-new`, `/worker-edit`). Its figures are invented.
 
 ## Customer accounts (migration 0006)
 
@@ -141,35 +175,40 @@ To look at the dashboard without an admin account, open
 
 ## Photos
 
-Stored in Cloudflare R2 (public bucket), served and resized by Cloudflare
-([spec 0004](specs/0004-clerk-auth-r2-media/index.md)). The database stores
-only the object key, `workers/<worker id>/<32 hex>.webp`.
+Up to 5 per worker (`DW011`), only with consent (`DW007`). One is the main
+photo, the only one customers ever see. Stored in Cloudflare R2
+([spec 0004](specs/0004-clerk-auth-r2-media/index.md), [spec 0011](specs/0011-admin-worker-management.md)); the database keeps only object keys.
+
+- **Originals** are in the private bucket (`worker_photos.photo_key`).
+- **The public bucket holds a copy** of the main photo, only while the worker
+  is published and verified (`worker_photos.public_key` and
+  `workers.photo_key`).
 
 1. The browser resizes the picked JPG, PNG or WebP to WebP, longest side
    1200 px. This also removes EXIF data such as GPS location.
-2. It asks the `media-upload-url` Edge Function for an upload URL with the
-   admin's Clerk token. The function checks `is_admin()`, that the worker
-   exists and is listed, the type and the size (5 MB at most), makes the key
-   itself and signs a PUT that works for 5 minutes.
-3. The browser uploads straight to R2, then `saveWorkerPhoto` stores the key
-   through `admin_set_worker_photo`, which refuses a key of another worker
-   (`DW006`) or a hidden worker (`DW007`).
+2. `media-upload-url` checks the `workers` permission, consent, the photo
+   limit, the type and the size (5 MB at most), makes the key and signs a PUT
+   to the private bucket that works for 5 minutes.
+3. The browser uploads straight to R2, then `admin_add_worker_photo` stores
+   the key and refuses one of another worker (`DW006`).
+4. Admin pages show originals through links from `media-view-url` that expire
+   within 5 minutes. They are never stored or cached.
 
-- A new key per upload, so photos are cached as immutable and an old URL
-  never shows the wrong person.
-- Replacing, removing, hiding or deleting writes an outbox job in the same
-  transaction. The `outbox-worker` Edge Function deletes the R2 object and
-  purges its original and resized URLs from Cloudflare's cache. Jobs that
-  fail 8 times show on the overview page.
-- A hidden worker never keeps a photo (the database clears it).
-- Upload a photo only with the worker's consent.
+- When a worker becomes public, or the main photo changes, the database queues
+  `r2_publish_photo`. The `outbox-worker` Edge Function copies the file to a
+  new public key, then `finish_photo_publish` switches it on if the worker is
+  still public. Customers see initials for the minute or so that takes.
+- Hiding, suspending or rejecting a worker clears the public photo in the same
+  transaction and queues `r2_delete_public`, which also purges Cloudflare's
+  cache. Removing a photo queues `r2_delete_private`.
+- Jobs that fail 8 times show on the overview page.
 
 ## Caching
 
 Nothing on the admin pages is cached: they read cookies and include phone
 numbers. Every admin write expires the public cache tags in `CACHE_TAGS`
-(`lib/constants.ts`), so once the public pages read cached data from the
-database (they still use demo data), an admin edit shows up immediately.
+(`lib/constants.ts`), so an admin edit shows up immediately. A public photo
+follows once the outbox has copied it.
 
 ## Code
 
@@ -178,12 +217,15 @@ database (they still use demo data), an admin edit shows up immediately.
 | `lib/admin.ts` | Pure logic: form validation, birr → santim, slugs, error codes, row mappers. Tested in `lib/admin.test.ts`. |
 | `lib/services/admin.ts` | `requireAdmin()` and the reads. Server only. |
 | `lib/services/admin-actions.ts` | Server Actions for every write. |
-| `components/admin/` | Frame navigation, overview, worker list, filters, forms. |
+| `lib/admin-workers.ts` | Pure logic for workers: list parameters, URLs, row mappers, allowed status moves, publish requirements. Tested in `lib/admin-workers.test.ts`. |
+| `lib/photo-upload.ts` | Browser resize, direct R2 upload with progress, private photo links. |
+| `components/admin/` | Frame navigation, overview, categories, customers, payments. |
+| `components/admin/workers/` | Worker list, form, view page, photos and dialogs. |
 | `lib/admin-payments.ts` | Pure logic for payments: filters, row mappers, the refund form. Tested in `lib/admin-payments.test.ts`. |
 | `supabase/migrations/0004_admin_dashboard.sql` | The RPCs and indexes. |
 | `supabase/migrations/0010_r2_media_outbox.sql` | `photo_key`, the outbox table, photo triggers, failed jobs list, cron job. |
-| `components/admin/worker-photo-form.tsx` | Browser resize and direct R2 upload. |
-| `supabase/functions/media-upload-url`, `outbox-worker` | Upload URLs; R2 delete and cache purge. |
+| `supabase/migrations/0015_admin_worker_management.sql` | Worker functions, photos, history, the public rule. |
+| `supabase/functions/media-upload-url`, `media-view-url`, `outbox-worker` | Upload links; view links for admins; R2 copy, delete and cache purge. |
 | `supabase/migrations/0007_admin_payments_and_refunds.sql` | Payment list and detail RPCs, `refunds` table, revoked purchases. |
 
 ## Not built yet
@@ -191,7 +233,7 @@ database (they still use demo data), an admin edit shows up immediately.
 - Refunds through the payment provider's API, and reconciling pending or
   failed payments with the provider. These come with the payment integration
   (build step 8).
-- An audit log of admin changes.
+- Verifying in bulk, storing ID documents, and a public photo gallery.
 
 ## Payments that need review (migration 0013)
 

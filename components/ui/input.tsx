@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { RequiredMark } from "./required-mark";
 
 /**
  * Shared field look: white, 1px border, soft card shadow, green border and
@@ -24,6 +25,8 @@ export type InputProps = Omit<ComponentProps<"input">, "id"> & {
   icon?: ReactNode;
   hint?: string;
   error?: string;
+  /** Show a red star after the label. Pair it with `required`. */
+  requiredMark?: boolean;
   /** Tighter padding and smaller text on phones, for fields packed into one row. */
   compact?: boolean;
   /** Design system page only: show the focus look without focusing. */
@@ -37,6 +40,7 @@ export function Input({
   icon,
   hint,
   error,
+  requiredMark = false,
   compact = false,
   forceState,
   className,
@@ -50,6 +54,7 @@ export function Input({
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className={cn("text-small font-medium text-text", hideLabel && "sr-only")}>
         {label}
+        {requiredMark && <RequiredMark />}
       </label>
       <div className="relative">
         {icon && (

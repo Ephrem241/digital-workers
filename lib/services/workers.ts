@@ -60,7 +60,7 @@ const FEATURED_COUNT = 5;
 /** Demo workers when Supabase is not configured and demo content is allowed. */
 function demoWorkers(): readonly WorkerSummary[] | null {
   if (getSupabaseConfig()) return null;
-  return isDemoContentEnabled() ? DEMO_WORKERS : [];
+  return isDemoContentEnabled() ? DEMO_WORKERS.filter((w) => w.verificationStatus === "verified") : [];
 }
 
 type RpcArgs = ReturnType<typeof searchRpcArgs> & { p_exclude_id?: string };
@@ -105,7 +105,7 @@ async function verifiedWorkerCountCached(): Promise<number> {
   cacheLife(HOME_WORKERS_CACHE_LIFE);
   cacheTag(CACHE_TAGS.workers);
   // One row is enough: the RPC reports the total number of matches.
-  const { total } = await runSearch(searchRpcArgs({ ...DEFAULT_SEARCH, verifiedOnly: true }, 1, 1));
+  const { total } = await runSearch(searchRpcArgs(DEFAULT_SEARCH, 1, 1));
   return total;
 }
 
@@ -204,7 +204,6 @@ function pickCountFilters(p: WorkerSearchParams): Partial<WorkerSearchParams> {
   return {
     q: p.q,
     location: p.location,
-    verifiedOnly: p.verifiedOnly,
     minExperience: p.minExperience,
     availability: p.availability,
   };
@@ -237,7 +236,7 @@ async function workerProfileCached(id: string): Promise<WorkerProfile | null> {
 export async function getWorkerProfile(id: string): Promise<WorkerProfile | null> {
   if (!getSupabaseConfig()) {
     if (!isDemoContentEnabled()) return null;
-    return DEMO_WORKER_PROFILES.find((w) => w.id === id) ?? null;
+    return DEMO_WORKER_PROFILES.find((w) => w.id === id && w.verificationStatus === "verified") ?? null;
   }
   // Not a UUID: cannot be a real worker, and skips a query that would fail.
   if (!isWorkerUuid(id)) return null;

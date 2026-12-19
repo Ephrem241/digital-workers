@@ -42,9 +42,6 @@ export function ActiveFilters({
       href: browseHref(params, { availability: null }),
     });
   }
-  if (params.verifiedOnly) {
-    chips.push({ key: "verified", label: t.verifiedChip, href: browseHref(params, { verifiedOnly: false }) });
-  }
 
   if (chips.length === 0) return null;
 

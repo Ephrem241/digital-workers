@@ -88,9 +88,9 @@ grant select on t_calls to anon, authenticated;
 insert into t_calls values
   ('workers', 'select * from public.admin_list_workers()'),
   ('workers', 'select * from public.admin_get_worker(gen_random_uuid())'),
-  ('workers', 'select public.admin_save_worker(null,''x'',''x'',''t14-cooks'',''x'',''x'',1,'''',''{}'',''{}'',''flexible'',''pending'',5000,false,false,null)'),
+  ('workers', 'select public.admin_save_worker(null,''x'',''x'',''t14-cooks'',''x'',''x'',1,'''',''{}'',''{}'',''flexible'',5000,false,false,null)'),
   ('workers', 'select public.admin_delete_worker(gen_random_uuid())'),
-  ('workers', 'select public.admin_set_worker_photo(gen_random_uuid(), null)'),
+  ('workers', 'select public.admin_remove_worker_photo(gen_random_uuid(), gen_random_uuid())'),
   ('workers', 'select * from public.admin_list_failed_jobs()'),
   ('workers', 'insert into public.categories (slug, name) values (''t14-x'', ''X'')'),
   ('customers', 'select * from public.admin_list_customers()'),
@@ -120,7 +120,7 @@ select pg_temp.denied('signed out: ' || q, q) from t_never;
 select pg_temp.denied('signed out: get_my_admin_access', 'select * from public.get_my_admin_access()');
 insert into t_results values
   ('signed out: no permission', not public.has_admin_permission('workers')),
-  ('signed out: sees public workers only', (select count(*) = 2 from public.workers where id in (select id from t_w)));
+  ('signed out: sees public workers only', (select count(*) = 1 from public.workers where id in (select id from t_w)));
 
 -- Customer ----------------------------------------------------------------------
 set local role authenticated;
@@ -147,7 +147,7 @@ set local request.jwt.claims = '{"sub":"user_t14F","role":"authenticated"}';
 select pg_temp.denied('finance: ' || q, q) from t_calls where perm in ('workers', 'customers');
 select pg_temp.denied('finance: ' || q, q) from t_never;
 select pg_temp.denied('finance: change role', 'update public.profiles set role = ''super_admin'' where id = ''user_t14F''');
-update public.workers set unlock_price_santim = 100 where id = pg_temp.wid('One');
+select pg_temp.denied('finance: direct write', 'update public.workers set unlock_price_santim = 100');
 insert into t_results values
   ('finance: access row', (select role = 'finance_admin' and permissions = array['finance'] and full_name = 'Finance F' from public.get_my_admin_access())),
   ('finance: opens /admin', public.is_admin()),
@@ -185,6 +185,11 @@ insert into t_results values
   ('admin: purchase events carry no amount', (select count(*) >= 4 and bool_and(amount_santim is null and payment_id is null) from public.admin_list_activity('purchase')));
 
 -- Audit: each change is one event by the right person -----------------------------------
+-- Signed-in users cannot write these tables directly any more (0015), so the
+-- changes run as the owner while the claims still name the admin.
+select pg_temp.denied('admin: direct write to workers', 'update public.workers set bio = bio');
+select pg_temp.denied('admin: direct write to worker_contacts', 'delete from public.worker_contacts');
+reset role;
 create temp table t_n (n bigint) on commit drop;
 grant all on t_n to authenticated;
 
@@ -199,12 +204,14 @@ insert into t_results select 'audit: verified', e ->> 'kind' = 'worker_verified'
 update public.workers set verification_status = 'suspended' where id = pg_temp.wid('Two');
 insert into t_results select 'audit: suspended', e ->> 'kind' = 'worker_suspended' from pg_temp.last_event() e;
 update public.workers set verification_status = 'rejected' where id = pg_temp.wid('Two');
+insert into t_results select 'audit: leaving a suspension', e ->> 'kind' = 'worker_restored' from pg_temp.last_event() e;
+update public.workers set verification_status = 'pending' where id = pg_temp.wid('Two');
 insert into t_results select 'audit: other status', e ->> 'kind' = 'worker_status_changed' from pg_temp.last_event() e;
 update public.workers set unlock_price_santim = 6000 where id = pg_temp.wid('Two');
 insert into t_results select 'audit: price, old and new', e ->> 'kind' = 'worker_price_changed'
   and (e -> 'details' ->> 'old_price_santim')::int = 5000 and (e -> 'details' ->> 'price_santim')::int = 6000 from pg_temp.last_event() e;
-select public.admin_set_worker_photo(pg_temp.wid('Two'), 'workers/' || pg_temp.wid('Two') || '/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.webp');
-insert into t_results select 'audit: photo', e ->> 'kind' = 'worker_photo_changed' from pg_temp.last_event() e;
+select public.admin_add_worker_photo(pg_temp.wid('Two'), 'workers/' || pg_temp.wid('Two') || '/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.webp');
+insert into t_results select 'audit: photo', e ->> 'kind' = 'worker_photo_added' from pg_temp.last_event() e;
 update public.workers set is_listed = false where id = pg_temp.wid('Two');
 insert into t_results select 'audit: hidden', e ->> 'kind' = 'worker_hidden' from pg_temp.last_event() e;
 update public.workers set is_listed = true where id = pg_temp.wid('Two');
@@ -217,12 +224,14 @@ update public.worker_contacts set phone_e164 = '+251900000016' where worker_id =
 insert into t_results select 'audit: phone changed', e ->> 'kind' = 'worker_phone_changed' from pg_temp.last_event() e;
 update public.worker_contacts set phone_e164 = '+251900000016' where worker_id = pg_temp.wid('Two');
 insert into t_results values ('audit: same phone writes nothing', pg_temp.events('worker_phone_changed', pg_temp.wid('Two')) = 1);
-delete from public.worker_contacts where worker_id = pg_temp.wid('Two');
+-- Two's number has a buyer and cannot be removed (0015), so remove another one.
+insert into public.worker_contacts (worker_id, phone_e164) values (pg_temp.wid('Susp'), '+251900000018');
+delete from public.worker_contacts where worker_id = pg_temp.wid('Susp');
 insert into t_results select 'audit: phone removed', e ->> 'kind' = 'worker_phone_removed' from pg_temp.last_event() e;
 
 -- Through the form's function: one event to create, one to delete.
 create temp table t_new on commit drop as select public.admin_save_worker(null, 'T14 New', 'Tester', 't14-cooks', 'Adama', 'adama', 2,
-  '', '{}', '{}', 'flexible', 'pending', 5000, false, false, '+251900000017') as id;
+  '', '{}', '{}', 'flexible', 5000, false, false, '+251900000017') as id;
 insert into t_results values
   ('audit: created once, phone not repeated', pg_temp.events('worker_created', (select id from t_new)) = 1
      and pg_temp.events('worker_phone_added', (select id from t_new)) = 0);
@@ -254,6 +263,7 @@ end $$;
 insert into t_results values ('audit: rolled back change leaves no event', pg_temp.events('worker_updated', pg_temp.wid('One')) = 0);
 
 -- Super Admin: figures -------------------------------------------------------------------
+set local role authenticated;
 set local request.jwt.claims = '{"sub":"user_t14S","role":"authenticated"}';
 select pg_temp.denied('super: ' || q, q) from t_never;
 select pg_temp.denied('super: change role through the API', 'update public.profiles set role = ''customer'' where id = ''user_t14A''');

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { UI_TEXT } from "@/lib/constants";
+import { pageWindow } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 
 export type PaginationProps = {
@@ -22,7 +23,7 @@ const current = cn(item, "bg-green text-white shadow-glow-green");
 /**
  * Server-rendered pagination: plain links, works without JavaScript.
  * At the first or last page the arrow stays visible but disabled, so the
- * control does not shift.
+ * control does not shift. Above 7 pages, numbers in the middle become "…".
  */
 export function Pagination({
   currentPage,
@@ -32,7 +33,7 @@ export function Pagination({
 }: PaginationProps) {
   if (totalPages <= 1) return null;
   const t = UI_TEXT.pagination;
-  const pages = Array.from({ length: totalPages }, (_, i) => i + 1);
+  const pages = pageWindow(currentPage, totalPages);
   const hasPrev = currentPage > 1;
   const hasNext = currentPage < totalPages;
 
@@ -50,7 +51,14 @@ export function Pagination({
             </span>
           )}
         </li>
-        {pages.map((p) => {
+        {pages.map((p, i) => {
+          if (p === "gap") {
+            return (
+              <li key={`gap-${i}`} aria-hidden="true" className="inline-flex w-5 justify-center text-small text-muted">
+                …
+              </li>
+            );
+          }
           const isCurrent = p === currentPage;
           return (
             <li key={p}>

@@ -2,12 +2,15 @@
 # CLI defaults. The hosted project id is passed with --project-ref.
 project_id = "digital-workers"
 
-# All three functions check the caller themselves (spec 0004), so Supabase's
+# Every function checks the caller itself (spec 0004), so Supabase's
 # own JWT check is off: it would reject Clerk tokens and signed webhooks.
 [functions.clerk-webhook]
 verify_jwt = false
 
 [functions.media-upload-url]
+verify_jwt = false
+
+[functions.media-view-url]
 verify_jwt = false
 
 [functions.outbox-worker]

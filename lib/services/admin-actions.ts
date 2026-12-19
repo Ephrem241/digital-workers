@@ -1,17 +1,28 @@
 "use server";
 
 import { refresh, updateTag } from "next/cache";
-import { redirect } from "next/navigation";
 import {
   adminErrorKind,
+  parseEtbToSantim,
   readWorkerForm,
   validateCategoryForm,
   validateWorkerForm,
+  WORKER_LIMITS,
   type AdminFormState,
 } from "@/lib/admin";
+import {
+  actionResult,
+  MAX_BULK,
+  NOTE_MAX,
+  publishItemsFromDetail,
+  validateReview,
+  WORKER_ACTIONS,
+  type WorkerAction,
+  type WorkerActionRow,
+} from "@/lib/admin-workers";
 import { isCustomerId, readDisableForm } from "@/lib/admin-customers";
 import { readRefundForm } from "@/lib/admin-payments";
-import { ADMIN_TEXT, CACHE_TAGS, ROUTES } from "@/lib/constants";
+import { ADMIN_TEXT, CACHE_TAGS, LOCATIONS, ROUTES } from "@/lib/constants";
 import { isWorkerUuid } from "@/lib/contact-unlock";
 import { isWorkerPhotoKey } from "@/lib/media";
 import { requireAdmin } from "@/lib/services/admin";
@@ -19,7 +30,8 @@ import { requireAdmin } from "@/lib/services/admin";
 /*
  * Admin writes. Each action names the permission it needs (requireAdmin) and
  * then calls the database, which checks the same permission again, records the
- * change in the audit log and enforces the rules (consent before listing, no deleting bought contacts, E.164 phones).
+ * change in the audit log and enforces the rules (what a published profile
+ * needs, verification checks, no deleting bought contacts, E.164 phones).
  *
  * After a write that changes public data, the public cache tags are expired,
  * so cached worker and category reads never outlive an admin edit.
@@ -49,25 +61,46 @@ function expirePublicWorkers() {
 /* Workers                                                                   */
 /* ------------------------------------------------------------------------- */
 
-/** Create (no id) or update a worker. On create, continues to the edit page. */
-export async function saveWorker(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
+/** What saving a worker returns. `id` is set on success, so photos can follow. */
+export type SaveWorkerState = AdminFormState & { id?: string };
+
+/** Like dbError, and names what is missing when a profile cannot be published. */
+function workerError(error: { code?: string; details?: string | null }): AdminFormState {
+  if (error.code !== "DW010") return dbError(error.code);
+  const items = publishItemsFromDetail(error.details).map((item) => T.publishItems[item]);
+  return { status: "error", message: items.length > 0 ? T.notPublishable(items) : T.errors.notPublishable };
+}
+
+function fieldError(field: string, code: keyof typeof T.fieldErrors): AdminFormState {
+  return { status: "error", message: T.errors.fixFields, fieldErrors: { [field]: T.fieldErrors[code] } };
+}
+
+/** The field a database error belongs to, so its message shows beside it. */
+const SAVE_ERROR_FIELDS: Record<string, string> = {
+  DW002: "consent",
+  DW003: "phone",
+  DW008: "phone",
+  DW012: "note",
+  DW013: "checks",
+};
+
+/** Create (no id) or update a worker. The browser decides where to go next. */
+export async function saveWorker(formData: FormData): Promise<SaveWorkerState> {
   const rawId = formData.get("id");
   const id = typeof rawId === "string" && rawId ? rawId : null;
   if (id !== null && !isWorkerUuid(id)) return { status: "error", message: T.errors.notFound };
 
-  const { supabase } = await requireAdmin(id ? ROUTES.adminWorker(id) : ROUTES.adminNewWorker, "workers");
+  const { supabase } = await requireAdmin(id ? ROUTES.adminEditWorker(id) : ROUTES.adminNewWorker, "workers");
 
   const { data: categories, error: catError } = await supabase.from("categories").select("slug");
   if (catError) return { status: "error", message: T.errors.generic };
 
-  const values = readWorkerForm(formData);
   const { input, errors } = validateWorkerForm(
-    values,
+    readWorkerForm(formData),
     (categories ?? []).map((c) => c.slug),
+    id ? null : LOCATIONS.map((l) => l.label),
   );
-  if (!input) {
-    return { status: "error", message: T.errors.fixFields, fieldErrors: fieldErrorText(errors), values };
-  }
+  if (!input) return { status: "error", message: T.errors.fixFields, fieldErrors: fieldErrorText(errors) };
 
   const { data, error } = await supabase.rpc("admin_save_worker", {
     p_id: id,
@@ -81,71 +114,153 @@ export async function saveWorker(_prev: AdminFormState, formData: FormData): Pro
     p_skills: input.skills,
     p_languages: input.languages,
     p_availability: input.availability,
-    p_verification_status: input.verificationStatus,
     p_unlock_price_santim: input.unlockPriceSantim,
     p_consent: input.consent,
     p_is_listed: input.isListed,
     p_phone_e164: input.phoneE164,
+    p_full_name: input.fullName,
+    p_email: input.email,
+    p_area: input.area,
+    p_decision: input.review?.decision ?? null,
+    p_checks: input.review?.checks ?? [],
+    p_note: input.review?.note || null,
   });
   if (error) {
-    const state = dbError(error.code);
-    const field = error.code === "DW002" ? "isListed" : error.code === "DW003" ? "phone" : null;
-    return { ...state, values, fieldErrors: field ? { [field]: state.message ?? T.errors.generic } : undefined };
+    const state = workerError(error);
+    const field = SAVE_ERROR_FIELDS[error.code];
+    return { ...state, fieldErrors: field ? { [field]: state.message ?? T.errors.generic } : undefined };
   }
 
   expirePublicWorkers();
-  if (!id && typeof data === "string") redirect(`${ROUTES.adminWorker(data)}?created=1`);
+  return { status: "success", id: id ?? String(data) };
+}
+
+/** Verify, reject or return to pending, with the checks and note kept in the history. */
+export async function reviewWorker(
+  workerId: string,
+  decision: string,
+  checks: string[],
+  note: string,
+): Promise<AdminFormState> {
+  if (!isWorkerUuid(workerId)) return { status: "error", message: T.errors.notFound };
+  const { supabase } = await requireAdmin(ROUTES.adminWorker(workerId), "workers");
+  const { input, errors } = validateReview({ decision, checks, note });
+  if (!input) return { status: "error", message: T.errors.fixFields, fieldErrors: fieldErrorText(errors) };
+
+  const { error } = await supabase.rpc("admin_review_worker", {
+    p_id: workerId,
+    p_decision: input.decision,
+    p_checks: input.checks,
+    p_note: input.note || null,
+  });
+  if (error) return workerError(error);
+
+  expirePublicWorkers();
   refresh();
-  return { status: "success", message: T.workers.saved };
+  return { status: "success" };
+}
+
+/** `failures` holds one finished sentence per worker that could not be changed. */
+export type WorkerActionState = AdminFormState & { done?: number; failures?: { id: string; reason: string }[] };
+
+/**
+ * Publish, unpublish, suspend, restore or set the price of 1 to 100 workers.
+ * Each worker succeeds or fails alone, and the database checks every rule.
+ */
+export async function updateWorkers(
+  ids: string[],
+  action: WorkerAction,
+  values: { note?: string; price?: string } = {},
+): Promise<WorkerActionState> {
+  const { supabase } = await requireAdmin(ROUTES.adminWorkers, "workers");
+  // The arguments come from the browser, so their types prove nothing.
+  if (!WORKER_ACTIONS.includes(action)) return { status: "error", message: T.errors.invalid };
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > MAX_BULK || !ids.every((id) => isWorkerUuid(id))) {
+    return { status: "error", message: T.workerActions.tooMany };
+  }
+
+  const note = typeof values?.note === "string" ? values.note.trim() : "";
+  if (note.length > NOTE_MAX) return fieldError("note", "tooLong");
+  if (action === "suspend" && !note) return fieldError("note", "noteRequired");
+
+  const price = action === "set_price" ? parseEtbToSantim(values?.price) : null;
+  if (
+    action === "set_price" &&
+    (price === null || price < WORKER_LIMITS.priceMinSantim || price > WORKER_LIMITS.priceMaxSantim)
+  ) {
+    return fieldError("price", "priceRange");
+  }
+
+  const { data, error } = await supabase.rpc("admin_update_workers", {
+    p_ids: ids,
+    p_action: action,
+    p_note: note || null,
+    p_price_santim: price,
+  });
+  if (error) return workerError(error);
+
+  const { done, failures } = actionResult((data ?? []) as WorkerActionRow[]);
+  if (done > 0) {
+    expirePublicWorkers();
+    refresh();
+  }
+  return {
+    status: failures.length === 0 ? "success" : "error",
+    done,
+    failures: failures.map((f) => ({
+      id: f.id,
+      reason: workerError({ code: f.code, details: f.missing.join(",") }).message ?? T.errors.generic,
+    })),
+  };
 }
 
 /**
- * Save the photo the browser just uploaded to R2. The key came from the
- * media-upload-url Edge Function; the database checks it belongs to this
- * worker (DW006) and that the worker is listed (DW007). The old photo is not
- * deleted here: a database trigger queues its R2 delete and cache purge.
+ * Save the photo the browser just uploaded to the private bucket. The key
+ * came from the media-upload-url Edge Function; the database checks that it
+ * belongs to this worker (DW006), that consent is recorded (DW007) and the
+ * limit of five (DW011). The public copy is made later by the outbox worker.
  */
-export async function saveWorkerPhoto(workerId: string, key: string): Promise<AdminFormState> {
+export async function addWorkerPhoto(workerId: string, key: string): Promise<AdminFormState> {
   if (!isWorkerUuid(workerId)) return { status: "error", message: T.errors.notFound };
   if (!isWorkerPhotoKey(workerId, key)) return { status: "error", message: T.errors.photoNotForWorker };
-  const { supabase } = await requireAdmin(ROUTES.adminWorker(workerId), "workers");
-
-  const { error } = await supabase.rpc("admin_set_worker_photo", { p_id: workerId, p_key: key });
+  const { supabase } = await requireAdmin(ROUTES.adminEditWorker(workerId), "workers");
+  const { error } = await supabase.rpc("admin_add_worker_photo", { p_worker_id: workerId, p_key: key });
   if (error) return dbError(error.code);
-
-  expirePublicWorkers();
   refresh();
   return { status: "success", message: T.photo.uploaded };
 }
 
-export async function removeWorkerPhoto(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
-  const workerId = String(formData.get("workerId") ?? "");
-  if (!isWorkerUuid(workerId)) return { status: "error", message: T.errors.notFound };
-  const { supabase } = await requireAdmin(ROUTES.adminWorker(workerId), "workers");
-
-  // The trigger on workers queues the R2 delete and cache purge.
-  const { error } = await supabase.rpc("admin_set_worker_photo", { p_id: workerId, p_key: null });
+/** Make one photo the main one, or remove it. Triggers queue the R2 work. */
+export async function changeWorkerPhoto(
+  workerId: string,
+  photoId: string,
+  change: "main" | "remove",
+): Promise<AdminFormState> {
+  if (!isWorkerUuid(workerId) || !isWorkerUuid(photoId)) return { status: "error", message: T.errors.notFound };
+  if (change !== "main" && change !== "remove") return { status: "error", message: T.errors.invalid };
+  const { supabase } = await requireAdmin(ROUTES.adminEditWorker(workerId), "workers");
+  const { error } = await supabase.rpc(change === "main" ? "admin_set_main_photo" : "admin_remove_worker_photo", {
+    p_worker_id: workerId,
+    p_photo_id: photoId,
+  });
   if (error) return dbError(error.code);
 
   expirePublicWorkers();
   refresh();
-  return { status: "success", message: T.photo.removed };
+  return { status: "success", message: change === "main" ? T.photo.mainSaved : T.photo.removed };
 }
 
-export async function deleteWorker(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
-  const workerId = String(formData.get("workerId") ?? "");
+/** Delete a worker. The database refuses when a customer bought the contact (DW001). */
+export async function deleteWorker(workerId: string): Promise<AdminFormState> {
   if (!isWorkerUuid(workerId)) return { status: "error", message: T.errors.notFound };
-  if (formData.get("confirm") !== "on") {
-    return { status: "error", message: T.errors.fixFields, fieldErrors: { confirm: T.fieldErrors.required } };
-  }
   const { supabase } = await requireAdmin(ROUTES.adminWorker(workerId), "workers");
 
-  // The trigger on workers queues the photo's R2 delete and cache purge.
+  // Triggers queue the delete of every photo, public and private.
   const { error } = await supabase.rpc("admin_delete_worker", { p_id: workerId });
   if (error) return dbError(error.code);
 
   expirePublicWorkers();
-  redirect(`${ROUTES.adminWorkers}?deleted=1`);
+  return { status: "success" };
 }
 
 /* ------------------------------------------------------------------------- */

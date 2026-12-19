@@ -8,7 +8,6 @@ import {
   Funnel,
   MapPin,
   Search,
-  ShieldCheck,
   Star,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -212,26 +211,6 @@ function FilterForm({ params, categories, counts, idPrefix }: BrowseFiltersProps
           className="h-11 text-small shadow-none"
         />
       </div>
-
-      <fieldset className="flex flex-col gap-1">
-        <legend className="mb-2">
-          <SectionHeading icon={<ShieldCheck />}>{t.verificationLegend}</SectionHeading>
-        </legend>
-        <label
-          htmlFor={id("verified")}
-          className="flex min-h-8 cursor-pointer items-center gap-3 text-small text-text pointer-coarse:min-h-11"
-        >
-          <input
-            id={id("verified")}
-            name="verified"
-            type="checkbox"
-            value="1"
-            defaultChecked={params.verifiedOnly}
-            className={checkbox}
-          />
-          {t.verifiedLabel}
-        </label>
-      </fieldset>
 
       <div className="flex flex-col items-center gap-2">
         <Button type="submit" size="md" fullWidth>

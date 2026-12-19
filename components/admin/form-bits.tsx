@@ -4,6 +4,7 @@ import { useEffect, useRef, type ComponentProps } from "react";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Button, type ButtonVariant } from "@/components/ui/button";
 import { fieldClasses } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import type { AdminFormState } from "@/lib/admin";
 import { cn } from "@/lib/utils";
 
@@ -59,15 +60,18 @@ export type TextareaProps = Omit<ComponentProps<"textarea">, "id"> & {
   label: string;
   hint?: string;
   error?: string;
+  /** Show a red star after the label. Pair it with `required`. */
+  requiredMark?: boolean;
 };
 
-export function Textarea({ id, label, hint, error, className, ...props }: TextareaProps) {
+export function Textarea({ id, label, hint, error, requiredMark, className, ...props }: TextareaProps) {
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-small font-medium text-text">
         {label}
+        {requiredMark && <RequiredMark />}
       </label>
       <textarea
         id={id}

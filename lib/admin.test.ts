@@ -8,7 +8,6 @@ import {
   readWorkerForm,
   santimToEtbInput,
   slugify,
-  statusFilterFromParam,
   validateCategoryForm,
   validateWorkerForm,
   workerDetailFromRow,
@@ -18,6 +17,7 @@ import {
 } from "./admin.ts";
 
 const CATEGORIES = ["drivers", "nannies"];
+const CITIES = ["Addis Ababa", "Adama"];
 
 function form(overrides: Partial<WorkerFormValues> = {}): WorkerFormValues {
   return {
@@ -30,11 +30,16 @@ function form(overrides: Partial<WorkerFormValues> = {}): WorkerFormValues {
     skills: "Defensive driving, Manual",
     languages: "Amharic, English",
     availability: "full-time",
-    verificationStatus: "verified",
     unlockPrice: "50",
     phone: "+251911234567",
+    fullName: "",
+    email: "",
+    area: "",
     consent: true,
     isListed: true,
+    decision: "",
+    checks: [],
+    note: "",
     ...overrides,
   };
 }
@@ -81,7 +86,7 @@ test("normalizePhone accepts local Ethiopian mobile numbers", () => {
 });
 
 test("validateWorkerForm: valid input", () => {
-  const { input, errors } = validateWorkerForm(form(), CATEGORIES);
+  const { input, errors } = validateWorkerForm(form(), CATEGORIES, CITIES);
   assert.deepEqual(errors, {});
   assert.ok(input);
   assert.equal(input.locationSlug, "addis-ababa");
@@ -91,16 +96,56 @@ test("validateWorkerForm: valid input", () => {
   assert.equal(input.phoneE164, "+251911234567");
 });
 
-test("validateWorkerForm: empty phone means no number", () => {
-  const { input } = validateWorkerForm(form({ phone: "  " }), CATEGORIES);
+test("validateWorkerForm: empty phone means no number, on a draft", () => {
+  const { input } = validateWorkerForm(form({ phone: "  ", isListed: false }), CATEGORIES, CITIES);
   assert.equal(input?.phoneE164, "");
 });
 
-test("validateWorkerForm: listing needs consent", () => {
-  const { input, errors } = validateWorkerForm(form({ consent: false, isListed: true }), CATEGORIES);
+test("validateWorkerForm: publishing names every missing item, a draft needs none", () => {
+  const empty = { phone: "", bio: " ", skills: "", languages: "", consent: false };
+  const { input, errors } = validateWorkerForm(form({ ...empty, isListed: true }), CATEGORIES, CITIES);
   assert.equal(input, null);
-  assert.equal(errors.isListed, "consentRequired");
-  assert.ok(validateWorkerForm(form({ consent: false, isListed: false }), CATEGORIES).input);
+  assert.deepEqual(errors, {
+    phone: "neededToPublish",
+    bio: "neededToPublish",
+    skills: "neededToPublish",
+    languages: "neededToPublish",
+    consent: "neededToPublish",
+  });
+  assert.ok(validateWorkerForm(form({ ...empty, isListed: false }), CATEGORIES, CITIES).input);
+});
+
+test("validateWorkerForm: a wrong phone number keeps its own message", () => {
+  assert.equal(validateWorkerForm(form({ phone: "123" }), CATEGORIES, CITIES).errors.phone, "invalidPhone");
+});
+
+test("validateWorkerForm: a new worker needs a city from the list, an edit may keep an old one", () => {
+  assert.equal(validateWorkerForm(form({ location: "Jimma" }), CATEGORIES, CITIES).errors.location, "invalidChoice");
+  assert.equal(validateWorkerForm(form({ location: "Jimma" }), CATEGORIES, null).input?.locationSlug, "jimma");
+});
+
+test("validateWorkerForm: private details", () => {
+  const ok = validateWorkerForm(form({ fullName: " Abebe  Kebede ", email: " a@b.et ", area: "Bole" }), CATEGORIES, CITIES);
+  assert.equal(ok.input?.fullName, "Abebe Kebede");
+  assert.equal(ok.input?.email, "a@b.et");
+  assert.equal(ok.input?.area, "Bole");
+  const bad = validateWorkerForm(form({ fullName: "x".repeat(121), email: "nope", area: "x".repeat(81) }), CATEGORIES, CITIES);
+  assert.deepEqual(bad.errors, { area: "tooLong", fullName: "tooLong", email: "invalidEmail" });
+});
+
+test("validateWorkerForm: first decision only when creating", () => {
+  const verified = { decision: "verified", checks: ["id_seen", "phone_confirmed", "made_up"] };
+  assert.deepEqual(validateWorkerForm(form(verified), CATEGORIES, CITIES).input?.review, {
+    decision: "verified",
+    checks: ["id_seen", "phone_confirmed"],
+    note: "",
+  });
+  assert.equal(validateWorkerForm(form({ decision: "verified" }), CATEGORIES, CITIES).errors.checks, "checksRequired");
+  assert.equal(validateWorkerForm(form({ decision: "rejected" }), CATEGORIES, CITIES).errors.note, "noteRequired");
+  assert.equal(validateWorkerForm(form({ decision: "suspended" }), CATEGORIES, CITIES).errors.decision, "invalidChoice");
+  assert.equal(validateWorkerForm(form({ decision: "pending" }), CATEGORIES, CITIES).input?.review, null);
+  // An edit ignores a decision sent by hand.
+  assert.equal(validateWorkerForm(form(verified), CATEGORIES, null).input?.review, null);
 });
 
 test("validateWorkerForm: field errors", () => {
@@ -112,12 +157,12 @@ test("validateWorkerForm: field errors", () => {
       location: "!!!",
       yearsExperience: "61",
       availability: "weekends",
-      verificationStatus: "approved",
       unlockPrice: "0.5",
       phone: "12345",
       skills: Array.from({ length: 21 }, (_, i) => `s${i}`).join(","),
     }),
     CATEGORIES,
+    CITIES,
   );
   assert.equal(input, null);
   assert.deepEqual(errors, {
@@ -128,22 +173,21 @@ test("validateWorkerForm: field errors", () => {
     yearsExperience: "invalidNumber",
     skills: "tooMany",
     availability: "invalidChoice",
-    verificationStatus: "invalidChoice",
     unlockPrice: "priceRange",
     phone: "invalidPhone",
   });
 });
 
 test("validateWorkerForm: price bounds and missing price", () => {
-  assert.equal(validateWorkerForm(form({ unlockPrice: "" }), CATEGORIES).errors.unlockPrice, "required");
-  assert.equal(validateWorkerForm(form({ unlockPrice: "free" }), CATEGORIES).errors.unlockPrice, "invalidNumber");
-  assert.equal(validateWorkerForm(form({ unlockPrice: "1000001" }), CATEGORIES).errors.unlockPrice, "priceRange");
-  assert.equal(validateWorkerForm(form({ unlockPrice: "1" }), CATEGORIES).input?.unlockPriceSantim, 100);
+  assert.equal(validateWorkerForm(form({ unlockPrice: "" }), CATEGORIES, CITIES).errors.unlockPrice, "required");
+  assert.equal(validateWorkerForm(form({ unlockPrice: "free" }), CATEGORIES, CITIES).errors.unlockPrice, "invalidNumber");
+  assert.equal(validateWorkerForm(form({ unlockPrice: "1000001" }), CATEGORIES, CITIES).errors.unlockPrice, "priceRange");
+  assert.equal(validateWorkerForm(form({ unlockPrice: "1" }), CATEGORIES, CITIES).input?.unlockPriceSantim, 100);
 });
 
 test("readWorkerForm reads checkboxes and missing fields", () => {
   const data = new Map<string, string>([["displayName", "A"], ["consent", "on"]]);
-  const values = readWorkerForm({ get: (k) => data.get(k) ?? null });
+  const values = readWorkerForm({ get: (k) => data.get(k) ?? null, getAll: () => [] });
   assert.equal(values.displayName, "A");
   assert.equal(values.profession, "");
   assert.equal(values.consent, true);
@@ -152,19 +196,26 @@ test("readWorkerForm reads checkboxes and missing fields", () => {
 
 const detailRow: AdminWorkerDetailRow = {
   id: "3f2b8c1e-9a4d-4c7e-8b1a-2d3e4f5a6b7c",
+  worker_number: "123",
   display_name: "Abebe K.",
+  full_name: "Abebe Kebede",
+  email: null,
   profession: "Driver",
   category_slug: "drivers",
+  category_name: "Drivers",
   location: "Addis Ababa",
   location_slug: "addis-ababa",
+  area: null,
   years_experience: 6,
   bio: "",
   skills: null,
   languages: ["Amharic"],
   availability: "full-time",
-  verification_status: "verified",
+  verification_status: "suspended",
+  suspended_from: "verified",
   unlock_price_santim: 4950,
   photo_key: null,
+  photos: [{ id: "p1", is_main: true }],
   is_listed: true,
   consent_recorded_at: "2026-12-01T09:00:00Z",
   phone_e164: null,
@@ -177,12 +228,16 @@ test("workerDetailFromRow and workerFormValues", () => {
   const worker = workerDetailFromRow(detailRow);
   assert.equal(worker.purchaseCount, 2);
   assert.deepEqual(worker.skills, []);
+  assert.equal(worker.workerNumber, 123);
+  assert.equal(worker.suspendedFrom, "verified");
+  assert.deepEqual(worker.photos, [{ id: "p1", isMain: true }]);
   const values = workerFormValues(worker);
   assert.equal(values.unlockPrice, "49.50");
   assert.equal(values.phone, "");
+  assert.equal(values.fullName, "Abebe Kebede");
   assert.equal(values.consent, true);
-  // The form an admin gets back validates unchanged.
-  assert.ok(validateWorkerForm(values, CATEGORIES).input);
+  // A draft an admin gets back validates unchanged.
+  assert.ok(validateWorkerForm({ ...values, isListed: false }, CATEGORIES, null).input);
 });
 
 test("validateCategoryForm", () => {
@@ -199,18 +254,14 @@ test("validateCategoryForm", () => {
   assert.equal(validateCategoryForm({ name: "X", sortOrder: "5", isActive: null }).value?.isActive, false);
 });
 
-test("statusFilterFromParam", () => {
-  assert.equal(statusFilterFromParam("hidden"), "hidden");
-  assert.equal(statusFilterFromParam(["verified"]), "verified");
-  assert.equal(statusFilterFromParam("deleted"), null);
-  assert.equal(statusFilterFromParam(undefined), null);
-});
-
 test("adminErrorKind", () => {
   assert.equal(adminErrorKind("DW001"), "hasPurchases");
   assert.equal(adminErrorKind("DW004"), "notCustomer");
   assert.equal(adminErrorKind("DW006"), "photoNotForWorker");
-  assert.equal(adminErrorKind("DW007"), "workerHidden");
+  assert.equal(adminErrorKind("DW007"), "photoNeedsConsent");
+  assert.equal(adminErrorKind("DW008"), "phoneHasBuyers");
+  assert.equal(adminErrorKind("DW010"), "notPublishable");
+  assert.equal(adminErrorKind("DW013"), "checksRequired");
   assert.equal(adminErrorKind("23505"), "duplicate");
   assert.equal(adminErrorKind("23503"), "inUse");
   assert.equal(adminErrorKind("XX000"), "generic");

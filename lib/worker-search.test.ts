@@ -42,6 +42,7 @@ test("parse: valid values are kept, query is trimmed and collapsed", () => {
       q: "  baby   sitter ",
       category: "nannies",
       location: "adama",
+      // From links made before every public worker was verified: ignored.
       verified: "1",
       exp: "5",
       availability: "live-in",
@@ -55,7 +56,6 @@ test("parse: valid values are kept, query is trimmed and collapsed", () => {
     q: "baby sitter",
     categories: ["nannies"],
     location: "adama",
-    verifiedOnly: true,
     minExperience: 5,
     availability: "live-in",
     sort: "price-low",
@@ -69,7 +69,6 @@ test("parse: unknown or malformed values are ignored", () => {
     {
       category: "hackers",
       location: "mars",
-      verified: "yes",
       exp: "7",
       availability: "weekends",
       sort: "drop table",
@@ -99,29 +98,29 @@ test("parse: repeated categories keep known slugs once, in URL order", () => {
 
 test("hasActiveFilters and activeFilterCount ignore sort, page and view", () => {
   assert.equal(hasActiveFilters({ ...DEFAULT_SEARCH, sort: "experience", page: 3, view: "list" }), false);
-  assert.equal(hasActiveFilters({ ...DEFAULT_SEARCH, verifiedOnly: true }), true);
   assert.equal(hasActiveFilters({ ...DEFAULT_SEARCH, minExperience: 1 }), true);
   assert.equal(hasActiveFilters({ ...DEFAULT_SEARCH, availability: "flexible" }), true);
   assert.equal(
-    activeFilterCount({ ...DEFAULT_SEARCH, q: "x", categories: ["a", "b"], location: "adama", verifiedOnly: true, minExperience: 3, availability: "live-in" }),
-    7,
+    activeFilterCount({ ...DEFAULT_SEARCH, q: "x", categories: ["a", "b"], location: "adama", minExperience: 3, availability: "live-in" }),
+    6,
   );
 });
 
 const workers = [
   worker({ id: "a", displayName: "Mekdes T.", yearsExperience: 4, unlockPriceSantim: 5000, availability: "live-in" }),
-  worker({ id: "b", displayName: "Daniel M.", profession: "Driver", categorySlug: "drivers", locationSlug: "adama", verificationStatus: "pending", yearsExperience: 9, unlockPriceSantim: 7500, availability: "full-time" }),
+  worker({ id: "b", displayName: "Daniel M.", profession: "Driver", categorySlug: "drivers", locationSlug: "adama", yearsExperience: 9, unlockPriceSantim: 7500, availability: "full-time" }),
   worker({ id: "c", displayName: "Samuel F.", profession: "Driver", categorySlug: "drivers", yearsExperience: 12, unlockPriceSantim: 4000 }),
   worker({ id: "d", displayName: "Hidden R.", verificationStatus: "rejected" }),
   worker({ id: "e", displayName: "Hidden S.", verificationStatus: "suspended" }),
+  worker({ id: "f", displayName: "Hidden P.", verificationStatus: "pending" }),
 ];
 const ids = (ws: WorkerSummary[]) => ws.map((w) => w.id);
 
-test("filter: rejected and suspended workers are never listed", () => {
+test("filter: only verified workers are listed", () => {
   assert.deepEqual(ids(filterAndSortWorkers(workers, DEFAULT_SEARCH)).sort(), ["a", "b", "c"]);
 });
 
-test("filter: categories, location and verified-only", () => {
+test("filter: categories and location", () => {
   assert.deepEqual(ids(filterAndSortWorkers(workers, { ...DEFAULT_SEARCH, categories: ["drivers"] })).sort(), ["b", "c"]);
   assert.deepEqual(
     ids(filterAndSortWorkers(workers, { ...DEFAULT_SEARCH, categories: ["drivers", "nannies"] })).sort(),
@@ -129,10 +128,6 @@ test("filter: categories, location and verified-only", () => {
   );
   assert.deepEqual(ids(filterAndSortWorkers(workers, { ...DEFAULT_SEARCH, categories: ["chefs"] })), []);
   assert.deepEqual(ids(filterAndSortWorkers(workers, { ...DEFAULT_SEARCH, location: "adama" })), ["b"]);
-  assert.deepEqual(
-    ids(filterAndSortWorkers(workers, { ...DEFAULT_SEARCH, categories: ["drivers"], verifiedOnly: true })),
-    ["c"],
-  );
 });
 
 test("filter: minimum experience and availability", () => {
@@ -154,12 +149,12 @@ test("countByCategory: facet counts ignore the category filter, list every categ
     chefs: 0,
   });
   // Other filters do.
-  assert.deepEqual(countByCategory(workers, { ...DEFAULT_SEARCH, verifiedOnly: true }, names), {
-    nannies: 1,
+  assert.deepEqual(countByCategory(workers, { ...DEFAULT_SEARCH, availability: "flexible" }, names), {
+    nannies: 0,
     drivers: 1,
     chefs: 0,
   });
-  // Rejected and suspended workers are never counted; unknown categories are ignored.
+  // Workers who are not verified are never counted; unknown categories are ignored.
   const extra = [...workers, worker({ id: "z", categorySlug: "plumbers" })];
   assert.equal(Object.values(countByCategory(extra, DEFAULT_SEARCH, names)).reduce((a, b) => a + b, 0), 3);
 });
@@ -181,8 +176,8 @@ test("filter: query matches name, profession or category name, case-insensitivel
   assert.deepEqual(ids(filterAndSortWorkers(workers, { ...DEFAULT_SEARCH, q: "plumber" })), []);
 });
 
-test("sort: recommended puts verified first, then experience", () => {
-  assert.deepEqual(ids(filterAndSortWorkers(workers, DEFAULT_SEARCH)), ["c", "a", "b"]);
+test("sort: recommended puts more experience first", () => {
+  assert.deepEqual(ids(filterAndSortWorkers(workers, DEFAULT_SEARCH)), ["c", "b", "a"]);
 });
 
 test("sort: experience and price", () => {
@@ -225,7 +220,7 @@ test("browseHref: omits defaults and resets page when a filter changes", () => {
     "/browse?category=nannies&category=drivers&exp=5&availability=live-in",
   );
   assert.equal(
-    browseHref({ ...DEFAULT_SEARCH, verifiedOnly: true, sort: "experience", location: "adama" }),
-    "/browse?location=adama&verified=1&sort=experience",
+    browseHref({ ...DEFAULT_SEARCH, sort: "experience", location: "adama" }),
+    "/browse?location=adama&sort=experience",
   );
 });

@@ -6,11 +6,11 @@ in development.
 
 ## Who is public
 
-Decided by the `workers` select policy (migration 0005), so the website and
+Decided by the `workers` select policy (migration 0015), so the website and
 the mobile app get the same answer. A worker is public when all of these hold:
 
 - listed (`is_listed`, which already requires recorded consent),
-- verification status `pending` or `verified` (not `rejected` or `suspended`),
+- verification status `verified`,
 - its category is active.
 
 Admins see every worker. Customers keep contacts they bought from a worker
@@ -23,7 +23,7 @@ Phone numbers are never read here: they live in `worker_contacts`.
 |---|---|---|
 | Landing: featured | `search_public_workers` (limit 4) | Hidden if empty or if the database fails |
 | Landing / browse: categories | `categories` select (active, `sort_order`) | |
-| `/browse` | `search_public_workers` (0008) | Filters: several categories (`?category=a&category=b`), location, verified only, minimum years (`?exp=1\|3\|5\|10`), availability. Every word of the query must match name, profession or category name. `%` and `_` match literally. Past the last page shows the last page. `?view=list` is display only. |
+| `/browse` | `search_public_workers` (0008) | Filters: several categories (`?category=a&category=b`), location, minimum years (`?exp=1\|3\|5\|10`), availability. Every word of the query must match name, profession or category name. `%` and `_` match literally. Every result is verified; an old `?verified=1` link still works. Past the last page shows the last page. `?view=list` is display only. |
 | `/browse` category counts | `public_worker_category_counts` (0008) | Facet counts: every filter except the category one, every active category listed (0 included). Shown without numbers if the call fails. |
 | `/workers/[id]` | `workers` select with `categories!inner(slug)` | Not a UUID, or not public → "Worker not found" |
 | Similar workers | `search_public_workers` twice (same category, same location) | Hidden on failure |

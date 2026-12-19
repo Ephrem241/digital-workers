@@ -3,21 +3,27 @@
  * verify_jwt = false; the `x-outbox-secret` header must equal the
  * OUTBOX_WORKER_SECRET secret (the same value is in Vault for the cron job).
  *
- * For each claimed `r2_delete_public` job: delete the R2 object (404 counts
- * as deleted), then purge its original and resized URLs from Cloudflare's
- * cache (skipped while CLOUDFLARE_ZONE_ID is unset). Both steps are safe to
- * repeat, so any failure retries the whole job; the database backs off and
- * marks it failed after 8 tries, shown to admins on /admin.
+ * Job kinds:
+ * - r2_delete_public: delete the object (404 counts as deleted), then purge
+ *   its original and resized URLs from Cloudflare's cache (skipped while
+ *   CLOUDFLARE_ZONE_ID is unset).
+ * - r2_delete_private: delete an original from the private bucket.
+ * - r2_publish_photo: copy a main photo to the public bucket, then ask the
+ *   database to use it. The database refuses (and queues the copy's delete)
+ *   if the worker is no longer public (spec 0011).
+ *
+ * Every step is safe to repeat, so any failure retries the whole job; the
+ * database backs off and marks it failed after 8 tries, shown to admins.
  */
 import { json, serviceClient } from "../_shared/http.ts";
 import { isPhotoKey, purgeUrls, safeEqual } from "../_shared/media-rules.ts";
-import { deleteObject, purgeCache, r2FromEnv } from "../_shared/r2.ts";
+import { copyObject, deleteObject, purgeCache, r2FromEnv } from "../_shared/r2.ts";
 
 const BATCH = 10;
 /** Same as private.outbox_jobs.max_attempts (0010). */
 const MAX_ATTEMPTS = 8;
 
-type Job = { id: number; kind: string; payload: { key?: unknown }; attempts: number };
+type Job = { id: number; kind: string; payload: { key?: unknown; source?: unknown }; attempts: number };
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -43,12 +49,28 @@ Deno.serve(async (req) => {
     let ok = false;
     let message: string | null = null;
     try {
-      if (job.kind !== "r2_delete_public") throw new Error(`Unknown job kind: ${job.kind}`);
       const key = job.payload?.key;
       if (!isPhotoKey(key)) throw new Error("Invalid key in payload");
       if (!r2) throw new Error("R2 secrets are not set");
-      await deleteObject(r2, r2.publicBucket, key);
-      await purgeCache(purgeUrls(key, mediaBase));
+      switch (job.kind) {
+        case "r2_delete_public":
+          await deleteObject(r2, r2.publicBucket, key);
+          await purgeCache(purgeUrls(key, mediaBase));
+          break;
+        case "r2_delete_private":
+          await deleteObject(r2, r2.privateBucket, key);
+          break;
+        case "r2_publish_photo": {
+          const source = job.payload?.source;
+          if (!isPhotoKey(source)) throw new Error("Invalid source in payload");
+          await copyObject(r2, { bucket: r2.privateBucket, key: source }, { bucket: r2.publicBucket, key });
+          const { error: publishError } = await db.rpc("finish_photo_publish", { p_key: key });
+          if (publishError) throw new Error(`finish_photo_publish failed: ${publishError.code}`);
+          break;
+        }
+        default:
+          throw new Error(`Unknown job kind: ${job.kind}`);
+      }
       ok = true;
     } catch (e) {
       message = e instanceof Error ? e.message.slice(0, 500) : "Unknown error";

@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { fieldClasses } from "./input";
+import { RequiredMark } from "./required-mark";
 
 export type SelectOption = { value: string; label: string };
 
@@ -15,6 +16,8 @@ export type SelectProps = Omit<ComponentProps<"select">, "id" | "children"> & {
   /** Decorative icon shown inside the field on the left (for example MapPin). */
   icon?: ReactNode;
   error?: string;
+  /** Show a red star after the label. Pair it with `required`. */
+  requiredMark?: boolean;
   /** Tighter padding and smaller text on phones, for fields packed into one row. */
   compact?: boolean;
   /** Design system page only: show the focus look without focusing. */
@@ -30,6 +33,7 @@ export function Select({
   placeholder,
   icon,
   error,
+  requiredMark = false,
   compact = false,
   forceState,
   className,
@@ -41,6 +45,7 @@ export function Select({
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className={cn("text-small font-medium text-text", hideLabel && "sr-only")}>
         {label}
+        {requiredMark && <RequiredMark />}
       </label>
       <div className="relative">
         {icon && (

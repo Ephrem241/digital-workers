@@ -11,6 +11,7 @@ export type R2 = {
   accessKeyId: string;
   secretAccessKey: string;
   publicBucket: string;
+  privateBucket: string;
 };
 
 /** null when any R2 secret is missing. */
@@ -19,7 +20,10 @@ export function r2FromEnv(): R2 | null {
   const accessKeyId = Deno.env.get("R2_ACCESS_KEY_ID");
   const secretAccessKey = Deno.env.get("R2_SECRET_ACCESS_KEY");
   const publicBucket = Deno.env.get("R2_PUBLIC_BUCKET");
-  if (!accountId || !accessKeyId || !secretAccessKey || !publicBucket) return null;
+  const privateBucket = Deno.env.get("R2_PRIVATE_BUCKET");
+  if (!accountId || !accessKeyId || !secretAccessKey || !publicBucket || !privateBucket) return null;
+  // One bucket for both would make every private photo public.
+  if (publicBucket === privateBucket) return null;
   return {
     client: new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region: "auto" }),
     // Presigned URLs work only on the S3 API host, never on a custom domain.
@@ -27,6 +31,7 @@ export function r2FromEnv(): R2 | null {
     accessKeyId,
     secretAccessKey,
     publicBucket,
+    privateBucket,
   };
 }
 
@@ -62,6 +67,35 @@ export async function presignPut(
   });
   const signed = await signer.sign();
   return signed.url.toString();
+}
+
+/** A presigned GET URL for a private object. The browser may keep the image only for this view. */
+export async function presignGet(r2: R2, bucket: string, key: string, expiresIn: number): Promise<string> {
+  const url = `${objectUrl(r2, bucket, key)}?X-Amz-Expires=${expiresIn}&response-cache-control=${encodeURIComponent("private, no-store")}`;
+  const signer = new AwsV4Signer({
+    method: "GET",
+    url,
+    accessKeyId: r2.accessKeyId,
+    secretAccessKey: r2.secretAccessKey,
+    service: "s3",
+    region: "auto",
+    signQuery: true,
+  });
+  return (await signer.sign()).url.toString();
+}
+
+/**
+ * Copy an object between buckets inside R2, with its content type and cache
+ * header (the upload set both). Safe to repeat.
+ */
+export async function copyObject(r2: R2, from: { bucket: string; key: string }, to: { bucket: string; key: string }): Promise<void> {
+  const res = await r2.client.fetch(objectUrl(r2, to.bucket, to.key), {
+    method: "PUT",
+    headers: { "x-amz-copy-source": `/${from.bucket}/${encodeKey(from.key)}` },
+  });
+  // S3 can answer 200 and still report a failed copy in the body.
+  const body = await res.text();
+  if (!res.ok || body.includes("<Error>")) throw new Error(`R2 copy failed: ${res.status}`);
 }
 
 /** Delete an object. A missing object (404) counts as deleted. */
