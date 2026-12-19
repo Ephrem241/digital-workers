@@ -71,6 +71,7 @@ export function SavedWorkerCard({
             <RemoveFavoriteButton workerId={w.workerId} name={w.displayName} />
           </div>
           <p className="rounded-full bg-green-50 px-3 py-0.5 text-small font-medium text-green-700">{w.profession}</p>
+          {w.specialization && <p className="text-small text-muted">{w.specialization}</p>}
           <p className="flex items-center gap-1.5 text-small text-text">
             <MapPin aria-hidden="true" className="size-4 shrink-0 text-green" />
             {w.location}

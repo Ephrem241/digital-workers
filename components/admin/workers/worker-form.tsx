@@ -7,6 +7,8 @@ import {
   BriefcaseBusiness,
   CalendarDays,
   Check,
+  ExternalLink,
+  Eye,
   FileText,
   ImageIcon,
   LayoutGrid,
@@ -17,7 +19,7 @@ import {
 } from "lucide-react";
 import { ChipInput } from "@/components/forms/chip-input";
 import { FormAlert } from "@/components/forms/form-alert";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
@@ -33,17 +35,25 @@ import {
   type AdminWorkerPhoto,
   type WorkerFormValues,
 } from "@/lib/admin";
-import { REVIEW_DECISIONS, type ReviewDecision } from "@/lib/admin-workers";
-import { ADMIN_TEXT, LOCATIONS, ROUTES } from "@/lib/constants";
+import { publishState, REVIEW_DECISIONS, type ReviewDecision } from "@/lib/admin-workers";
+import {
+  ADDIS_ABABA_SLUG,
+  ADDIS_SUB_CITIES,
+  ADMIN_TEXT,
+  LANGUAGE_SUGGESTIONS,
+  LOCATIONS,
+  ROUTES,
+} from "@/lib/constants";
 import { changeWorkerPhoto, saveWorker } from "@/lib/services/admin-actions";
 import { cn } from "@/lib/utils";
 import type { VerificationStatus } from "@/types";
 import { Checkbox, FormMessage, initialAdminState, Textarea, useFocusFirstError } from "../form-bits";
-import { VerificationBadge } from "../status-badges";
+import { PublishBadge, VerificationBadge } from "../status-badges";
 import { useNewPhotos } from "./new-photos";
 import { NewPhotoImage, PhotoCount, PhotoDrop, PhotoTile } from "./photo-fields";
 import { AdminPhoto, PrivatePhotos } from "./private-photos";
 import { ReviewFields } from "./review-fields";
+import { useUnsavedChanges } from "./use-unsaved-changes";
 
 const t = ADMIN_TEXT.form;
 const L = WORKER_LIMITS;
@@ -51,6 +61,7 @@ const L = WORKER_LIMITS;
 const EMPTY: WorkerFormValues = {
   displayName: "",
   profession: "",
+  specialization: "",
   categorySlug: "",
   location: "",
   yearsExperience: "0",
@@ -63,6 +74,7 @@ const EMPTY: WorkerFormValues = {
   fullName: "",
   email: "",
   area: "",
+  neighborhood: "",
   consent: false,
   isListed: true,
   decision: "pending",
@@ -81,6 +93,8 @@ export type EditedWorker = {
   status: VerificationStatus;
   /** Formatted date, when consent is recorded. */
   consentOn: string | null;
+  /** When the worker was first published; null while it never was. */
+  firstPublishedAt: string | null;
   photos: readonly AdminWorkerPhoto[];
 };
 
@@ -139,7 +153,13 @@ export function WorkerForm({
   const [listed, setListed] = useState(values.isListed);
   const [decision, setDecision] = useState<ReviewDecision>("pending");
   const [bioLength, setBioLength] = useState(values.bio.length);
+  const [specLength, setSpecLength] = useState(values.specialization.length);
+  const [city, setCity] = useState(values.location);
+  // Saving a published worker as a draft unpublishes it, so it asks first.
+  const [unpublishing, setUnpublishing] = useState<FormData | null>(null);
   const fresh = useNewPhotos();
+  // Photo changes on the Edit page save at once, so only staged ones count.
+  const guard = useUnsavedChanges(formRef, worker ? 0 : fresh.photos.length);
   const here = useRef(true);
   useEffect(() => {
     here.current = true;
@@ -154,6 +174,7 @@ export function WorkerForm({
 
   /** Only when the admin is still on this page; they may have moved on while it saved. */
   function open(id: string) {
+    guard.release();
     if (here.current) router.push(ROUTES.adminWorker(id));
   }
 
@@ -173,6 +194,15 @@ export function WorkerForm({
       return;
     }
 
+    if (draft && worker && values.isListed) {
+      setUnpublishing(data);
+      return;
+    }
+    await save(data, draft);
+  }
+
+  async function save(data: FormData, draft: boolean) {
+    setUnpublishing(null);
     setState(initialAdminState);
     setButton(draft ? "draft" : "main");
     setStep("saving");
@@ -197,6 +227,7 @@ export function WorkerForm({
     const name = String(data.get("displayName") ?? "").trim();
     const done = { id: result.id, message: draft ? t.draftSaved(name) : t.created(name) };
     // From here the worker exists: whatever happens to the photos, nothing creates it again.
+    guard.release();
     setCreated(done);
     onCreated?.();
     await sendPhotos(done);
@@ -252,6 +283,13 @@ export function WorkerForm({
     cities.unshift({ value: values.location, label: values.location });
   }
   const pendingLabel = step === "uploading" ? t.uploading : t.pending;
+  const inAddis = LOCATIONS.find((l) => l.label === city)?.value === ADDIS_ABABA_SLUG;
+  const subCities = ADDIS_SUB_CITIES.map((s) => ({ value: s as string, label: s as string }));
+  // An Addis Ababa worker saved before the list keeps their area as an option.
+  if (values.area && !subCities.some((s) => s.value === values.area)) {
+    subCities.unshift({ value: values.area, label: t.subCityOld(values.area) });
+  }
+  const saveDraftLabel = worker && values.isListed ? t.saveUnpublish : t.saveDraft;
 
   return (
     <form ref={formRef} onSubmit={onSubmit} noValidate aria-busy={busy || undefined}>
@@ -346,20 +384,30 @@ export function WorkerForm({
                   options={YEARS}
                   error={err.yearsExperience}
                 />
-                <div className="sm:col-span-2">
-                  <Input
-                    id="profession"
-                    name="profession"
-                    label={t.profession}
-                    requiredMark
-                    required
-                    placeholder={t.professionPlaceholder}
-                    maxLength={L.professionMax}
-                    autoComplete="off"
-                    defaultValue={values.profession}
-                    error={err.profession}
-                  />
-                </div>
+                <Input
+                  id="profession"
+                  name="profession"
+                  label={t.profession}
+                  requiredMark
+                  required
+                  placeholder={t.professionPlaceholder}
+                  maxLength={L.professionMax}
+                  autoComplete="off"
+                  defaultValue={values.profession}
+                  error={err.profession}
+                />
+                <Input
+                  id="specialization"
+                  name="specialization"
+                  label={t.specialization}
+                  hint={t.specializationHint(specLength, L.specializationMax)}
+                  placeholder={t.specializationPlaceholder}
+                  maxLength={L.specializationMax}
+                  autoComplete="off"
+                  defaultValue={values.specialization}
+                  onChange={(event) => setSpecLength(event.target.value.length)}
+                  error={err.specialization}
+                />
               </div>
             </Section>
 
@@ -374,19 +422,48 @@ export function WorkerForm({
                   placeholder={t.locationPlaceholder}
                   defaultValue={values.location}
                   options={cities}
+                  onChange={(event) => setCity(event.target.value)}
                   error={err.location}
                 />
-                <Input
-                  id="area"
-                  name="area"
-                  label={t.area}
-                  hint={t.privateHint}
-                  placeholder={t.areaPlaceholder}
-                  maxLength={L.areaMax}
-                  autoComplete="off"
-                  defaultValue={values.area}
-                  error={err.area}
-                />
+                {inAddis ? (
+                  <Select
+                    key="area-list"
+                    id="area"
+                    name="area"
+                    label={t.area}
+                    hint={t.privateHint}
+                    placeholder={t.subCityPlaceholder}
+                    defaultValue={values.area}
+                    options={subCities}
+                    error={err.area}
+                  />
+                ) : (
+                  <Input
+                    key="area-text"
+                    id="area"
+                    name="area"
+                    label={t.area}
+                    hint={t.privateHint}
+                    placeholder={t.areaPlaceholder}
+                    maxLength={L.areaMax}
+                    autoComplete="off"
+                    defaultValue={values.area}
+                    error={err.area}
+                  />
+                )}
+                <div className="sm:col-span-2">
+                  <Input
+                    id="neighborhood"
+                    name="neighborhood"
+                    label={t.neighborhood}
+                    hint={t.privateHint}
+                    placeholder={t.neighborhoodPlaceholder}
+                    maxLength={L.neighborhoodMax}
+                    autoComplete="off"
+                    defaultValue={values.neighborhood}
+                    error={err.neighborhood}
+                  />
+                </div>
               </div>
             </Section>
           </div>
@@ -411,6 +488,8 @@ export function WorkerForm({
                 max={L.languagesMax}
                 itemMax={L.listItemMax}
                 placeholder={t.languagesPlaceholder}
+                suggestions={LANGUAGE_SUGGESTIONS}
+                suggestionsLabel={t.suggestions}
                 error={err.languages}
               />
               <Select
@@ -490,11 +569,14 @@ export function WorkerForm({
                 onChange={(event) => setConsent(event.target.checked)}
                 error={err.consent}
               />
-              <div className="flex flex-col gap-x-6 sm:flex-row sm:items-center">
+              <div className="flex flex-col items-start gap-x-6 gap-y-2 sm:flex-row sm:items-center">
                 <span aria-hidden="true" className="text-small font-semibold text-navy">
                   {t.publishingStatus}
                 </span>
                 <Switch id="publish" label={t.publish} checked={listed} onCheckedChange={setListed} disabled={busy} />
+                <PublishBadge
+                  state={publishState({ isListed: listed, firstPublishedAt: worker?.firstPublishedAt ?? null })}
+                />
                 {listed && <input type="hidden" name="isListed" value="on" />}
               </div>
               <p role="status" className="-mt-3 text-small text-muted">
@@ -511,7 +593,7 @@ export function WorkerForm({
                   loading={busy && button === "draft"}
                   leadingIcon={<FileText aria-hidden="true" />}
                 >
-                  {busy && button === "draft" ? pendingLabel : t.saveDraft}
+                  {busy && button === "draft" ? pendingLabel : saveDraftLabel}
                 </Button>
                 <Button
                   type="submit"
@@ -521,11 +603,63 @@ export function WorkerForm({
                 >
                   {busy && button === "main" ? pendingLabel : worker ? t.save : t.create}
                 </Button>
+                {worker ? (
+                  <ButtonLink
+                    href={ROUTES.adminWorkerPreview(worker.id)}
+                    target="_blank"
+                    rel="noopener"
+                    variant="ghost"
+                    leadingIcon={<Eye aria-hidden="true" />}
+                    trailingIcon={<ExternalLink aria-hidden="true" />}
+                    aria-describedby="preview-hint"
+                  >
+                    {t.preview}
+                    <span className="sr-only"> {t.newTab}</span>
+                  </ButtonLink>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    disabled
+                    leadingIcon={<Eye aria-hidden="true" />}
+                    aria-describedby="preview-hint"
+                  >
+                    {t.preview}
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  onClick={() => guard.leave(worker ? ROUTES.adminWorker(worker.id) : ROUTES.adminWorkers)}
+                >
+                  {t.cancel}
+                </Button>
               </div>
+              <p id="preview-hint" className="text-small text-muted">
+                {worker ? t.previewHint : t.previewNeedsSave}
+              </p>
             </Section>
           </div>
         </div>
       </fieldset>
+      {unpublishing && (
+        <ConfirmDialog
+          title={t.unpublishTitle}
+          description={t.unpublishText}
+          confirmLabel={t.unpublishConfirm}
+          onConfirm={() => void save(unpublishing, true)}
+          onClose={() => setUnpublishing(null)}
+        />
+      )}
+      {guard.leaving && (
+        <ConfirmDialog
+          title={t.discardTitle}
+          description={t.discardText}
+          confirmLabel={t.discard}
+          cancelLabel={t.keepEditing}
+          danger
+          onConfirm={guard.discard}
+          onClose={guard.stay}
+        />
+      )}
     </form>
   );
 }

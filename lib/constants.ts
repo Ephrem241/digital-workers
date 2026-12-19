@@ -101,6 +101,7 @@ export const ROUTES = {
   /** The review panel on a worker's page. */
   adminWorkerReview: (id: string) => `/admin/workers/${encodeURIComponent(id)}#review`,
   adminEditWorker: (id: string) => `/admin/workers/${encodeURIComponent(id)}/edit`,
+  adminWorkerPreview: (id: string) => `/admin/workers/${encodeURIComponent(id)}/preview`,
   adminCategories: "/admin/categories",
   adminCustomers: "/admin/customers",
   adminCustomer: (id: string) => `/admin/customers/${encodeURIComponent(id)}`,
@@ -147,6 +148,41 @@ export const LOCATIONS = [
   { value: "gondar", label: "Gondar" },
   { value: "hawassa", label: "Hawassa" },
   { value: "mekelle", label: "Mekelle" },
+] as const;
+
+export const ADDIS_ABABA_SLUG = "addis-ababa";
+
+/**
+ * Addis Ababa's 11 sub-cities (spec 0012). Admin only. The database holds the
+ * same list (private.addis_sub_cities() in migration 0016); a unit test
+ * compares the two.
+ */
+export const ADDIS_SUB_CITIES = [
+  "Addis Ketema",
+  "Akaky Kaliti",
+  "Arada",
+  "Bole",
+  "Gullele",
+  "Kirkos",
+  "Kolfe Keranio",
+  "Lemi Kura",
+  "Lideta",
+  "Nifas Silk-Lafto",
+  "Yeka",
+] as const;
+
+/** Offered under the Languages field of the worker form. Admins may type others. */
+export const LANGUAGE_SUGGESTIONS = [
+  "Amharic",
+  "Afaan Oromo",
+  "Tigrinya",
+  "Somali",
+  "Afar",
+  "Sidama",
+  "Wolaytta",
+  "Gurage",
+  "English",
+  "Arabic",
 ] as const;
 
 export const NAV_TEXT = {
@@ -353,6 +389,7 @@ export const PROFILE_TEXT = {
     `${name}, ${profession} in ${location}`,
   metaDescription: (name: string, profession: string, location: string) =>
     `View ${name}'s profile, a ${profession.toLowerCase()} in ${location}, on ${SITE.name}.`,
+  specialization: "Specialization",
   photoAlt: (name: string, profession: string, location: string) =>
     `${name}, ${profession.toLowerCase()} in ${location}`,
   loading: "Loading worker profile…",
@@ -816,10 +853,6 @@ export const ADMIN_TEXT = {
     rejected: "Rejected",
     suspended: "Suspended",
   },
-  listing: {
-    listed: "Published",
-    hidden: "Draft",
-  },
   availability: {
     "full-time": "Full-time",
     "part-time": "Part-time",
@@ -1197,15 +1230,23 @@ export const ADMIN_TEXT = {
     categoryPlaceholder: "Choose a category",
     profession: "Profession",
     professionPlaceholder: "For example: Driver",
+    specialization: "Specialization (Optional)",
+    specializationPlaceholder: "For example: Newborn care",
+    specializationHint: (n: number, max: number) => `Customers see this under the profession. ${n} of ${max} characters.`,
     yearsExperience: "Experience",
     location: "City",
     locationPlaceholder: "Choose a city",
-    area: "Area (Optional)",
-    areaPlaceholder: "For example: Bole",
+    area: "Sub-city or Area (Optional)",
+    areaPlaceholder: "For example: Piassa",
+    subCityPlaceholder: "Choose a sub-city",
+    subCityOld: (value: string) => `${value} (saved before the list)`,
+    neighborhood: "Neighborhood (Optional)",
+    neighborhoodPlaceholder: "For example: Near the main market",
     skills: "Skills",
     skillsPlaceholder: "Type a skill, then press Enter",
     languages: "Languages",
     languagesPlaceholder: "Type a language, then press Enter",
+    suggestions: "Suggestions",
     availability: "Availability",
     unlockPrice: "Contact Unlock Price (ETB)",
     unlockPriceHint: "Between ETB 1 and ETB 1,000,000.",
@@ -1225,9 +1266,29 @@ export const ADMIN_TEXT = {
     publishLive: "Customers see it as soon as you save.",
     publishBlocked: "Customers don't see it while the worker is rejected or suspended.",
     draft: "A draft. Customers don't see it.",
+    /** Draft, Unpublished or Published, beside the switch (spec 0012). */
+    publishState: {
+      draft: "Draft",
+      unpublished: "Unpublished",
+      published: "Published",
+    },
     saveDraft: "Save as Draft",
+    saveUnpublish: "Save and unpublish",
+    unpublishTitle: "Save and unpublish?",
+    unpublishText:
+      "Customers stop seeing this profile until you publish it again. Customers who bought this contact keep it.",
+    unpublishConfirm: "Save and unpublish",
     create: "Create Worker",
-    save: "Save Changes",
+    save: "Update Worker",
+    preview: "Preview Profile",
+    previewHint: "Opens the last saved version in a new tab.",
+    previewNeedsSave: "Save as a draft first to preview.",
+    newTab: "(opens in a new tab)",
+    cancel: "Cancel",
+    discardTitle: "Discard changes?",
+    discardText: "You have changes that are not saved. They will be lost.",
+    discard: "Discard",
+    keepEditing: "Keep editing",
     pending: "Saving…",
     uploading: "Uploading photos…",
     created: (name: string) => `${name} was created.`,
@@ -1240,6 +1301,18 @@ export const ADMIN_TEXT = {
         : `${n} photos could not be uploaded. Try them again, or continue without them.`,
     retryPhotos: "Try photos again",
     continue: "Continue to the profile",
+  },
+  /** /admin/workers/[id]/preview (spec 0012). */
+  preview: {
+    title: "Profile preview",
+    bannerTitle: "Preview, not public",
+    bannerText:
+      "This is how customers will see the profile once it is published and verified. It shows the last saved version.",
+    back: "Back to worker",
+    status: "Current status",
+    contactTitle: "Contact",
+    contactText: "Preview: contact unlock is not shown. Customers see this price and an Unlock Contact button.",
+    price: "Contact unlock price",
   },
   chips: {
     add: "Add",
@@ -1285,6 +1358,8 @@ export const ADMIN_TEXT = {
   worker: {
     edit: "Edit profile",
     publicProfile: "View public profile",
+    preview: "Preview Profile",
+    newTab: "(opens in a new tab)",
     visibility: {
       live: "Published and verified, so customers can see this profile.",
       draft: "Customers can't see this profile. It is a draft.",
@@ -1310,7 +1385,9 @@ export const ADMIN_TEXT = {
     fullName: "Full name",
     phone: "Phone number",
     email: "Email",
-    area: "Area",
+    area: "Sub-city or area",
+    neighborhood: "Neighborhood",
+    specialization: "Specialization",
     consent: "Consent",
     consentOn: (date: string) => `Recorded on ${date}`,
     consentOff: "Not recorded",
@@ -1542,6 +1619,7 @@ export const ADMIN_TEXT = {
     checksRequired: "Tick \"ID seen\" and \"Phone number confirmed\" before verifying.",
     noteRequired: "Write a reason.",
     invalidLocation: "Use a location name with letters A–Z.",
+    invalidSubCity: "Choose one of the Addis Ababa sub-cities.",
     photoType: "Use a JPG, PNG or WebP image.",
     photoSize: "The photo must be 25 MB or smaller.",
     slugFormat: "Use lowercase letters, numbers and hyphens.",
@@ -1568,6 +1646,7 @@ export const ADMIN_TEXT = {
     tooManyPhotos: "A worker can have up to 5 photos.",
     noteRequired: "Write a reason first.",
     checksRequired: "Tick \"ID seen\" and \"Phone number confirmed\" before verifying.",
+    invalidSubCity: "Choose one of the Addis Ababa sub-cities.",
     invalid: "Some values are not allowed. Check the form and try again.",
     loadTitle: "Could not load this page",
     loadText: "Please refresh the page. If it keeps happening, check the database connection.",

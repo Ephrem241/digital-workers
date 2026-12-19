@@ -137,6 +137,7 @@ test("savedWorkerFromRow: public fields only, verified flag", () => {
     worker_id: contactRow.worker_id,
     display_name: "Hana T.",
     profession: "Tutor",
+    specialization: null,
     location: "Addis Ababa",
     photo_key: null,
     verification_status: "verified",

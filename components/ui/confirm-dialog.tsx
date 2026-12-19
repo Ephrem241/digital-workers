@@ -11,6 +11,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel = ADMIN_TEXT.workerActions.cancel,
   pendingLabel = ADMIN_TEXT.workerActions.pending,
   danger = false,
   pending = false,
@@ -22,6 +23,7 @@ export function ConfirmDialog({
   title: string;
   description?: ReactNode;
   confirmLabel: string;
+  cancelLabel?: string;
   pendingLabel?: string;
   /** For actions that take something away. */
   danger?: boolean;
@@ -42,7 +44,7 @@ export function ConfirmDialog({
       actions={
         <>
           <Button variant="ghost" size="md" onClick={onClose} disabled={pending}>
-            {ADMIN_TEXT.workerActions.cancel}
+            {cancelLabel}
           </Button>
           <Button type="submit" variant={danger ? "danger" : "primary"} size="md" loading={pending}>
             {pending ? pendingLabel : confirmLabel}

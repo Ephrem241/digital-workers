@@ -69,6 +69,7 @@ export type SavedWorker = {
   workerId: string;
   displayName: string;
   profession: string;
+  specialization: string | null;
   location: string;
   photo: string | null;
   verified: boolean;
@@ -136,6 +137,7 @@ export type SavedWorkerRow = {
   worker_id: string;
   display_name: string;
   profession: string;
+  specialization: string | null;
   location: string;
   photo_key: string | null;
   verification_status: string;
@@ -259,6 +261,7 @@ export function savedWorkerFromRow(row: SavedWorkerRow): SavedWorker {
     workerId: row.worker_id,
     displayName: row.display_name,
     profession: row.profession,
+    specialization: row.specialization ?? null,
     location: row.location,
     photo: workerPhotoKey(row.worker_id, row.photo_key),
     verified: row.verification_status === "verified",

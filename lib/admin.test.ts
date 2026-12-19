@@ -1,10 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { ADDIS_SUB_CITIES } from "./constants.ts";
 import {
   adminErrorKind,
   normalizePhone,
   parseEtbToSantim,
   parseList,
+  previewProfileFromDetail,
   readWorkerForm,
   santimToEtbInput,
   slugify,
@@ -23,6 +26,7 @@ function form(overrides: Partial<WorkerFormValues> = {}): WorkerFormValues {
   return {
     displayName: "Abebe K.",
     profession: "Driver",
+    specialization: "",
     categorySlug: "drivers",
     location: "Addis Ababa",
     yearsExperience: "6",
@@ -35,6 +39,7 @@ function form(overrides: Partial<WorkerFormValues> = {}): WorkerFormValues {
     fullName: "",
     email: "",
     area: "",
+    neighborhood: "",
     consent: true,
     isListed: true,
     decision: "",
@@ -201,11 +206,13 @@ const detailRow: AdminWorkerDetailRow = {
   full_name: "Abebe Kebede",
   email: null,
   profession: "Driver",
+  specialization: "Airport runs",
   category_slug: "drivers",
   category_name: "Drivers",
   location: "Addis Ababa",
   location_slug: "addis-ababa",
   area: null,
+  neighborhood: "Near the market",
   years_experience: 6,
   bio: "",
   skills: null,
@@ -217,6 +224,7 @@ const detailRow: AdminWorkerDetailRow = {
   photo_key: null,
   photos: [{ id: "p1", is_main: true }],
   is_listed: true,
+  first_published_at: "2026-12-02T09:00:00Z",
   consent_recorded_at: "2026-12-01T09:00:00Z",
   phone_e164: null,
   purchase_count: "2",
@@ -236,6 +244,9 @@ test("workerDetailFromRow and workerFormValues", () => {
   assert.equal(values.phone, "");
   assert.equal(values.fullName, "Abebe Kebede");
   assert.equal(values.consent, true);
+  assert.equal(worker.firstPublishedAt, "2026-12-02T09:00:00Z");
+  assert.equal(values.specialization, "Airport runs");
+  assert.equal(values.neighborhood, "Near the market");
   // A draft an admin gets back validates unchanged.
   assert.ok(validateWorkerForm({ ...values, isListed: false }, CATEGORIES, null).input);
 });
@@ -266,4 +277,52 @@ test("adminErrorKind", () => {
   assert.equal(adminErrorKind("23503"), "inUse");
   assert.equal(adminErrorKind("XX000"), "generic");
   assert.equal(adminErrorKind(undefined), "generic");
+});
+
+test("validateWorkerForm: specialization and neighborhood (spec 0012)", () => {
+  const ok = validateWorkerForm(
+    form({ specialization: "  Newborn   care ", neighborhood: " Near the market " }),
+    CATEGORIES,
+    CITIES,
+  );
+  assert.equal(ok.input?.specialization, "Newborn care");
+  assert.equal(ok.input?.neighborhood, "Near the market");
+  assert.equal(validateWorkerForm(form(), CATEGORIES, CITIES).input?.specialization, "");
+  const bad = validateWorkerForm(
+    form({ specialization: "x".repeat(61), neighborhood: "x".repeat(81) }),
+    CATEGORIES,
+    CITIES,
+  );
+  assert.deepEqual(bad.errors, { specialization: "tooLong", neighborhood: "tooLong" });
+  assert.ok(validateWorkerForm(form({ specialization: "x".repeat(60) }), CATEGORIES, CITIES).input);
+});
+
+test("validateWorkerForm: Addis Ababa sub-cities", () => {
+  assert.equal(validateWorkerForm(form({ area: "Yeka" }), CATEGORIES, CITIES).input?.area, "Yeka");
+  assert.equal(validateWorkerForm(form({ area: "Somewhere" }), CATEGORIES, CITIES).errors.area, "invalidSubCity");
+  // Another city takes free text.
+  assert.ok(validateWorkerForm(form({ location: "Adama", area: "Somewhere" }), CATEGORIES, CITIES).input);
+  // Editing: an older value may stay; the database refuses a new one (DW014).
+  assert.ok(validateWorkerForm(form({ area: "Somewhere" }), CATEGORIES, null).input);
+  assert.ok(validateWorkerForm(form({ area: "" }), CATEGORIES, CITIES).input);
+  assert.equal(adminErrorKind("DW014"), "invalidSubCity");
+});
+
+test("the sub-city list matches private.addis_sub_cities() in migration 0016", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/0016_worker_form_completion.sql", import.meta.url), "utf8");
+  const body = /function private\.addis_sub_cities\(\)[\s\S]*?array\[([\s\S]*?)\]::text\[\]/.exec(sql)?.[1] ?? "";
+  const inSql = [...body.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(inSql, [...ADDIS_SUB_CITIES]);
+});
+
+test("previewProfileFromDetail: public fields only", () => {
+  const worker = { ...workerDetailFromRow(detailRow), phoneE164: "+251911234567", area: "Bole", email: "a@b.et" };
+  const profile = previewProfileFromDetail(worker);
+  assert.equal(profile.specialization, "Airport runs");
+  assert.equal(profile.locationSlug, "addis-ababa");
+  assert.equal(profile.photoUrl, null);
+  const text = JSON.stringify(profile);
+  for (const secret of ["+251911234567", "Abebe Kebede", "a@b.et", "Near the market", "Bole"]) {
+    assert.ok(!text.includes(secret), secret);
+  }
 });

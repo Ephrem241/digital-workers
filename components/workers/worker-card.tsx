@@ -170,6 +170,7 @@ export function WorkerCard({
               </dt>
               <dd className="min-w-0">
                 {worker.profession} · {t.experience(worker.yearsExperience)}
+                {worker.specialization && <span className="block text-muted">{worker.specialization}</span>}
               </dd>
             </div>
             <div className="flex items-start gap-2">
@@ -272,6 +273,7 @@ function WorkerListCard({ worker, action }: { worker: WorkerSummary; action?: Re
               </dt>
               <dd className="min-w-0">
                 {worker.profession} · {t.experience(worker.yearsExperience)}
+                {worker.specialization && <span className="block text-muted">{worker.specialization}</span>}
               </dd>
             </div>
             <div className="flex items-start gap-2">
@@ -358,7 +360,10 @@ function WorkerSideCard({ worker, forceState }: { worker: WorkerSummary; forceSt
         <dl className="flex flex-col gap-1 text-small">
           <div>
             <dt className="sr-only">{t.professionLabel}</dt>
-            <dd className="text-text">{worker.profession}</dd>
+            <dd className="text-text">
+              {worker.profession}
+              {worker.specialization && <span className="block text-muted">{worker.specialization}</span>}
+            </dd>
           </div>
           <div className="flex items-center gap-1.5">
             <dt>

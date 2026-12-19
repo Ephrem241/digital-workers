@@ -45,6 +45,7 @@ async function EditWorkerContent({ id }: { id: string }) {
           id: worker.id,
           status: worker.verificationStatus,
           consentOn: worker.consentRecordedAt ? formatAccountDate(worker.consentRecordedAt) : null,
+          firstPublishedAt: worker.firstPublishedAt,
           photos: worker.photos,
         }}
         values={values}

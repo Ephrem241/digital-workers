@@ -14,6 +14,8 @@ export type WorkerSummary = {
   id: string;
   displayName: string;
   profession: string;
+  /** A narrower focus within the profession, for example "Newborn care". */
+  specialization?: string | null;
   /** Slug of the worker's category (see Category). */
   categorySlug: string;
   /** Display name of the location, for example "Addis Ababa". */

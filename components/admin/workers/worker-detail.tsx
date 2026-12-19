@@ -6,11 +6,11 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatAccountDate } from "@/lib/account";
 import type { AdminWorkerDetail } from "@/lib/admin";
-import { workerCode, type WorkerHistoryEntry } from "@/lib/admin-workers";
+import { publishState, workerCode, type WorkerHistoryEntry } from "@/lib/admin-workers";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
 import { formatEtb } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
-import { ListingBadge, VerificationBadge } from "../status-badges";
+import { PublishBadge, VerificationBadge } from "../status-badges";
 import { AdminPhoto, PrivatePhotos } from "./private-photos";
 import { DeletePanel, ReviewPanel, StatusPanel } from "./worker-panels";
 
@@ -52,7 +52,7 @@ export function WorkerDetail({
           <div className="flex flex-wrap items-center gap-2 text-small text-text">
             <span>{ADMIN_TEXT.workers.code(workerCode(w.workerNumber))}</span>
             <VerificationBadge status={w.verificationStatus} />
-            <ListingBadge listed={w.isListed} />
+            <PublishBadge state={publishState(w)} />
           </div>
           <p className="flex items-start gap-2 text-small text-text">
             {seen === "live" ? (
@@ -69,6 +69,17 @@ export function WorkerDetail({
               {t.publicProfile}
             </ButtonLink>
           )}
+          <ButtonLink
+            href={ROUTES.adminWorkerPreview(w.id)}
+            target="_blank"
+            rel="noopener"
+            variant="outline"
+            size="md"
+            leadingIcon={<Eye aria-hidden="true" />}
+          >
+            {t.preview}
+            <span className="sr-only"> {t.newTab}</span>
+          </ButtonLink>
           <ButtonLink href={ROUTES.adminEditWorker(w.id)} size="md" leadingIcon={<Pencil aria-hidden="true" />}>
             {t.edit}
           </ButtonLink>
@@ -111,6 +122,7 @@ export function WorkerDetail({
                   </span>,
                 ],
                 [t.profession, w.profession],
+                [t.specialization, w.specialization],
                 [t.experience, ADMIN_TEXT.workers.experience(w.yearsExperience)],
                 [t.city, w.location],
                 [t.availability, ADMIN_TEXT.availability[w.availability]],
@@ -132,6 +144,7 @@ export function WorkerDetail({
                 [t.phone, w.phoneE164],
                 [t.email, w.email],
                 [t.area, w.area],
+                [t.neighborhood, w.neighborhood],
                 [t.consent, w.consentRecordedAt ? t.consentOn(formatAccountDate(w.consentRecordedAt)) : t.consentOff],
                 [t.added, formatAccountDate(w.createdAt)],
                 [t.updated, formatAccountDate(w.updatedAt)],

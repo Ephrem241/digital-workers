@@ -247,3 +247,35 @@ export function actionResult(rows: readonly WorkerActionRow[]): { done: number; 
     .map((r) => ({ id: r.id, code: r.code ?? "", missing: publishItemsFromDetail(r.detail) }));
   return { done: rows.length - failures.length, failures };
 }
+
+/* ------------------------------------------------------------------------- */
+/* Worker form (spec 0012)                                                   */
+/* ------------------------------------------------------------------------- */
+
+export type PublishState = "draft" | "unpublished" | "published";
+
+/**
+ * Published is a published worker (live once verified). A worker who is not
+ * published is a Draft until it was published once, and Unpublished after.
+ */
+export function publishState(w: { isListed: boolean; firstPublishedAt: string | null }): PublishState {
+  if (w.isListed) return "published";
+  return w.firstPublishedAt === null ? "draft" : "unpublished";
+}
+
+/**
+ * The text fields of a form as one comparable string. Files (the photo
+ * picker) are left out: photos waiting to upload are counted separately.
+ */
+export function formSnapshot(entries: Iterable<[string, unknown]>): string {
+  const pairs: [string, string][] = [];
+  for (const [name, value] of entries) {
+    if (typeof value === "string") pairs.push([name, value]);
+  }
+  return JSON.stringify(pairs);
+}
+
+/** Changed since it opened: different values, or photos still waiting to upload. */
+export function isFormChanged(start: string, now: string, waitingPhotos = 0): boolean {
+  return start !== now || waitingPhotos > 0;
+}

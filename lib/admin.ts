@@ -4,14 +4,15 @@
  * this file can be unit-tested directly.
  *
  * The database enforces the same rules again
- * (supabase/migrations/0015_admin_worker_management.sql); validation here only gives
+ * (supabase/migrations/0015_admin_worker_management.sql and 0016); validation here only gives
  * admins clear, per-field messages.
  */
 
 import { isE164 } from "./contact-unlock.ts";
 import { missingToPublish, validateReview, type ReviewInput } from "./admin-workers.ts";
+import { ADDIS_ABABA_SLUG, ADDIS_SUB_CITIES } from "./constants.ts";
 import { cleanText, isSlug } from "./text.ts";
-import type { Availability, VerificationStatus } from "../types/index.ts";
+import type { Availability, VerificationStatus, WorkerProfile } from "../types/index.ts";
 
 /** Items per page on the admin worker list. The database caps this at 100. */
 export const ADMIN_PAGE_SIZE = 20;
@@ -20,6 +21,7 @@ export const ADMIN_PAGE_SIZE = 20;
 export const WORKER_LIMITS = {
   nameMax: 80,
   professionMax: 80,
+  specializationMax: 60,
   locationMax: 80,
   slugMax: 60,
   bioMax: 2000,
@@ -30,6 +32,7 @@ export const WORKER_LIMITS = {
   fullNameMax: 120,
   emailMax: 254,
   areaMax: 80,
+  neighborhoodMax: 80,
   noteMax: 500,
   photosMax: 5,
   /** 1 ETB to 1,000,000 ETB, in santim. */
@@ -57,6 +60,7 @@ export type AdminWorkerListItem = {
   workerNumber: number;
   displayName: string;
   profession: string;
+  specialization: string | null;
   categorySlug: string;
   categoryName: string;
   location: string;
@@ -68,6 +72,8 @@ export type AdminWorkerListItem = {
   /** The main photo; its private original needs a link from media-view-url. */
   mainPhotoId: string | null;
   isListed: boolean;
+  /** When the worker was first published; null for a draft that never was. */
+  firstPublishedAt: string | null;
   hasPhone: boolean;
   createdAt: string;
 };
@@ -82,10 +88,15 @@ export type AdminWorkerDetail = {
   fullName: string | null;
   email: string | null;
   profession: string;
+  /** Public, shown under the profession. */
+  specialization: string | null;
   categorySlug: string;
   categoryName: string;
   location: string;
+  /** Sub-city or area. Admin only. */
   area: string | null;
+  /** Admin only. */
+  neighborhood: string | null;
   yearsExperience: number;
   bio: string;
   skills: string[];
@@ -99,6 +110,7 @@ export type AdminWorkerDetail = {
   photoKey: string | null;
   photos: AdminWorkerPhoto[];
   isListed: boolean;
+  firstPublishedAt: string | null;
   consentRecordedAt: string | null;
   phoneE164: string | null;
   /** Customers who bought this contact. A worker with purchases cannot be deleted. */
@@ -209,6 +221,7 @@ export function searchFromParam(value: unknown): string {
 export type WorkerField =
   | "displayName"
   | "profession"
+  | "specialization"
   | "categorySlug"
   | "location"
   | "yearsExperience"
@@ -221,6 +234,7 @@ export type WorkerField =
   | "fullName"
   | "email"
   | "area"
+  | "neighborhood"
   | "consent"
   | "decision"
   | "checks"
@@ -237,6 +251,7 @@ export type WorkerErrorCode =
   | "invalidPhone"
   | "invalidEmail"
   | "invalidLocation"
+  | "invalidSubCity"
   | "neededToPublish"
   | "checksRequired"
   | "noteRequired";
@@ -244,6 +259,7 @@ export type WorkerErrorCode =
 export type WorkerInput = {
   displayName: string;
   profession: string;
+  specialization: string;
   categorySlug: string;
   location: string;
   locationSlug: string;
@@ -260,6 +276,7 @@ export type WorkerInput = {
   fullName: string;
   email: string;
   area: string;
+  neighborhood: string;
   /** The first decision, only when creating. */
   review: ReviewInput | null;
 };
@@ -268,6 +285,7 @@ export type WorkerInput = {
 export type WorkerFormValues = Record<
   | "displayName"
   | "profession"
+  | "specialization"
   | "categorySlug"
   | "location"
   | "yearsExperience"
@@ -279,7 +297,8 @@ export type WorkerFormValues = Record<
   | "phone"
   | "fullName"
   | "email"
-  | "area",
+  | "area"
+  | "neighborhood",
   string
 > & {
   consent: boolean;
@@ -301,6 +320,7 @@ export function readWorkerForm(form: FieldSource): WorkerFormValues {
   return {
     displayName: str(form.get("displayName")),
     profession: str(form.get("profession")),
+    specialization: str(form.get("specialization")),
     categorySlug: str(form.get("categorySlug")),
     location: str(form.get("location")),
     yearsExperience: str(form.get("yearsExperience")),
@@ -313,6 +333,7 @@ export function readWorkerForm(form: FieldSource): WorkerFormValues {
     fullName: str(form.get("fullName")),
     email: str(form.get("email")),
     area: str(form.get("area")),
+    neighborhood: str(form.get("neighborhood")),
     consent: checkbox(form.get("consent")),
     isListed: checkbox(form.get("isListed")),
     decision: str(form.get("decision")),
@@ -326,6 +347,7 @@ export function workerFormValues(worker: AdminWorkerDetail): WorkerFormValues {
   return {
     displayName: worker.displayName,
     profession: worker.profession,
+    specialization: worker.specialization ?? "",
     categorySlug: worker.categorySlug,
     location: worker.location,
     yearsExperience: String(worker.yearsExperience),
@@ -338,6 +360,7 @@ export function workerFormValues(worker: AdminWorkerDetail): WorkerFormValues {
     fullName: worker.fullName ?? "",
     email: worker.email ?? "",
     area: worker.area ?? "",
+    neighborhood: worker.neighborhood ?? "",
     consent: worker.consentRecordedAt !== null,
     isListed: worker.isListed,
     decision: "",
@@ -350,8 +373,9 @@ export function workerFormValues(worker: AdminWorkerDetail): WorkerFormValues {
  * Validate the worker form. `categorySlugs` are the categories that exist, so
  * an unknown one is caught here with a clear message. `cities` are the
  * allowed cities for a new worker, which may also carry a first decision;
- * null means editing, where a city from before the list may stay and the
- * status is never changed.
+ * null means editing, where a city or Addis Ababa sub-city from before the
+ * lists may stay (the database refuses a new one, DW014) and the status is
+ * never changed.
  */
 export function validateWorkerForm(
   values: WorkerFormValues,
@@ -369,6 +393,9 @@ export function validateWorkerForm(
   if (!profession) errors.profession = "required";
   else if (profession.length > L.professionMax) errors.profession = "tooLong";
 
+  const specialization = cleanText(values.specialization);
+  if (specialization.length > L.specializationMax) errors.specialization = "tooLong";
+
   const categorySlug = values.categorySlug.trim();
   if (!categorySlug) errors.categorySlug = "required";
   else if (!categorySlugs.includes(categorySlug)) errors.categorySlug = "invalidChoice";
@@ -382,6 +409,12 @@ export function validateWorkerForm(
 
   const area = cleanText(values.area);
   if (area.length > L.areaMax) errors.area = "tooLong";
+  else if (cities && area && locationSlug === ADDIS_ABABA_SLUG && !isAddisSubCity(area)) {
+    errors.area = "invalidSubCity";
+  }
+
+  const neighborhood = cleanText(values.neighborhood);
+  if (neighborhood.length > L.neighborhoodMax) errors.neighborhood = "tooLong";
 
   const fullName = cleanText(values.fullName);
   if (fullName.length > L.fullNameMax) errors.fullName = "tooLong";
@@ -434,6 +467,7 @@ export function validateWorkerForm(
     input: {
       displayName,
       profession,
+      specialization,
       categorySlug,
       location,
       locationSlug,
@@ -449,9 +483,42 @@ export function validateWorkerForm(
       fullName,
       email,
       area,
+      neighborhood,
       review,
     },
     errors,
+  };
+}
+
+/** One of Addis Ababa's 11 sub-cities (the same list as private.addis_sub_cities()). */
+export function isAddisSubCity(value: string): boolean {
+  return (ADDIS_SUB_CITIES as readonly string[]).includes(value);
+}
+
+/**
+ * The public profile of a worker as customers would see it, for the admin
+ * preview (spec 0012). Only public fields: WorkerProfile has no phone, and
+ * full name, email, area and neighborhood stay out. The photo is shown
+ * separately, from the private original.
+ */
+export function previewProfileFromDetail(worker: AdminWorkerDetail): WorkerProfile {
+  return {
+    id: worker.id,
+    displayName: worker.displayName,
+    profession: worker.profession,
+    specialization: worker.specialization,
+    categorySlug: worker.categorySlug,
+    location: worker.location,
+    locationSlug: slugify(worker.location),
+    yearsExperience: worker.yearsExperience,
+    availability: worker.availability,
+    verificationStatus: worker.verificationStatus,
+    unlockPriceSantim: worker.unlockPriceSantim,
+    photoUrl: null,
+    isDemo: false,
+    bio: worker.bio,
+    skills: worker.skills,
+    languages: worker.languages,
   };
 }
 
@@ -506,6 +573,7 @@ export type AdminErrorKind =
   | "tooManyPhotos"
   | "noteRequired"
   | "checksRequired"
+  | "invalidSubCity"
   | "duplicate"
   | "inUse"
   | "notCustomer"
@@ -548,6 +616,8 @@ export function adminErrorKind(code: string | undefined): AdminErrorKind {
       return "noteRequired";
     case "DW013":
       return "checksRequired";
+    case "DW014":
+      return "invalidSubCity";
     case "23505":
       return "duplicate";
     case "23503":
@@ -584,6 +654,7 @@ export type AdminWorkerListRow = {
   worker_number: number | string;
   display_name: string;
   profession: string;
+  specialization: string | null;
   category_slug: string;
   category_name: string;
   location: string;
@@ -593,6 +664,7 @@ export type AdminWorkerListRow = {
   photo_key: string | null;
   main_photo_id: string | null;
   is_listed: boolean;
+  first_published_at: string | null;
   has_phone: boolean;
   created_at: string;
   total_count: number | string;
@@ -604,6 +676,7 @@ export function workerListItemFromRow(row: AdminWorkerListRow): AdminWorkerListI
     workerNumber: num(row.worker_number),
     displayName: row.display_name,
     profession: row.profession,
+    specialization: row.specialization ?? null,
     categorySlug: row.category_slug,
     categoryName: row.category_name,
     location: row.location,
@@ -613,6 +686,7 @@ export function workerListItemFromRow(row: AdminWorkerListRow): AdminWorkerListI
     photoKey: row.photo_key,
     mainPhotoId: row.main_photo_id,
     isListed: row.is_listed === true,
+    firstPublishedAt: row.first_published_at ?? null,
     hasPhone: row.has_phone === true,
     createdAt: row.created_at,
   };
@@ -626,11 +700,13 @@ export type AdminWorkerDetailRow = {
   full_name: string | null;
   email: string | null;
   profession: string;
+  specialization: string | null;
   category_slug: string;
   category_name: string;
   location: string;
   location_slug: string;
   area: string | null;
+  neighborhood: string | null;
   years_experience: number;
   bio: string;
   skills: string[] | null;
@@ -642,6 +718,7 @@ export type AdminWorkerDetailRow = {
   photo_key: string | null;
   photos: { id: string; is_main: boolean }[] | null;
   is_listed: boolean;
+  first_published_at: string | null;
   consent_recorded_at: string | null;
   phone_e164: string | null;
   purchase_count: number | string;
@@ -657,10 +734,12 @@ export function workerDetailFromRow(row: AdminWorkerDetailRow): AdminWorkerDetai
     fullName: row.full_name,
     email: row.email,
     profession: row.profession,
+    specialization: row.specialization ?? null,
     categorySlug: row.category_slug,
     categoryName: row.category_name,
     location: row.location,
     area: row.area,
+    neighborhood: row.neighborhood ?? null,
     yearsExperience: num(row.years_experience),
     bio: row.bio ?? "",
     skills: row.skills ?? [],
@@ -672,6 +751,7 @@ export function workerDetailFromRow(row: AdminWorkerDetailRow): AdminWorkerDetai
     photoKey: row.photo_key,
     photos: (row.photos ?? []).map((p) => ({ id: p.id, isMain: p.is_main === true })),
     isListed: row.is_listed === true,
+    firstPublishedAt: row.first_published_at ?? null,
     consentRecordedAt: row.consent_recorded_at,
     phoneE164: row.phone_e164,
     purchaseCount: num(row.purchase_count),

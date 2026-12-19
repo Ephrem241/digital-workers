@@ -10,6 +10,7 @@ import { DashboardSkeleton, DashboardView } from "@/components/admin/dashboard/d
 import { RangePicker } from "@/components/admin/dashboard/range-picker";
 import { WorkerDetail } from "@/components/admin/workers/worker-detail";
 import { WorkerForm } from "@/components/admin/workers/worker-form";
+import { WorkerPreview } from "@/components/admin/workers/worker-preview";
 import { WorkerDetailSkeleton, WorkerFormHeading, WorkerFormSkeleton } from "@/components/admin/workers/worker-page-bits";
 import { WorkersHeading, WorkersSkeleton, WorkersView } from "@/components/admin/workers/workers-view";
 import { ShellNav } from "@/components/shell/shell-nav";
@@ -40,7 +41,7 @@ export const metadata: Metadata = { title: "Admin dashboard (demo)", robots: { i
  * (spec 0010): /design-system/admin/super_admin, /admin, /finance_admin,
  * /empty and /audit-log. Worker Management (spec 0011): /workers, /workers-empty,
  * /workers-loading, /worker, /worker-verified, /worker-suspended, /worker-new and
- * /worker-edit. The permission lists below are for this preview
+ * /worker-edit. Worker form completion (spec 0012): /worker-preview. The permission lists below are for this preview
  * only; the real ones come from Postgres.
  */
 const PREVIEW: Record<AdminRole, AdminPermission[]> = {
@@ -179,13 +180,14 @@ function workersPreview(slug: string, path: string, sp: Record<string, string | 
   const worker = demoAdminWorker(
     slug === "worker-verified" ? "verified" : slug === "worker-suspended" ? "suspended" : "pending",
   );
+  if (slug === "worker-preview") return <WorkerPreview worker={worker} />;
   if (slug === "worker-edit") {
     return (
       <>
         <BackToWorkers />
         <WorkerFormHeading editing text={ADMIN_TEXT.form.editText(worker.displayName, workerCode(worker.workerNumber))} />
         <WorkerForm
-          worker={{ id: worker.id, status: worker.verificationStatus, consentOn: "1 December 2026", photos: worker.photos }}
+          worker={{ id: worker.id, status: worker.verificationStatus, consentOn: "1 December 2026", firstPublishedAt: worker.firstPublishedAt, photos: worker.photos }}
           values={workerFormValues(worker)}
           categories={DEMO_ADMIN_CATEGORIES}
         />
