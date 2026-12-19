@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { Ban, CircleCheck, CirclePause, CircleX, Clock, Eye, FileText, TriangleAlert, Undo2 } from "lucide-react";
+import { Ban, CircleCheck, CirclePause, CircleX, Clock, Eye, EyeOff, FileText, TriangleAlert, Undo2 } from "lucide-react";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
+import type { PublishState } from "@/lib/admin-workers";
 import { ADMIN_TEXT } from "@/lib/constants";
 import type { VerificationStatus } from "@/types";
 
@@ -22,14 +23,18 @@ export function VerificationBadge({ status }: { status: VerificationStatus }) {
   );
 }
 
-export function ListingBadge({ listed }: { listed: boolean }) {
-  return listed ? (
-    <Badge tone="info" icon={<Eye />}>
-      {ADMIN_TEXT.listing.listed}
-    </Badge>
-  ) : (
-    <Badge tone="neutral" icon={<FileText />}>
-      {ADMIN_TEXT.listing.hidden}
+const PUBLISH: Record<PublishState, { tone: BadgeTone; icon: ReactNode }> = {
+  published: { tone: "info", icon: <Eye /> },
+  unpublished: { tone: "neutral", icon: <EyeOff /> },
+  draft: { tone: "neutral", icon: <FileText /> },
+};
+
+/** Draft (never published), Unpublished (published before) or Published (spec 0012). */
+export function PublishBadge({ state }: { state: PublishState }) {
+  const style = PUBLISH[state];
+  return (
+    <Badge tone={style.tone} icon={style.icon}>
+      {ADMIN_TEXT.form.publishState[state]}
     </Badge>
   );
 }

@@ -31,6 +31,10 @@ export function BackToWorkers() {
   return <BackLink href={ROUTES.adminWorkers} label={ADMIN_TEXT.workers.back} boxed />;
 }
 
+export function BackToWorker({ id }: { id: string }) {
+  return <BackLink href={ROUTES.adminWorker(id)} label={ADMIN_TEXT.preview.back} boxed />;
+}
+
 export function BackToCustomers() {
   return <BackLink href={ROUTES.adminCustomers} label={ADMIN_TEXT.customers.back} />;
 }

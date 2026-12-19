@@ -15,6 +15,8 @@ export type SelectProps = Omit<ComponentProps<"select">, "id" | "children"> & {
   placeholder?: string;
   /** Decorative icon shown inside the field on the left (for example MapPin). */
   icon?: ReactNode;
+  /** Help text under the field, linked to it for screen readers. */
+  hint?: string;
   error?: string;
   /** Show a red star after the label. Pair it with `required`. */
   requiredMark?: boolean;
@@ -32,6 +34,7 @@ export function Select({
   options,
   placeholder,
   icon,
+  hint,
   error,
   requiredMark = false,
   compact = false,
@@ -39,7 +42,9 @@ export function Select({
   className,
   ...props
 }: SelectProps) {
+  const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
+  const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -62,7 +67,7 @@ export function Select({
         <select
           id={id}
           aria-invalid={error ? true : undefined}
-          aria-describedby={errorId}
+          aria-describedby={describedBy}
           data-state={forceState}
           className={cn(
             fieldClasses,
@@ -89,6 +94,11 @@ export function Select({
           )}
         />
       </div>
+      {hint && (
+        <p id={hintId} className="text-small text-muted">
+          {hint}
+        </p>
+      )}
       {error && (
         <p id={errorId} className="text-small font-medium text-error">
           {error}

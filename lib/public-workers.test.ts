@@ -19,6 +19,7 @@ const row: PublicWorkerRow = {
   id: "0b6f1f5e-8a7d-4c35-9a5e-2f1d7c3b9e10",
   display_name: "Hana G.",
   profession: "Chef",
+  specialization: "Ethiopian dishes",
   category_slug: "chefs",
   location: "Addis Ababa",
   location_slug: "addis-ababa",
@@ -34,6 +35,8 @@ test("workerSummaryFromRow maps columns and is never demo", () => {
   const w = workerSummaryFromRow(row);
   assert.equal(w.displayName, "Hana G.");
   assert.equal(w.categorySlug, "chefs");
+  assert.equal(w.specialization, "Ethiopian dishes");
+  assert.equal(workerSummaryFromRow({ ...row, specialization: null }).specialization, null);
   assert.equal(w.unlockPriceSantim, 7500);
   assert.equal(w.availability, "part-time");
   assert.equal(workerSummaryFromRow({ ...row, availability: "weekends" }).availability, "flexible");
@@ -60,6 +63,7 @@ test("workerProfileFromRow maps details and needs a category", () => {
     id: row.id,
     display_name: row.display_name,
     profession: row.profession,
+    specialization: row.specialization,
     location: row.location,
     location_slug: row.location_slug,
     years_experience: row.years_experience,

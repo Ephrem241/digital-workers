@@ -10,11 +10,12 @@ import type { Availability, VerificationStatus, WorkerProfile, WorkerSummary } f
 import { isWorkerPhotoKey } from "./media.ts";
 import { BROWSE_PAGE_SIZE, type WorkerSearchParams } from "./worker-search.ts";
 
-/** A row from the `search_public_workers` RPC (0008). */
+/** A row from the `search_public_workers` RPC (0016). */
 export type PublicWorkerRow = {
   id: string;
   display_name: string;
   profession: string;
+  specialization: string | null;
   category_slug: string;
   location: string;
   location_slug: string;
@@ -40,9 +41,9 @@ export type PublicWorkerProfileRow = Omit<PublicWorkerRow, "category_slug" | "to
   categories: { slug: string } | null;
 };
 
-/** Columns read for a public profile. Matches the column grants in 0002. */
+/** Columns read for a public profile. Matches the column grants in 0002 and 0016. */
 export const PUBLIC_PROFILE_COLUMNS =
-  "id, display_name, profession, location, location_slug, years_experience, bio, skills, " +
+  "id, display_name, profession, specialization, location, location_slug, years_experience, bio, skills, " +
   "languages, availability, verification_status, unlock_price_santim, photo_key, " +
   "categories!inner(slug)";
 
@@ -70,6 +71,7 @@ export function workerSummaryFromRow(row: PublicWorkerRow): WorkerSummary {
     id: row.id,
     displayName: row.display_name,
     profession: row.profession,
+    specialization: row.specialization ?? null,
     categorySlug: row.category_slug,
     location: row.location,
     locationSlug: row.location_slug,

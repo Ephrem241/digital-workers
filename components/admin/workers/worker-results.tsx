@@ -11,6 +11,7 @@ import {
   availableActions,
   nextStep,
   WORKER_ACTIONS,
+  publishState,
   workerCode,
   type AdminWorkerView,
   type WorkerAction,
@@ -18,7 +19,7 @@ import {
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
 import { formatEtb } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
-import { ListingBadge, VerificationBadge } from "../status-badges";
+import { PublishBadge, VerificationBadge } from "../status-badges";
 import { ActionIcon } from "./action-icon";
 import { AdminPhoto, PrivatePhotos } from "./private-photos";
 import { WorkerActionDialog } from "./worker-action-dialog";
@@ -186,9 +187,12 @@ function Name({ worker: w }: WorkerOnly) {
 
 function Profession({ worker: w }: WorkerOnly) {
   return (
-    <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-navy-50 px-3 py-1.5 text-small font-semibold text-navy">
-      <CategoryIcon slug={w.categorySlug} className="size-4 shrink-0" />
-      <span className="min-w-0 break-words">{w.profession}</span>
+    <span className="inline-flex max-w-full flex-col items-start gap-1">
+      <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-navy-50 px-3 py-1.5 text-small font-semibold text-navy">
+        <CategoryIcon slug={w.categorySlug} className="size-4 shrink-0" />
+        <span className="min-w-0 break-words">{w.profession}</span>
+      </span>
+      {w.specialization && <span className="px-1 text-caption break-words text-muted">{w.specialization}</span>}
     </span>
   );
 }
@@ -197,7 +201,7 @@ function Status({ worker: w }: WorkerOnly) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       <VerificationBadge status={w.verificationStatus} />
-      {!w.isListed && <ListingBadge listed={false} />}
+      {!w.isListed && <PublishBadge state={publishState(w)} />}
     </span>
   );
 }

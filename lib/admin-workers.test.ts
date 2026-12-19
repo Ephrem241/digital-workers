@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  formSnapshot,
+  isFormChanged,
+  publishState,
   actionResult,
   allowedDecisions,
   availableActions,
@@ -136,4 +139,22 @@ test("actionResult splits successes and failures", () => {
       ],
     },
   );
+});
+
+test("publishState: draft, unpublished, published", () => {
+  assert.equal(publishState({ isListed: false, firstPublishedAt: null }), "draft");
+  assert.equal(publishState({ isListed: false, firstPublishedAt: "2026-12-01T00:00:00Z" }), "unpublished");
+  assert.equal(publishState({ isListed: true, firstPublishedAt: "2026-12-01T00:00:00Z" }), "published");
+  assert.equal(publishState({ isListed: true, firstPublishedAt: null }), "published");
+});
+
+test("formSnapshot and isFormChanged", () => {
+  const file = { name: "photo.webp" };
+  const start = formSnapshot([["displayName", "Abebe"], ["photos", file], ["skills", "Cooking"]]);
+  assert.equal(start, formSnapshot([["displayName", "Abebe"], ["skills", "Cooking"]]));
+  assert.equal(isFormChanged(start, start), false);
+  assert.equal(isFormChanged(start, start, 1), true);
+  assert.equal(isFormChanged(start, formSnapshot([["displayName", "Abebe K."], ["skills", "Cooking"]])), true);
+  // A field that appears (a ticked box) is a change.
+  assert.equal(isFormChanged(start, formSnapshot([["displayName", "Abebe"], ["skills", "Cooking"], ["consent", "on"]])), true);
 });

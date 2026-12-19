@@ -19,10 +19,13 @@ export const profileCardClasses = "rounded-card border border-border bg-surface 
 export function WorkerProfileHeader({
   worker,
   saveAction,
+  photo,
 }: {
   worker: WorkerProfile;
   /** The favourite heart, streamed per customer by the page (spec 0007). */
   saveAction?: ReactNode;
+  /** Replaces the public photo, for example the private original in the admin preview (spec 0012). */
+  photo?: ReactNode;
 }) {
   const t = PROFILE_TEXT;
   const verified = worker.verificationStatus === "verified";
@@ -32,7 +35,7 @@ export function WorkerProfileHeader({
   return (
     <div className="grid gap-6 sm:grid-cols-[minmax(0,15rem)_1fr] lg:grid-cols-[minmax(0,14rem)_1fr] xl:grid-cols-[17.5rem_1fr_14rem]">
       <div className="relative aspect-square w-full max-w-[24rem] overflow-hidden rounded-card bg-green-50 shadow-card">
-        {worker.photoUrl ? (
+        {photo ?? (worker.photoUrl ? (
           <Image
             src={worker.photoUrl}
             alt={t.photoAlt(worker.displayName, worker.profession, worker.location)}
@@ -48,7 +51,7 @@ export function WorkerProfileHeader({
           >
             {initials(worker.displayName)}
           </span>
-        )}
+        ))}
         <VerificationBadge
           status={worker.verificationStatus}
           appearance="outline"
@@ -74,6 +77,12 @@ export function WorkerProfileHeader({
             <CategoryIcon slug={worker.categorySlug} className="size-4 shrink-0" />
             {worker.profession}
           </p>
+          {worker.specialization && (
+            <p className="text-small text-muted">
+              <span className="sr-only">{t.specialization}: </span>
+              {worker.specialization}
+            </p>
+          )}
           {worker.isDemo && <Badge tone="info">{UI_TEXT.demo.badge}</Badge>}
         </div>
 

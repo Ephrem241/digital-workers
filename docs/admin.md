@@ -94,8 +94,27 @@ rules.
   checks and the note. Only admins with the `workers` permission read it. The
   audit log records the change, never the note.
 - No ID files are stored. Notes must not contain ID numbers.
-- Full name, email and area live in `worker_private_details`, admin only.
+- Full name and email live in `worker_private_details`. Sub-city or area
+  (`workers.area`), neighborhood (`workers.neighborhood`) and
+  `first_published_at` are columns no customer is granted. All are admin only.
+- Specialization (`workers.specialization`, up to 60 characters) is public and
+  shows under the profession on cards and the profile (spec 0012).
+- In Addis Ababa the sub-city must be one of the 11 in
+  `private.addis_sub_cities()` (`DW014`); the same list is `ADDIS_SUB_CITIES` in
+  `lib/constants.ts`. Other cities take free text. An older value stays until
+  an admin changes it.
+- **Draft** means never published, **Unpublished** means published before and
+  taken down (`first_published_at`, set once by a trigger), **Published** means
+  `is_listed`. The Drafts tab counts both kinds that are not published.
 - Suspending never touches purchases: buyers keep the phone number.
+
+**The worker form** (`/admin/workers/new` and `/admin/workers/[id]/edit`)
+warns before unsaved changes are lost: reloading or closing the tab, and any
+link click on the page, ask first. The browser's Back button is not held.
+Cancel goes to the worker (or the list). On a published worker, "Save and
+unpublish" asks first. **Preview Profile** opens
+`/admin/workers/[id]/preview` in a new tab: the public layout with the last
+saved values and the main photo, and never the phone number.
 
 **Bulk actions** (`admin_update_workers`, 1 to 100 workers): publish,
 unpublish, suspend, restore, set price. Each worker succeeds or fails on its

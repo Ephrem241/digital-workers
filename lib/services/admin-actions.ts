@@ -82,6 +82,7 @@ const SAVE_ERROR_FIELDS: Record<string, string> = {
   DW008: "phone",
   DW012: "note",
   DW013: "checks",
+  DW014: "area",
 };
 
 /** Create (no id) or update a worker. The browser decides where to go next. */
@@ -124,6 +125,8 @@ export async function saveWorker(formData: FormData): Promise<SaveWorkerState> {
     p_decision: input.review?.decision ?? null,
     p_checks: input.review?.checks ?? [],
     p_note: input.review?.note || null,
+    p_specialization: input.specialization || null,
+    p_neighborhood: input.neighborhood || null,
   });
   if (error) {
     const state = workerError(error);
