@@ -1,4 +1,4 @@
-import { BadgeCheck, Ban, CreditCard, FolderOpen, KeyRound, ShieldUser, TriangleAlert, Undo2, UserRound, UsersRound } from "lucide-react";
+import { BadgeCheck, Ban, CircleX, CreditCard, Download, FolderOpen, KeyRound, ShieldUser, TriangleAlert, Undo2, UserRound, UsersRound } from "lucide-react";
 import type { ActivityEvent } from "@/lib/admin-activity";
 
 /** Decorative: the title beside it says what happened. */
@@ -12,6 +12,10 @@ export function ActivityIcon({ event }: { event: Pick<ActivityEvent, "area" | "k
       return <Ban aria-hidden="true" className={`${look} text-error`} />;
     case "payment_needs_review":
       return <TriangleAlert aria-hidden="true" className={`${look} text-warning`} />;
+    case "payment_failed":
+      return <CircleX aria-hidden="true" className={`${look} text-error`} />;
+    case "payments_exported":
+      return <Download aria-hidden="true" className={`${look} text-navy`} />;
     case "refund_recorded":
       return <Undo2 aria-hidden="true" className={`${look} text-navy`} />;
   }

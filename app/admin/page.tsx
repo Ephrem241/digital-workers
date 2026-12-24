@@ -46,7 +46,7 @@ async function DashboardContent({ searchParams }: Props) {
   const [dashboard, activity, failedJobs] = await Promise.all([
     getAdminDashboard(period),
     listAdminActivity({ area: null, from: null, to: null }, 1, 6),
-    can(access, "workers") ? listFailedJobs() : [],
+    can(access, "workers") || can(access, "finance") ? listFailedJobs() : [],
   ]);
   if (!dashboard) return <ListError title={ADMIN_TEXT.errors.loadTitle} text={ADMIN_TEXT.errors.loadText} />;
   return (

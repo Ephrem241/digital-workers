@@ -4,7 +4,8 @@ Pages for administrators to manage workers, categories, customer accounts and pa
 signed-out visitors cannot use them. To give someone an admin role, see
 `docs/auth.md`. Design and decisions:
 [spec 0010](specs/0010-admin-dashboard-from-design.md) and, for workers,
-[spec 0011](specs/0011-admin-worker-management.md).
+[spec 0011](specs/0011-admin-worker-management.md), and for transactions,
+[spec 0014](specs/0014-admin-transactions.md).
 
 ## Routes
 
@@ -20,8 +21,9 @@ signed-out visitors cannot use them. To give someone an admin role, see
 | `/admin/categories` | Add, rename, reorder, deactivate and delete categories (linked from the Workers page) | `categories` table (RLS: `workers` permission) |
 | `/admin/customers` | Customer accounts, search by name or email, filter active / disabled, paging | `admin_list_customers` RPC |
 | `/admin/customers/[id]` | One customer: totals, payments, disable or re-enable | `admin_get_customer`, `admin_list_customer_payments`, `admin_set_customer_disabled` |
-| `/admin/payments` | All payments, search by reference, customer, email or worker, filter by status, paging | `admin_list_payments` RPC |
-| `/admin/payments/[id]` | One payment: customer, worker, contact access, refund record or refund form | `admin_get_payment`, `recordRefund` → `admin_record_refund` |
+| `/admin/payments` | Figures, trends and providers for a period, and every transaction with search, filters, sorting, paging and a details panel | `admin_payment_analytics`, `admin_list_payments`, `admin_list_payment_providers` |
+| `/admin/payments/[id]` | One payment: references, customer, worker, contact purchase, history, provider events; settle, check and refund forms | `admin_get_payment`, `admin_payment_history`, `admin_resolve_payment_issue`, `admin_request_payment_check`, `admin_record_refund` |
+| `/admin/payments/export` | POST only: the filtered transactions as a CSV file | `admin_export_payments` |
 
 ## Who can get in
 
@@ -145,7 +147,9 @@ further back.
 To look at the dashboard without an admin account, open
 `/design-system/admin/super_admin` in development (also `/admin`,
 `/finance_admin`, `/empty`, `/audit-log`, `/workers`, `/workers-empty`,
-`/worker`, `/worker-new`, `/worker-edit`). Its figures are invented.
+`/worker`, `/worker-new`, `/worker-edit`, `/payments`, `/payments-empty`,
+`/payments-loading`, `/payment`, `/payment-review`, `/payment-pending`,
+`/payment-refunded`). Its figures are invented.
 
 ## Customer accounts (migration 0006)
 
@@ -168,9 +172,6 @@ To look at the dashboard without an admin account, open
 
 ## Payments and refunds (migration 0007)
 
-- **Finding payment issues.** Filter `/admin/payments` by status: `pending`
-  (checkout started, never confirmed) and `failed` show problem payments.
-  Fixing them with the provider (reconciliation) comes with build step 8.
 - **Recording a refund sends no money.** No payment provider is connected,
   so the admin pays the customer back outside the app, then records it. The
   form makes the admin confirm the money was returned.
@@ -240,7 +241,10 @@ follows once the outbox has copied it.
 | `lib/photo-upload.ts` | Browser resize, direct R2 upload with progress, private photo links. |
 | `components/admin/` | Frame navigation, overview, categories, customers, payments. |
 | `components/admin/workers/` | Worker list, form, view page, photos and dialogs. |
-| `lib/admin-payments.ts` | Pure logic for payments: filters, row mappers, the refund form. Tested in `lib/admin-payments.test.ts`. |
+| `lib/admin-payments.ts` | Pure logic for payments: filters, URLs, row mappers, rates, export columns, forms. Tested in `lib/admin-payments.test.ts`. |
+| `lib/csv.ts`, `lib/same-origin.ts` | Safe CSV building; the origin check of the export route. Both tested. |
+| `components/admin/payments/` | Transactions page and payment page. |
+| `supabase/migrations/0018_admin_transactions.sql` | Figures, list, export, history, settling, provider events, payment checks, guard triggers. |
 | `supabase/migrations/0004_admin_dashboard.sql` | The RPCs and indexes. |
 | `supabase/migrations/0010_r2_media_outbox.sql` | `photo_key`, the outbox table, photo triggers, failed jobs list, cron job. |
 | `supabase/migrations/0015_admin_worker_management.sql` | Worker functions, photos, history, the public rule. |
@@ -249,9 +253,9 @@ follows once the outbox has copied it.
 
 ## Not built yet
 
-- Refunds through the payment provider's API, and reconciling pending or
-  failed payments with the provider. These come with the payment integration
-  (build step 8).
+- Any payment provider. Until one is connected, `/admin/payments` shows zeros
+  and empty states, and nothing is checked with a provider.
+- Refunds through the payment provider's API (build step 8).
 - Verifying in bulk, storing ID documents, and a public photo gallery.
 
 ## Payments that need review (migration 0013)
@@ -260,4 +264,31 @@ A payment the provider confirmed can still not match ours: wrong amount, wrong
 currency, test instead of live, a reused transaction, or a second payment for
 a contact the customer already has. The reason is stored in `payments.issue`.
 The payment list shows a "Needs review" badge, and the payment page explains
-the reason in words with the amount received. Recording a refund settles it.
+the reason in words with the amount received. Recording a refund settles it, and
+so does **Settle this issue** with a note (up to 500 characters). Settling never
+gives access to the contact. Only admins with the `finance` permission can read
+the note.
+
+## Transactions (migration 0018)
+
+- **Who:** Finance Admin and Super Admin. The Admin role sees no money.
+- **Figures count live payments only.** Revenue is what was kept, by the day it
+  was paid. "Successful" includes payments refunded later. Success rate is
+  successful ÷ (successful + failed + cancelled); pending is left out.
+- **The period picker sets the cards, chart and provider panel, not the table.**
+  The table has its own From and To, so an old reference is always found.
+- **Transaction reference** is our `DW-…` code. **Provider reference** is the
+  provider's own id.
+- **Needs attention:** needs review (an open issue), stuck (pending for over an
+  hour), and paid without access, which should always be empty.
+- **Export:** at most 5,000 rows (`DW017`) and 10 an hour per admin. Each export
+  is in the audit log with its row count. The file has customer names, but no
+  emails or phone numbers.
+- **Records are protected.** Payments, purchases and refunds are written only by
+  database functions. Triggers refuse deletes, changed amounts and status moves
+  that make no sense (`DW018`).
+- **There is no "mark as paid" button.** Only a payment the provider confirmed
+  unlocks a contact.
+- **Checks with the provider:** a pending payment is checked every hour from 10
+  minutes old until it is 7 days old, and "Check now" asks at once (30 an hour).
+  Failed checks show on the dashboard for the `finance` permission.

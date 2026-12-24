@@ -15,3 +15,7 @@ verify_jwt = false
 
 [functions.outbox-worker]
 verify_jwt = false
+
+# Not deployed until a payment provider is integrated (spec 0014).
+[functions.payment-webhook]
+verify_jwt = false

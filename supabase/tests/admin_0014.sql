@@ -91,7 +91,7 @@ insert into t_calls values
   ('workers', 'select public.admin_save_worker(null,''x'',''x'',''t14-cooks'',''x'',''x'',1,'''',''{}'',''{}'',''flexible'',5000,false,false,null)'),
   ('workers', 'select public.admin_delete_worker(gen_random_uuid())'),
   ('workers', 'select public.admin_remove_worker_photo(gen_random_uuid(), gen_random_uuid())'),
-  ('workers', 'select * from public.admin_list_failed_jobs()'),
+  ('workers or finance', 'select * from public.admin_list_failed_jobs()'),  -- finance since 0018: payment checks
   ('workers', 'insert into public.categories (slug, name) values (''t14-x'', ''X'')'),
   ('customers', 'select * from public.admin_list_customers()'),
   ('customers', 'select * from public.admin_get_customer(''user_t14C'')'),

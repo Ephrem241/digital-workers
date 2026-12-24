@@ -8,6 +8,9 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { AuditLog } from "@/components/admin/audit-log";
 import { DashboardSkeleton, DashboardView } from "@/components/admin/dashboard/dashboard-view";
 import { RangePicker } from "@/components/admin/dashboard/range-picker";
+import { PaymentDetail } from "@/components/admin/payments/payment-detail";
+import { PaymentFigures, PaymentFiguresSkeleton } from "@/components/admin/payments/payment-figures";
+import { PaymentsHeading, PaymentTable, PaymentTableSkeleton } from "@/components/admin/payments/payments-view";
 import { WorkerDetail } from "@/components/admin/workers/worker-detail";
 import { WorkerForm } from "@/components/admin/workers/worker-form";
 import { WorkerPreview } from "@/components/admin/workers/worker-preview";
@@ -15,23 +18,28 @@ import { WorkerDetailSkeleton, WorkerFormHeading, WorkerFormSkeleton } from "@/c
 import { WorkersHeading, WorkersSkeleton, WorkersView } from "@/components/admin/workers/workers-view";
 import { ShellNav } from "@/components/shell/shell-nav";
 import { ShellSidebar } from "@/components/shell/shell-sidebar";
-import { BackToWorkers } from "@/components/admin/back-link";
+import { BackToPayments, BackToWorkers } from "@/components/admin/back-link";
 import { workerFormValues } from "@/lib/admin";
 import { ADMIN_ROLES, can, type AdminAccess, type AdminPermission, type AdminRole } from "@/lib/admin-access";
 import { visibleAreas } from "@/lib/admin-activity";
+import { paymentFilterParams, readPaymentFilters } from "@/lib/admin-payments";
 import { readWorkerFilters, workerCode } from "@/lib/admin-workers";
-import { ethiopianToday, readPeriod } from "@/lib/admin-dashboard";
+import { ethiopianToday, readPeriod, type Period } from "@/lib/admin-dashboard";
 import { isClerkConfigured } from "@/lib/clerk";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
 import {
   DEMO_ADMIN_CATEGORIES,
   DEMO_ADMIN_WORKER_LIST,
+  DEMO_PAYMENT_PROVIDERS,
   DEMO_WORKER_COUNTS,
   DEMO_WORKER_HISTORY,
   DEMO_WORKER_LOCATIONS,
   demoAdminActivity,
   demoAdminDashboard,
   demoAdminWorker,
+  demoPaymentAnalytics,
+  demoPaymentDetail,
+  demoPayments,
 } from "@/lib/demo-data";
 
 export const metadata: Metadata = { title: "Admin dashboard (demo)", robots: { index: false, follow: false } };
@@ -41,7 +49,9 @@ export const metadata: Metadata = { title: "Admin dashboard (demo)", robots: { i
  * (spec 0010): /design-system/admin/super_admin, /admin, /finance_admin,
  * /empty and /audit-log. Worker Management (spec 0011): /workers, /workers-empty,
  * /workers-loading, /worker, /worker-verified, /worker-suspended, /worker-new and
- * /worker-edit. Worker form completion (spec 0012): /worker-preview. The permission lists below are for this preview
+ * /worker-edit. Worker form completion (spec 0012): /worker-preview. Transactions
+ * (spec 0014): /payments, /payments-empty, /payments-loading, /payment,
+ * /payment-review, /payment-pending and /payment-refunded. The permission lists below are for this preview
  * only; the real ones come from Postgres.
  */
 const PREVIEW: Record<AdminRole, AdminPermission[]> = {
@@ -85,7 +95,14 @@ async function Preview({ params, searchParams }: Props) {
 
   // The current item is marked by path, so point it at this page.
   const workers = workersPreview(slug, path, sp);
-  const currentHref = audit ? ROUTES.adminAuditLog : workers ? ROUTES.adminWorkers : ROUTES.admin;
+  const payments = paymentsPreview(slug, path, sp, period, today, now, access);
+  const currentHref = audit
+    ? ROUTES.adminAuditLog
+    : workers
+      ? ROUTES.adminWorkers
+      : payments
+        ? ROUTES.adminPayments
+        : ROUTES.admin;
   const items = adminNavItems(access).map((i) => (i.href === currentHref ? { ...i, href: path } : i));
 
   const frame = (children: ReactNode) => (
@@ -104,6 +121,7 @@ async function Preview({ params, searchParams }: Props) {
     </AdminShell>
   );
   if (workers) return frame(workers);
+  if (payments) return frame(payments);
 
   return frame(
     <>
@@ -134,6 +152,57 @@ async function Preview({ params, searchParams }: Props) {
         />
       )}
     </>,
+  );
+}
+
+/** The transaction screens, or null for the other previews. Saving and exporting need a real admin. */
+function paymentsPreview(
+  slug: string,
+  path: string,
+  sp: Record<string, string | string[] | undefined>,
+  period: Period,
+  today: string,
+  now: Date,
+  access: AdminAccess,
+): ReactNode {
+  if (slug.startsWith("payments")) {
+    const filters = readPaymentFilters(sp);
+    const empty = slug === "payments-empty";
+    const items = empty ? [] : demoPayments(now);
+    return (
+      <>
+        <PaymentsHeading
+          picker={<RangePicker period={period} today={today} path={path} keep={paymentFilterParams(filters)} />}
+        />
+        {slug === "payments-loading" ? (
+          <>
+            <PaymentFiguresSkeleton />
+            <PaymentTableSkeleton />
+          </>
+        ) : (
+          <>
+            <PaymentFigures analytics={demoPaymentAnalytics(period, empty)} period={period} filters={filters} path={path} />
+            <PaymentTable
+              path={path}
+              period={period}
+              filters={filters}
+              providers={empty ? [] : DEMO_PAYMENT_PROVIDERS}
+              result={{ items, total: empty ? 0 : 2486, page: filters.page, totalPages: empty ? 1 : 125 }}
+            />
+          </>
+        )}
+      </>
+    );
+  }
+  const state = (
+    { payment: "refundable", "payment-review": "review", "payment-pending": "pending", "payment-refunded": "refunded" } as const
+  )[slug];
+  if (!state) return null;
+  return (
+    <>
+      <BackToPayments />
+      <PaymentDetail {...demoPaymentDetail(state, now)} access={access} />
+    </>
   );
 }
 

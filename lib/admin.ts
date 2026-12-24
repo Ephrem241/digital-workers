@@ -580,6 +580,11 @@ export type AdminErrorKind =
   | "notRefundable"
   | "photoNotForWorker"
   | "photoNeedsConsent"
+  | "tooManyRows"
+  | "recordLocked"
+  | "issueSettled"
+  | "notCheckable"
+  | "tooManyRequests"
   | "invalid"
   | "generic";
 
@@ -618,6 +623,16 @@ export function adminErrorKind(code: string | undefined): AdminErrorKind {
       return "checksRequired";
     case "DW014":
       return "invalidSubCity";
+    case "DW017":
+      return "tooManyRows";
+    case "DW018":
+      return "recordLocked";
+    case "DW019":
+      return "issueSettled";
+    case "DW020":
+      return "notCheckable";
+    case "PT429":
+      return "tooManyRequests";
     case "23505":
       return "duplicate";
     case "23503":

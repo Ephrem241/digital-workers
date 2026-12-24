@@ -1,85 +1,70 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Receipt } from "lucide-react";
-import { ListError, ListSkeleton } from "@/components/account/list-states";
-import { PaymentFilters } from "@/components/admin/payment-filters";
-import { PaymentList } from "@/components/admin/payment-list";
-import { Card } from "@/components/ui/card";
-import { IconCircle } from "@/components/ui/icon-circle";
-import { Pagination } from "@/components/ui/pagination";
-import { pageFromParam, type PaymentStatus } from "@/lib/account";
-import { searchFromParam } from "@/lib/admin";
-import { paymentStatusFromParam } from "@/lib/admin-payments";
+import { ListError } from "@/components/account/list-states";
+import { RangePicker } from "@/components/admin/dashboard/range-picker";
+import { PaymentFigures, PaymentFiguresSkeleton } from "@/components/admin/payments/payment-figures";
+import { PaymentsHeading, PaymentTable, PaymentTableSkeleton } from "@/components/admin/payments/payments-view";
+import { ethiopianToday, readPeriod } from "@/lib/admin-dashboard";
+import { paymentFilterParams, paymentsHref, readPaymentFilters } from "@/lib/admin-payments";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
-import { listAdminPayments } from "@/lib/services/admin";
+import { getPaymentAnalytics, listAdminPayments, listPaymentProviders, requireAdmin } from "@/lib/services/admin";
 
 export const metadata: Metadata = { title: ADMIN_TEXT.payments.title };
 
-type SearchParams = Record<string, string | string[] | undefined>;
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-export default function AdminPaymentsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const t = ADMIN_TEXT.payments;
+const path = ROUTES.adminPayments;
+
+/**
+ * Transactions and payment management (spec 0014). The figures and the table
+ * load apart, so one can fail while the other still works.
+ */
+export default function AdminPaymentsPage({ searchParams }: Props) {
   return (
     <>
-      <div className="flex max-w-2xl flex-col gap-2">
-        <h1 className="text-h2">{t.title}</h1>
-        <p className="text-muted">{t.text}</p>
-      </div>
-      <Suspense fallback={<div aria-busy="true" aria-label={ADMIN_TEXT.loading}><ListSkeleton rows={4} /></div>}>
-        {searchParams.then((sp) => (
-          <PaymentsContent
-            page={pageFromParam(sp.page)}
-            search={searchFromParam(sp.q)}
-            status={paymentStatusFromParam(sp.status)}
-          />
-        ))}
+      <PaymentsHeading
+        picker={
+          <Suspense fallback={<div aria-hidden="true" className="h-11 w-48 animate-pulse rounded-control bg-surface motion-reduce:animate-none" />}>
+            <Range searchParams={searchParams} />
+          </Suspense>
+        }
+      />
+      <Suspense fallback={<PaymentFiguresSkeleton />}>
+        <Figures searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={<PaymentTableSkeleton />}>
+        <Table searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-function hrefFor(params: { page: number; search: string; status: PaymentStatus | null }) {
-  const q = new URLSearchParams();
-  if (params.search) q.set("q", params.search);
-  if (params.status) q.set("status", params.status);
-  if (params.page > 1) q.set("page", String(params.page));
-  const s = q.toString();
-  return s ? `${ROUTES.adminPayments}?${s}` : ROUTES.adminPayments;
+/** The permission comes first: reading the session also makes the clock readable. */
+async function readPage(searchParams: Props["searchParams"]) {
+  const [sp] = await Promise.all([searchParams, requireAdmin(path, "finance")]);
+  const today = ethiopianToday(new Date());
+  return { today, period: readPeriod(sp, today), filters: readPaymentFilters(sp) };
 }
 
-async function PaymentsContent(props: { page: number; search: string; status: PaymentStatus | null }) {
+async function Range({ searchParams }: Props) {
+  const { today, period, filters } = await readPage(searchParams);
+  return <RangePicker period={period} today={today} path={path} keep={paymentFilterParams(filters)} />;
+}
+
+async function Figures({ searchParams }: Props) {
+  const { period, filters } = await readPage(searchParams);
+  const analytics = await getPaymentAnalytics(period);
   const t = ADMIN_TEXT.payments;
-  const result = await listAdminPayments(props);
-  if (!result) return <ListError title={ADMIN_TEXT.errors.loadTitle} text={ADMIN_TEXT.errors.loadText} />;
+  if (!analytics) return <ListError title={t.figuresError} text={t.figuresErrorText} />;
+  return <PaymentFigures analytics={analytics} period={period} filters={filters} path={path} />;
+}
 
-  const filtered = Boolean(props.search || props.status);
-
-  return (
-    <div className="flex flex-col gap-6">
-      <PaymentFilters search={props.search} status={props.status} />
-      {result.total === 0 ? (
-        <Card className="flex flex-col items-start gap-4">
-          <IconCircle tone="navy">
-            <Receipt />
-          </IconCircle>
-          <div className="flex flex-col gap-1">
-            <p className="text-h4 text-navy">{filtered ? t.noMatchTitle : t.emptyTitle}</p>
-            <p className="text-muted">{filtered ? t.noMatchText : t.emptyText}</p>
-          </div>
-        </Card>
-      ) : (
-        <>
-          <p className="text-small text-muted" aria-live="polite">
-            {t.count(result.total)} · Page {result.page} of {result.totalPages}
-          </p>
-          <PaymentList payments={result.items} />
-          <Pagination
-            currentPage={result.page}
-            totalPages={result.totalPages}
-            hrefForPage={(page) => hrefFor({ ...props, page })}
-          />
-        </>
-      )}
-    </div>
-  );
+async function Table({ searchParams }: Props) {
+  const { period, filters } = await readPage(searchParams);
+  const [result, providers] = await Promise.all([listAdminPayments(filters), listPaymentProviders()]);
+  if (!result) return <ListError title={ADMIN_TEXT.payments.tableError} text={ADMIN_TEXT.errors.loadText} />;
+  // Past the last page, for example after a payment left the filter.
+  if (result.total === 0 && filters.page > 1) redirect(paymentsHref(path, period, filters, { page: 1 }));
+  return <PaymentTable path={path} period={period} filters={filters} providers={providers ?? []} result={result} />;
 }

@@ -9,6 +9,13 @@
  *   without a database). With Supabase configured, pages show real workers.
  * - Testimonials: still demo in development until real, permitted quotes exist.
  */
+import type {
+  AdminPaymentDetail,
+  AdminPaymentListItem,
+  PaymentAnalytics,
+  PaymentHistory,
+  PaymentProvider,
+} from "./admin-payments.ts";
 import type { AdminCategory, AdminWorkerDetail, AdminWorkerListItem } from "./admin.ts";
 import type { AdminPermission } from "./admin-access.ts";
 import type { ActivityEvent } from "./admin-activity.ts";
@@ -512,7 +519,7 @@ export function demoAdminActivity(now: Date): ActivityEvent[] {
   const base = {
     actor: null, worker: null, profile: null, paymentId: null, amountSantim: null, category: null, changed: [],
     oldStatus: null, status: null, oldPriceSantim: null, priceSantim: null, oldRole: null, role: null,
-    issue: null, revokedAccess: false, testMode: false, backfilled: false,
+    issue: null, revokedAccess: false, testMode: false, provider: null, providerState: null, rows: null, backfilled: false,
   };
   const events: (Partial<ActivityEvent> & Pick<ActivityEvent, "area" | "kind">)[] = [
     { area: "worker", kind: "worker_verified", worker, actor: admin, changed: ["status"], oldStatus: "pending", status: "verified" },
@@ -641,3 +648,145 @@ export const DEMO_WORKER_HISTORY: readonly WorkerHistoryEntry[] = [
     createdAt: "2026-12-05T09:00:00Z",
   },
 ];
+
+/* ------------------------------------------------------------------------- */
+/* Transactions previews, /design-system/admin/payments (spec 0014)          */
+/* ------------------------------------------------------------------------- */
+
+/** Invented names: no real payment provider is connected. */
+const DEMO_PROVIDERS = [
+  { code: "demo-a", name: "Provider A (demo)" },
+  { code: "demo-b", name: "Provider B (demo)" },
+  { code: "demo-c", name: "Provider C (demo)" },
+];
+export const DEMO_PAYMENT_PROVIDERS: readonly PaymentProvider[] = DEMO_PROVIDERS;
+
+type DemoPayment = Pick<AdminPaymentListItem, "status"> & Partial<AdminPaymentListItem>;
+
+export function demoPayments(now: Date): AdminPaymentListItem[] {
+  const rows: DemoPayment[] = [
+    { status: "succeeded" },
+    { status: "succeeded", mode: "test" },
+    { status: "pending" },
+    { status: "failed", issue: "amount_mismatch" },
+    { status: "refunded", access: "revoked" },
+    { status: "cancelled" },
+    { status: "succeeded", access: "none", issue: "duplicate_payment", amountSantim: 125_000 },
+    { status: "succeeded", customer: null, worker: null },
+  ];
+  const customers = ["Demo Customer One", "Demo Customer Two", "A Demo Customer With A Very Long Name"];
+  const workers = [
+    { id: "demo-1", name: "Selam A. (demo)", photoKey: "/images/demo/worker-selam-a.jpg" },
+    { id: "demo-2", name: "Abebe K. (demo)", photoKey: null },
+  ];
+  return rows.map((row, i) => ({
+    id: demoId(900 + i),
+    createdAt: new Date(now.getTime() - i * 47 * 3_600_000).toISOString(),
+    amountSantim: 5000,
+    currency: "ETB",
+    mode: "live",
+    provider: DEMO_PROVIDERS[i % 3].code,
+    providerName: DEMO_PROVIDERS[i % 3].name,
+    reference: `DW-DEMO0000000000000${String(100 + i)}`,
+    transactionId: row.status === "succeeded" || row.status === "refunded" ? `demo-tx-${100 + i}` : null,
+    customer: { id: "demo-customer", name: customers[i % 3], email: "" },
+    worker: workers[i % 2],
+    access: row.status === "succeeded" ? "unlocked" : "none",
+    issue: null,
+    ...row,
+  }));
+}
+
+export function demoPaymentAnalytics(period: Period, empty: boolean): PaymentAnalytics {
+  const step = { day: 1, week: 7, month: 30, year: 365 }[period.view];
+  const count = Math.ceil(daysInPeriod(period.from, period.to) / step);
+  const series = Array.from({ length: count }, (_, i) => {
+    // Every seventh point has no payments, to show the gap in the success rate.
+    const quiet = empty || i % 7 === 5;
+    const successful = quiet ? 0 : Math.round(step * (40 + (60 * i) / count + 14 * Math.sin(i * 1.7)));
+    const failed = quiet ? 0 : (i * 3) % 5;
+    const cancelled = quiet ? 0 : i % 2;
+    return {
+      date: addDays(period.from, i * step),
+      revenue: successful * 5000,
+      transactions: successful + failed + cancelled,
+      successful,
+      failed,
+      cancelled,
+    };
+  });
+  const sum = (key: "revenue" | "successful" | "failed" | "cancelled") => series.reduce((n, p) => n + p[key], 0);
+  const [successful, failed, cancelled] = [sum("successful"), sum("failed"), sum("cancelled")];
+  const pending = empty ? 0 : 4;
+  const transactions = successful + failed + cancelled + pending;
+  const part = (share: number) => Math.round(successful * share);
+  return {
+    revenue: { total: empty ? 0 : 124_500_000, current: sum("revenue"), previous: Math.round(sum("revenue") / 1.2) },
+    counts: { transactions, previousTransactions: Math.round(transactions / 1.15), successful, failed, cancelled, pending, refunded: empty ? 0 : 3 },
+    attention: { needs_review: empty ? 0 : 2, stuck: empty ? 0 : 1, no_access: 0 },
+    providers: empty
+      ? []
+      : [
+          { ...DEMO_PROVIDERS[0], enabled: true, mode: "live", successful: part(0.72), revenue: part(0.72) * 5000 },
+          { ...DEMO_PROVIDERS[1], enabled: true, mode: "live", successful: part(0.22), revenue: part(0.22) * 5000 },
+          { ...DEMO_PROVIDERS[2], enabled: false, mode: "live", successful: part(0.06), revenue: part(0.06) * 5000 },
+        ],
+    series,
+  };
+}
+
+/** One transaction in the given state, with its history. */
+export function demoPaymentDetail(
+  state: "refundable" | "review" | "pending" | "refunded",
+  now: Date,
+): { payment: AdminPaymentDetail; history: PaymentHistory } {
+  const list = demoPayments(now);
+  const base = { refundable: list[0], review: list[3], pending: list[2], refunded: list[4] }[state];
+  const at = (minutes: number) => new Date(Date.parse(base.createdAt) + minutes * 60_000).toISOString();
+  const paid = state === "refundable" || state === "refunded";
+  const system = { oldStatus: "pending", issue: null, actor: null };
+  const admin = { name: "Demo Admin", role: "finance_admin" };
+  return {
+    payment: {
+      ...base,
+      providerEnabled: true,
+      workerProfession: "Houseworker",
+      updatedAt: at(3),
+      succeededAt: paid ? at(3) : null,
+      refundedAt: state === "refunded" ? at(600) : null,
+      purchase: paid ? { id: demoId(990), createdAt: at(3), revokedAt: state === "refunded" ? at(600) : null } : null,
+      refund:
+        state === "refunded"
+          ? { amountSantim: 5000, reason: "Demo reason", reference: "DEMO-1", revokedAccess: true, recordedByName: admin.name, createdAt: at(600) }
+          : null,
+      resolution: null,
+      receivedSantim: state === "review" ? 4000 : null,
+    },
+    history: {
+      changes: [
+        ...(paid ? [{ ...system, id: 1, at: at(3), kind: "payment_confirmed", status: "succeeded" }] : []),
+        ...(state === "review"
+          ? [{ ...system, id: 2, at: at(3), kind: "payment_needs_review", status: "failed", issue: "amount_mismatch" }]
+          : []),
+        ...(state === "refunded"
+          ? [{ id: 3, at: at(600), kind: "refund_recorded", oldStatus: null, status: null, issue: null, actor: admin }]
+          : []),
+      ],
+      events:
+        state === "pending"
+          ? []
+          : [
+              {
+                id: 1,
+                eventId: "demo-event-1",
+                source: "webhook",
+                type: "payment.finished (demo)",
+                outcome: state === "review" ? "needs_review" : "recorded",
+                errorCode: null,
+                deliveries: 2,
+                receivedAt: at(3),
+              },
+            ],
+    },
+  };
+}

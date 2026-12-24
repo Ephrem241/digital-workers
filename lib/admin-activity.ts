@@ -57,6 +57,12 @@ export type ActivityEvent = {
   issue: string | null;
   revokedAccess: boolean;
   testMode: boolean;
+  /** A payment provider's code, when its settings changed. */
+  provider: string | null;
+  /** What happened to that provider. */
+  providerState: "enabled" | "disabled" | "removed" | null;
+  /** How many payments were exported. */
+  rows: number | null;
   /** Copied from older records when the log was created, so without an actor. */
   backfilled: boolean;
 };
@@ -114,6 +120,10 @@ export function activityFromRow(row: ActivityRow): ActivityEvent | null {
     issue: text(d.issue),
     revokedAccess: d.revoked_access === true,
     testMode: d.mode === "test",
+    provider: text(d.provider),
+    providerState:
+      row.kind !== "payment_provider_changed" ? null : d.removed === true ? "removed" : d.enabled === true ? "enabled" : "disabled",
+    rows: santim(d.rows),
     backfilled: d.backfilled === true,
   };
 }
@@ -167,6 +177,21 @@ export function describeActivity(
       return { title, subject: join([person, t.fromTo(role(e.oldRole) || ADMIN_TEXT.roles.customer, role(e.role))]), href: null };
     case "purchase":
     case "finance": {
+      // These two are about no single payment, so there is no worker to name.
+      if (e.kind === "payments_exported") {
+        return {
+          title,
+          subject: t.exportedRows(e.rows ?? 0),
+          href: can(access, "finance") ? ROUTES.adminPayments : null,
+        };
+      }
+      if (e.kind === "payment_provider_changed") {
+        return {
+          title,
+          subject: join([e.provider, e.providerState && t.providerStates[e.providerState], e.testMode && t.testProvider]),
+          href: null,
+        };
+      }
       const note =
         e.kind === "refund_recorded"
           ? e.revokedAccess

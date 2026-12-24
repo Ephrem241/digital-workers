@@ -11,6 +11,7 @@ import {
   defaultView,
   ethiopianToday,
   labelIndexes,
+  lineRuns,
   parseDay,
   percentChange,
   periodLabel,
@@ -237,4 +238,31 @@ test("activity in words, linked only where the role may go", () => {
   assert.deepEqual(activityActor(e({})), { name: "Sara", role: "Admin" });
   assert.equal(activityActor(e({ actor_id: null })).name, "System");
   assert.equal(activityActor(e({ actor_id: null, details: { backfilled: true } })).name, "Not recorded");
+});
+
+test("links keep the page's other parameters", () => {
+  assert.equal(rangeHref("/p", "30d", { q: "a" }), "/p?q=a");
+  assert.equal(rangeHref("/p", "7d", { q: "a" }), "/p?range=7d&q=a");
+  const period = { range: "7d", from: "2026-12-11", to: "2026-12-17", view: "day" } as const;
+  assert.equal(viewHref("/p", period, "week", { status: "failed" }), "/p?range=7d&view=week&status=failed");
+});
+
+test("line runs break at a gap", () => {
+  assert.deepEqual(lineRuns([0, 50, null, 100, null], 100), [[[0, 100], [25, 50]], [[75, 0]]]);
+  assert.deepEqual(lineRuns([null, null], 100), []);
+  assert.deepEqual(lineRuns([5], 0), [[[0, 100]]]);
+});
+
+test("finance events without a worker never read as a deleted worker", () => {
+  const base = {
+    id: 1, occurred_at: "2026-12-17T00:00:00Z", area: "finance", actor_id: null, actor_name: null, actor_role: null,
+    worker_id: null, worker_name: null, worker_profession: null, worker_photo_key: null, profile_id: null, profile_name: null,
+    payment_id: null, amount_santim: null, total_count: 1,
+  };
+  const finance = { permissions: ["finance"] as ("finance")[] };
+  const exported = activityFromRow({ ...base, kind: "payments_exported", details: { rows: 1200 } });
+  const changed = activityFromRow({ ...base, kind: "payment_provider_changed", details: { provider: "somepay", enabled: false, mode: "test" } });
+  assert.ok(exported && changed);
+  assert.equal(describeActivity(exported, finance).subject, "1,200 transactions");
+  assert.equal(describeActivity(changed, finance).subject, "somepay – switched off – test mode");
 });
