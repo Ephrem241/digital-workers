@@ -21,6 +21,7 @@ test("checkoutFromRow: payable states carry the worker and the server's price", 
     ["ready", "ready"],
     ["payments_unavailable", "payments-unavailable"],
     ["account_disabled", "account-disabled"],
+    ["maintenance", "maintenance"],
   ] as const) {
     const c = checkoutFromRow({ ...row, status });
     assert.equal(c.kind, kind);

@@ -18,7 +18,7 @@
  * database backs off and marks it failed after 8 tries, shown to admins.
  */
 import { json, serviceClient } from "../_shared/http.ts";
-import { isPhotoKey, purgeUrls, safeEqual } from "../_shared/media-rules.ts";
+import { isPhotoKey, isPublicKey, purgeUrls, safeEqual } from "../_shared/media-rules.ts";
 import { checkPayment } from "../_shared/payments/process.ts";
 import { findProvider } from "../_shared/payments/registry.ts";
 import { copyObject, deleteObject, purgeCache, r2FromEnv } from "../_shared/r2.ts";
@@ -27,7 +27,7 @@ const BATCH = 10;
 /** Same as private.outbox_jobs.max_attempts (0010). */
 const MAX_ATTEMPTS = 8;
 
-type Job = { id: number; kind: string; payload: { key?: unknown; source?: unknown; payment_id?: unknown }; attempts: number };
+type Job = { id: number; kind: string; payload: { key?: string; source?: unknown; payment_id?: unknown }; attempts: number };
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -57,7 +57,8 @@ Deno.serve(async (req) => {
         await checkPayment(db, findProvider, { id: job.id, paymentId: job.payload?.payment_id });
       } else {
         const key = job.payload?.key;
-        if (!isPhotoKey(key)) throw new Error("Invalid key in payload");
+        const allowed = job.kind === "r2_delete_public" ? isPublicKey(key) : isPhotoKey(key);
+        if (!allowed) throw new Error("Invalid key in payload");
         if (!r2) throw new Error("R2 secrets are not set");
         switch (job.kind) {
           case "r2_delete_public":

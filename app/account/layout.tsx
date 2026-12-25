@@ -1,5 +1,6 @@
 import { ACCOUNT_NAV_ITEMS } from "@/components/account/account-nav";
 import { AccountTopbar } from "@/components/account/account-topbar";
+import { MaintenanceBanner } from "@/components/layout/maintenance-banner";
 import { ShellNav } from "@/components/shell/shell-nav";
 import { ShellSidebar } from "@/components/shell/shell-sidebar";
 import { isClerkConfigured } from "@/lib/clerk";
@@ -23,6 +24,7 @@ export default function AccountLayout({ children }: LayoutProps<"/account">) {
       <ShellSidebar label={ACCOUNT_TEXT.nav.label} nav={<ShellNav items={ACCOUNT_NAV_ITEMS} />} canSignOut={canSignOut} />
       <div className="flex min-w-0 flex-1 flex-col">
         <AccountTopbar canSignOut={canSignOut} />
+        <MaintenanceBanner />
         <main id="main" className="flex-1 px-4 pt-2 pb-16 md:px-6 lg:px-10 lg:pb-12">
           <div className="mx-auto w-full max-w-content">{children}</div>
         </main>

@@ -4,6 +4,8 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { isClerkConfigured } from "@/lib/clerk";
 import { CLERK_APPEARANCE } from "@/lib/clerk-appearance";
 import { CLERK_TEXT, ROUTES, SITE } from "@/lib/constants";
+import { mediaUrl } from "@/lib/media";
+import { getPublicSettings } from "@/lib/services/public-settings";
 import "./globals.css";
 
 // Manrope (SIL Open Font License), Latin subset, variable weight 200–800.
@@ -29,13 +31,17 @@ const caveat = localFont({
   fallback: ["cursive"],
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: `${SITE.name} | ${SITE.tagline}`,
-    template: `%s | ${SITE.name}`,
-  },
-  description: SITE.description,
-};
+/** Name, description and tab icon come from Settings (spec 0016). */
+export async function generateMetadata(): Promise<Metadata> {
+  const s = await getPublicSettings();
+  const favicon = mediaUrl(s.faviconKey, { baseUrl: process.env.NEXT_PUBLIC_MEDIA_BASE_URL, resize: undefined });
+  return {
+    title: { default: `${s.name} | ${SITE.tagline}`, template: `%s | ${s.name}` },
+    description: s.description,
+    // The built-in icon is in public/, not app/: a file in app/ would always win.
+    icons: { icon: favicon ?? "/favicon.ico" },
+  };
+}
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   const page = (

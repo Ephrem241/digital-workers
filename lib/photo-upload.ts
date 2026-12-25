@@ -1,5 +1,6 @@
 /**
- * Browser side of worker photos (spec 0011): resize, upload with progress, and
+ * Browser side of worker photos (spec 0011) and of the logo, favicon and
+ * category icons (spec 0016): resize, upload with progress, and
  * links to private originals. Runs only in the browser. It holds no secrets:
  * the Edge Functions check the admin's Clerk token and sign every URL.
  */
@@ -39,22 +40,30 @@ export async function fetchPhotoLinks(photoIds: readonly string[], getToken: Get
 }
 
 /**
- * Resize to WebP (longest side 1200 px). Drawing onto a canvas also drops EXIF
+ * Resize to WebP (longest side 1200 px, unless told otherwise; "image/png" for
+ * the favicon, which not every browser shows as WebP). Drawing onto a canvas also drops EXIF
  * data, which can hold the GPS location of the photo. Throws when the file is
  * not a readable image.
  */
-export async function toWebp(file: File): Promise<Blob> {
+export async function toWebp(
+  file: File,
+  { maxSide = MEDIA_UPLOAD.maxSide, maxBytes = MEDIA_UPLOAD.maxBytes, type = "image/webp" }: {
+    maxSide?: number;
+    maxBytes?: number;
+    type?: "image/webp" | "image/png";
+  } = {},
+): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
   try {
-    const { width, height } = fitWithin(bitmap.width, bitmap.height);
+    const { width, height } = fitWithin(bitmap.width, bitmap.height, maxSide);
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("no canvas");
     ctx.drawImage(bitmap, 0, 0, width, height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.85));
-    if (!blob || blob.type !== "image/webp" || blob.size > MEDIA_UPLOAD.maxBytes) throw new Error("webp failed");
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85));
+    if (!blob || blob.type !== type || blob.size > maxBytes) throw new Error("webp failed");
     return blob;
   } finally {
     bitmap.close();
@@ -79,9 +88,24 @@ function putFile(url: string, headers: Record<string, string>, blob: Blob, onPro
   });
 }
 
+export type UploadTarget =
+  | { purpose: "worker-photo"; workerId: string }
+  | { purpose: "brand" }
+  | { purpose: "category-icon"; categoryId: string };
+
 /** Upload one prepared photo to the private bucket. The key still has to be saved. */
-export async function uploadPhoto(
+export function uploadPhoto(
   workerId: string,
+  blob: Blob,
+  getToken: GetToken,
+  onProgress: (percent: number) => void,
+) {
+  return uploadImage({ purpose: "worker-photo", workerId }, blob, getToken, onProgress);
+}
+
+/** Upload one prepared image. The Edge Function picks the bucket and key by purpose. */
+export async function uploadImage(
+  target: UploadTarget,
   blob: Blob,
   getToken: GetToken,
   onProgress: (percent: number) => void,
@@ -90,7 +114,7 @@ export async function uploadPhoto(
   const fail = (message: string) => ({ ok: false as const, message });
   if (!FUNCTIONS_URL) return fail(t.photo.unavailable);
   try {
-    const res = await callFunction("media-upload-url", { workerId, contentType: blob.type, size: blob.size }, getToken);
+    const res = await callFunction("media-upload-url", { ...target, contentType: blob.type, size: blob.size }, getToken);
     if (!res || res.status === 401 || res.status === 403) return fail(t.errors.forbidden);
     if (res.status === 404) return fail(t.errors.notFound);
     if (res.status === 409) {

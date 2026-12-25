@@ -28,6 +28,7 @@ function form(overrides: Partial<WorkerFormValues> = {}): WorkerFormValues {
     profession: "Driver",
     specialization: "",
     categorySlug: "drivers",
+    subcategoryId: "",
     location: "Addis Ababa",
     yearsExperience: "6",
     bio: "Careful city driver.",

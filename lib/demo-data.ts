@@ -28,6 +28,17 @@ import {
   type WorkerLine,
 } from "./admin-reports.ts";
 import type { ActivityEvent } from "./admin-activity.ts";
+import type {
+  AdminPerson,
+  AdminSettings,
+  PriceChange,
+  ProviderStatus,
+  ServerCheck,
+  SettingsCategory,
+  SignInState,
+  SystemStatus,
+} from "./admin-settings.ts";
+import { DEFAULT_PUBLIC_SETTINGS } from "./public-settings.ts";
 import { addDays, daysInPeriod, type AdminDashboard, type Figure, type Period } from "./admin-dashboard.ts";
 import type { WorkerCounts, WorkerHistoryEntry, WorkerLocation } from "./admin-workers.ts";
 import type { PurchaseDetail } from "./account.ts";
@@ -428,6 +439,7 @@ export const DEMO_CHECKOUT: {
     { code: "demo_b", name: "Demo bank", description: "Placeholder method, not a real provider" },
   ],
   checkouts: [
+    { label: "maintenance mode", checkout: { kind: "maintenance", worker: DEMO_CHECKOUT_WORKER, priceSantim: 5000 } },
     { label: "no provider (today)", checkout: { kind: "payments-unavailable", worker: DEMO_CHECKOUT_WORKER, priceSantim: 5000 } },
     { label: "methods enabled", checkout: { kind: "ready", worker: DEMO_CHECKOUT_WORKER, priceSantim: 5000 } },
     { label: "account disabled", checkout: { kind: "account-disabled", worker: DEMO_CHECKOUT_WORKER, priceSantim: 5000 } },
@@ -529,6 +541,7 @@ export function demoAdminActivity(now: Date): ActivityEvent[] {
     actor: null, worker: null, profile: null, paymentId: null, amountSantim: null, category: null, changed: [],
     oldStatus: null, status: null, oldPriceSantim: null, priceSantim: null, oldRole: null, role: null,
     issue: null, revokedAccess: false, testMode: false, provider: null, providerState: null, rows: null, report: null, format: null, backfilled: false,
+    subcategory: null, job: null, priceRules: null,
   };
   const events: (Partial<ActivityEvent> & Pick<ActivityEvent, "area" | "kind">)[] = [
     { area: "worker", kind: "worker_verified", worker, actor: admin, changed: ["status"], oldStatus: "pending", status: "verified" },
@@ -540,11 +553,12 @@ export function demoAdminActivity(now: Date): ActivityEvent[] {
     { area: "finance", kind: "refund_recorded", worker: selam, profile: customer, actor: admin, paymentId: "demo-4", amountSantim: 5000, revokedAccess: true },
     { area: "worker", kind: "worker_updated", worker: selam, actor: admin, changed: ["about", "skills", "languages", "location"] },
     { area: "role", kind: "role_changed", profile: { id: "demo-admin", name: "Demo Colleague" }, oldRole: "customer", role: "finance_admin" },
+    { area: "settings", kind: "price_rules_changed", actor: admin, priceRules: { defaultSantim: 5000, minSantim: 2000, maxSantim: 50_000 } },
     { area: "category", kind: "category_created", category: "Gardeners", actor: admin },
     { area: "worker", kind: "worker_deleted", actor: admin },
     { area: "worker", kind: "worker_created", worker: selam, backfilled: true },
   ];
-  const minutes = [2, 5, 12, 18, 95, 300, 1500, 3000, 5000, 9000, 20_000, 40_000];
+  const minutes = [2, 5, 12, 18, 95, 300, 1500, 3000, 4000, 5000, 9000, 20_000, 40_000];
   return events.map((e, i) => ({
     ...base,
     ...e,
@@ -619,6 +633,8 @@ export const DEMO_ADMIN_WORKER_LIST: readonly AdminWorkerListItem[] = DEMO_ADMIN
 export function demoAdminWorker(status: AdminWorkerDetail["verificationStatus"] = "pending"): AdminWorkerDetail {
   return {
     ...DEMO_ADMIN_WORKER_LIST[0],
+    subcategoryId: null,
+    subcategoryName: null,
     fullName: "Demo Full Name",
     email: "demo@example.com",
     area: "Bole",
@@ -945,4 +961,144 @@ export function demoReport(report: ReportType, period: Period, empty: boolean): 
     case "payments":
       return { report, figures, series, providers: providerLines, counts };
   }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Settings previews, /design-system/admin/settings-general (spec 0016)      */
+/* ------------------------------------------------------------------------- */
+
+const minutesAgo = (now: Date, m: number) => new Date(now.getTime() - m * 60_000).toISOString();
+
+export function demoAdminSettings(now: Date): AdminSettings {
+  return {
+    ...DEFAULT_PUBLIC_SETTINGS,
+    supportEmail: "support@example.com",
+    requireAdmin2fa: false,
+    version: 3,
+    updatedAt: minutesAgo(now, 190),
+    updatedBy: "Demo Admin",
+  };
+}
+
+export function demoAdmins(): { people: AdminPerson[]; twoFactor: Record<string, boolean> } {
+  const person = (n: number, p: Partial<AdminPerson>): AdminPerson => ({
+    id: `user_demo${n}`,
+    name: "",
+    email: `demo${n}@example.com`,
+    role: "admin",
+    isActive: true,
+    turnedOffAt: null,
+    createdAt: "2026-11-12T09:00:00Z",
+    isMe: false,
+    ...p,
+  });
+  return {
+    people: [
+      person(1, { name: "Demo Admin", role: "super_admin", isMe: true }),
+      person(2, { name: "Demo Colleague With A Long Name", email: "a.very.long.address.for.a.demo@example.com" }),
+      person(3, { name: "Demo Accountant", role: "finance_admin" }),
+      person(4, { isActive: false, turnedOffAt: "2026-12-20T09:00:00Z" }),
+    ],
+    twoFactor: { user_demo1: true, user_demo2: false, user_demo4: false },
+  };
+}
+
+export function demoSignIns(now: Date): Record<string, SignInState> {
+  const at = (m: number) => now.getTime() - m * 60_000;
+  return {
+    user_demo1: { twoFactor: true, sessions: [{ id: "s1", lastActiveAt: at(0), device: "Chrome, Windows", place: "Addis Ababa, Ethiopia" }] },
+    user_demo2: {
+      twoFactor: false,
+      sessions: [
+        { id: "s2", lastActiveAt: at(45), device: "Safari, iPhone", place: "Adama, Ethiopia" },
+        { id: "s3", lastActiveAt: at(3000), device: "", place: "" },
+      ],
+    },
+    user_demo3: { twoFactor: null, sessions: null },
+    user_demo4: { twoFactor: false, sessions: [] },
+  };
+}
+
+export const DEMO_SETTINGS_CATEGORIES: readonly SettingsCategory[] = DEMO_ADMIN_CATEGORIES.map((c, i) => ({
+  id: c.id,
+  slug: c.slug,
+  name: c.name,
+  isActive: c.isActive,
+  iconKey: null,
+  workers: [412, 188, 1, 96, 54, 0][i],
+  subcategories:
+    i === 0
+      ? ["Deep cleaning", "Laundry", "Live-in"].map((name, n) => ({ id: demoId(950 + n), name, isActive: n < 2, workers: [120, 1, 0][n] }))
+      : [],
+}));
+
+/** For the worker form previews: the same categories, with their subcategories. */
+export const DEMO_FORM_CATEGORIES: readonly AdminCategory[] = DEMO_ADMIN_CATEGORIES.map((c, i) => ({
+  ...c,
+  subcategories: DEMO_SETTINGS_CATEGORIES[i].subcategories,
+}));
+
+export const DEMO_PRICE_RULES = { defaultSantim: 5000, minSantim: 2000, maxSantim: 50_000, version: 2, outsideCount: 3 };
+
+export function demoPriceChanges(now: Date): PriceChange[] {
+  const change = (id: number, c: Partial<PriceChange>): PriceChange => ({
+    id,
+    occurredAt: minutesAgo(now, id * 700),
+    actor: "Demo Admin",
+    worker: null,
+    isRules: false,
+    parts: [{ field: "price", from: 5000, to: 6000 }],
+    ...c,
+  });
+  return [
+    change(1, { worker: { id: demoId(1), name: "Selam A. (demo)" } }),
+    change(2, {
+      isRules: true,
+      parts: [
+        { field: "default", from: null, to: 5000 },
+        { field: "max", from: 100_000_000, to: 50_000 },
+      ],
+    }),
+    change(3, { worker: { id: demoId(5), name: "Hana G. (demo)" }, parts: [{ field: "price", from: 100_000, to: 125_000 }] }),
+    change(4, { actor: null }),
+  ];
+}
+
+/** Invented names: no real payment provider is connected. */
+export function demoProviderStatus(now: Date): { providers: ProviderStatus[]; check: ServerCheck } {
+  const providers = DEMO_PROVIDERS.map(({ code, name }, i) => ({
+    code,
+    name,
+    description: ["Mobile money", "Bank payment", "Payment gateway"][i],
+    mode: i === 2 ? ("test" as const) : ("live" as const),
+    isEnabled: i === 0,
+    readyAt: i === 2 ? null : "2026-12-10T09:00:00Z",
+    lastEventAt: i === 0 ? minutesAgo(now, 12) : null,
+    errors7d: i === 0 ? 2 : 0,
+    openPayments: i === 0 ? 4 : 0,
+  }));
+  return {
+    providers,
+    check: {
+      providers: providers.map((p, i) => ({
+        code: p.code,
+        integrated: i < 2,
+        webhookUrl: `https://example.supabase.co/functions/v1/payment-webhook/${p.code}`,
+        secrets: i < 2 ? [{ name: "DEMO_API_KEY", set: true }, { name: "DEMO_WEBHOOK_KEY", set: i === 0 }] : [],
+      })),
+      storage: { ok: true, publicBucket: true, privateBucket: true, mediaUrl: true, purge: false },
+    },
+  };
+}
+
+export function demoSystemStatus(now: Date, failed: number): SystemStatus {
+  return {
+    checkedAt: now.toISOString(),
+    database: { sizeBytes: 53_477_376, version: "17.6" },
+    jobs: { pending: 2, running: 0, failed, oldestDueAt: minutesAgo(now, 1) },
+    schedules: [
+      { name: "outbox-worker", active: true, lastRunAt: minutesAgo(now, 1), lastStatus: "succeeded" },
+      { name: "daily-clean-up", active: true, lastRunAt: minutesAgo(now, 600), lastStatus: "succeeded" },
+    ],
+  };
 }

@@ -98,6 +98,19 @@ export async function copyObject(r2: R2, from: { bucket: string; key: string }, 
   if (!res.ok || body.includes("<Error>")) throw new Error(`R2 copy failed: ${res.status}`);
 }
 
+/** Does the bucket answer with these keys? Lists one key, which Object Read allows. */
+export async function bucketAnswers(r2: R2, bucket: string): Promise<boolean> {
+  try {
+    const res = await r2.client.fetch(`${r2.endpoint}/${bucket}?list-type=2&max-keys=1`, {
+      signal: AbortSignal.timeout(4000),
+    });
+    await res.body?.cancel();
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Delete an object. A missing object (404) counts as deleted. */
 export async function deleteObject(r2: R2, bucket: string, key: string): Promise<void> {
   const res = await r2.client.fetch(objectUrl(r2, bucket, key), { method: "DELETE" });

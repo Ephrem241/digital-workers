@@ -17,7 +17,7 @@ export const AUDIT_PAGE_SIZE = 20;
 /** The database counts at most this many events for one filter. */
 export const AUDIT_MAX_TOTAL = 10_000;
 
-export const AUDIT_AREAS = ["worker", "category", "customer", "purchase", "finance", "role"] as const;
+export const AUDIT_AREAS = ["worker", "category", "customer", "purchase", "finance", "role", "settings", "system"] as const;
 export type AuditArea = (typeof AUDIT_AREAS)[number];
 
 /** Areas this admin can filter by. The database applies the same rule. */
@@ -29,6 +29,8 @@ export function visibleAreas(access: Pick<AdminAccess, "permissions">): AuditAre
     purchase: can(access, "customers") || can(access, "finance"),
     finance: can(access, "finance"),
     role: can(access, "roles"),
+    settings: can(access, "settings"),
+    system: can(access, "settings"),
   };
   return AUDIT_AREAS.filter((a) => seen[a]);
 }
@@ -47,6 +49,7 @@ export type ActivityEvent = {
   paymentId: string | null;
   amountSantim: number | null;
   category: string | null;
+  subcategory: string | null;
   changed: string[];
   oldStatus: string | null;
   status: string | null;
@@ -66,6 +69,10 @@ export type ActivityEvent = {
   /** Which report was exported, and as what. */
   report: string | null;
   format: string | null;
+  /** The background job that failed or was tried again. */
+  job: string | null;
+  /** The new price rules, when they changed. */
+  priceRules: { defaultSantim: number | null; minSantim: number; maxSantim: number } | null;
   /** Copied from older records when the log was created, so without an actor. */
   backfilled: boolean;
 };
@@ -113,6 +120,7 @@ export function activityFromRow(row: ActivityRow): ActivityEvent | null {
     paymentId: row.payment_id,
     amountSantim: santim(row.amount_santim),
     category: text(d.category),
+    subcategory: text(d.subcategory),
     changed: Array.isArray(d.changed) ? d.changed.filter((c): c is string => typeof c === "string") : [],
     oldStatus: text(d.old_status),
     status: text(d.status),
@@ -129,6 +137,11 @@ export function activityFromRow(row: ActivityRow): ActivityEvent | null {
     rows: santim(d.rows),
     report: text(d.report),
     format: text(d.format),
+    job: text(d.job),
+    priceRules:
+      row.kind === "price_rules_changed" && santim(d.min) !== null && santim(d.max) !== null
+        ? { defaultSantim: santim(d.default), minSantim: santim(d.min) ?? 0, maxSantim: santim(d.max) ?? 0 }
+        : null,
     backfilled: d.backfilled === true,
   };
 }
@@ -168,7 +181,7 @@ export function describeActivity(
     case "category":
       return {
         title,
-        subject: join([e.category, e.changed.length > 0 && t.changed(e.changed.join(", "))]),
+        subject: join([e.category, e.subcategory, e.changed.length > 0 && t.changed(e.changed.join(", "))]),
         href: e.kind !== "category_deleted" && can(access, "workers") ? ROUTES.adminCategories : null,
       };
     case "customer":
@@ -179,7 +192,35 @@ export function describeActivity(
           e.profile && e.kind !== "customer_deleted" && can(access, "customers") ? ROUTES.adminCustomer(e.profile.id) : null,
       };
     case "role":
-      return { title, subject: join([person, t.fromTo(role(e.oldRole) || ADMIN_TEXT.roles.customer, role(e.role))]), href: null };
+      return {
+        title,
+        subject: join([
+          person,
+          e.kind === "role_changed" && t.fromTo(role(e.oldRole) || ADMIN_TEXT.roles.customer, role(e.role)),
+          e.changed.length > 0 && t.changed(e.changed.join(", ")),
+        ]),
+        href: can(access, "roles") ? ROUTES.adminSettingsTab("admins") : null,
+      };
+    case "settings": {
+      const r = e.priceRules;
+      return {
+        title,
+        subject: r
+          ? t.priceRules(r.defaultSantim === null ? null : formatEtb(r.defaultSantim), formatEtb(r.minSantim), formatEtb(r.maxSantim))
+          : e.changed.length > 0
+            ? t.changed(e.changed.join(", "))
+            : t.platform,
+        href: can(access, "settings")
+          ? ROUTES.adminSettingsTab(r ? "pricing" : e.kind.startsWith("two_factor") ? "security" : "general")
+          : null,
+      };
+    }
+    case "system":
+      return {
+        title,
+        subject: (e.job && (ADMIN_TEXT.dashboard.failedJobs.kind as Record<string, string>)[e.job]) || e.job || t.system,
+        href: can(access, "settings") ? ROUTES.adminSettingsTab("system") : null,
+      };
     case "purchase":
     case "finance": {
       // These three are about no single payment, so there is no worker to name.

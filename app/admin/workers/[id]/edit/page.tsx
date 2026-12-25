@@ -11,6 +11,7 @@ import { workerCode } from "@/lib/admin-workers";
 import { ADMIN_TEXT } from "@/lib/constants";
 import { isWorkerUuid } from "@/lib/contact-unlock";
 import { getAdminWorker, listAdminCategories } from "@/lib/services/admin";
+import { getPriceRules } from "@/lib/services/admin-settings";
 
 export const metadata: Metadata = { title: ADMIN_TEXT.form.editTitle };
 
@@ -29,7 +30,7 @@ export default function AdminEditWorkerPage({ params }: { params: Promise<{ id: 
 
 async function EditWorkerContent({ id }: { id: string }) {
   if (!isWorkerUuid(id)) notFound();
-  const [worker, categories] = await Promise.all([getAdminWorker(id), listAdminCategories()]);
+  const [worker, categories, prices] = await Promise.all([getAdminWorker(id), listAdminCategories(), getPriceRules()]);
   if (worker === null) notFound();
   if (worker === "error" || !categories) {
     return <ListError title={ADMIN_TEXT.errors.loadTitle} text={ADMIN_TEXT.errors.loadText} />;
@@ -50,6 +51,7 @@ async function EditWorkerContent({ id }: { id: string }) {
         }}
         values={values}
         categories={categories}
+        prices={prices}
       />
     </>
   );

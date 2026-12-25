@@ -6,6 +6,8 @@ import { CategoryIcon } from "./category-icon";
 export type CategoryCardProps = {
   slug: string;
   name: string;
+  /** An uploaded icon's R2 key. */
+  iconKey?: string | null;
   href: string;
   /** Replaces the category icon (for example on the "More" tile). Decorative. */
   icon?: ReactNode;
@@ -45,6 +47,7 @@ const lift =
 export function CategoryCard({
   slug,
   name,
+  iconKey,
   href,
   icon,
   ariaLabel,
@@ -70,7 +73,7 @@ export function CategoryCard({
           aria-hidden="true"
           className="flex size-14 items-center justify-center rounded-full bg-green-100 text-green [&_svg]:size-icon-xl"
         >
-          {icon ?? <CategoryIcon slug={slug} className="size-icon-xl" />}
+          {icon ?? <CategoryIcon slug={slug} iconKey={iconKey} className="size-icon-xl" />}
         </span>
         <span className="text-small leading-tight font-semibold break-words text-navy">{name}</span>
       </Link>
@@ -93,6 +96,7 @@ export function CategoryCard({
       {icon ?? (
         <CategoryIcon
           slug={slug}
+          iconKey={iconKey}
           className={cn("size-8 transition-transform sm:size-11 group-hover:scale-105", iconTone[slug] ?? "text-navy")}
         />
       )}

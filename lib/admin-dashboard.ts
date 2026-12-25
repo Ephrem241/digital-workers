@@ -425,3 +425,14 @@ export function dashboardFromJson(json: unknown): AdminDashboard | null {
     }),
   };
 }
+
+/** "17 Dec 2026, 14:05", Ethiopian time. */
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Africa/Addis_Ababa",
+  }).format(date);
+}

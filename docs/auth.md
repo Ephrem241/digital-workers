@@ -33,8 +33,10 @@ longer used.
 
 ## Making someone an admin
 
-There is no UI for this on purpose. The person signs up first; then, in the
-SQL editor as the project owner:
+The person signs up first. Then a Super Admin adds them in **Settings → Admins
+& Roles** by email. Nobody can change their own role or access.
+
+The first Super Admin, or a locked-out one, needs SQL as the project owner:
 
 ```sql
 -- 'super_admin', 'admin' or 'finance_admin'; 'customer' takes the role away
@@ -42,7 +44,23 @@ update public.profiles set role = 'super_admin'
 where email = 'person@example.com' and deleted_at is null;
 ```
 
-The change is recorded in the audit log, with "System" as the actor.
+Every change is in the audit log. One made with SQL shows "System" as the actor.
+
+## Two-factor for admins
+
+A Super Admin can require it in **Settings → Security**. The database then
+refuses admin sessions that did not use a second step (Clerk's `fva` claim), on
+the website and in the mobile app. Customers are not affected.
+
+- It can be turned on only from a session that used two-factor (`DW025`).
+- An admin without it lands on `/admin/no-access`, which links to
+  `/account/security`.
+- Clerk needs multi-factor turned on, and its Pro plan in production.
+- If everyone is locked out, turn the rule off with SQL:
+
+```sql
+update private.platform_settings set require_admin_2fa = false;
+```
 
 Customers and admins cannot change their own role: they only have `UPDATE` privilege on
 `profiles.full_name`, and nothing from Clerk or the browser sets the role.

@@ -9,6 +9,7 @@ function fakeProvider(answer: Verification | Error): PaymentProvider & { asked: 
   const asked: string[] = [];
   return {
     code: "fake",
+    secretNames: [],
     asked,
     async readWebhook(rawBody, headers) {
       if (headers.get("x-signature") !== "good") return null;

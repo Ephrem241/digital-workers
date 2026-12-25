@@ -5,7 +5,6 @@ import {
   adminErrorKind,
   parseEtbToSantim,
   readWorkerForm,
-  validateCategoryForm,
   validateWorkerForm,
   WORKER_LIMITS,
   type AdminFormState,
@@ -21,10 +20,12 @@ import {
   type WorkerActionRow,
 } from "@/lib/admin-workers";
 import { isCustomerId, readDisableForm } from "@/lib/admin-customers";
+import { limitsFromDetail } from "@/lib/admin-settings";
 import { readIssueNote, readRefundForm } from "@/lib/admin-payments";
 import { ADMIN_TEXT, CACHE_TAGS, LOCATIONS, ROUTES } from "@/lib/constants";
 import { isWorkerUuid } from "@/lib/contact-unlock";
 import { isWorkerPhotoKey } from "@/lib/media";
+import { formatEtb } from "@/lib/pricing";
 import { requireAdmin } from "@/lib/services/admin";
 
 /*
@@ -64,8 +65,12 @@ function expirePublicWorkers() {
 /** What saving a worker returns. `id` is set on success, so photos can follow. */
 export type SaveWorkerState = AdminFormState & { id?: string };
 
-/** Like dbError, and names what is missing when a profile cannot be published. */
+/** Like dbError, and names what is missing, or the price limits in Settings. */
 function workerError(error: { code?: string; details?: string | null }): AdminFormState {
+  const limits = error.code === "DW022" ? limitsFromDetail(error.details) : null;
+  if (limits) {
+    return { status: "error", message: T.errors.priceLimitsRange(formatEtb(limits.min), formatEtb(limits.max)) };
+  }
   if (error.code !== "DW010") return dbError(error.code);
   const items = publishItemsFromDetail(error.details).map((item) => T.publishItems[item]);
   return { status: "error", message: items.length > 0 ? T.notPublishable(items) : T.errors.notPublishable };
@@ -83,6 +88,8 @@ const SAVE_ERROR_FIELDS: Record<string, string> = {
   DW012: "note",
   DW013: "checks",
   DW014: "area",
+  DW022: "unlockPrice",
+  DW028: "subcategoryId",
 };
 
 /** Create (no id) or update a worker. The browser decides where to go next. */
@@ -127,6 +134,7 @@ export async function saveWorker(formData: FormData): Promise<SaveWorkerState> {
     p_note: input.review?.note || null,
     p_specialization: input.specialization || null,
     p_neighborhood: input.neighborhood || null,
+    p_subcategory_id: input.subcategoryId,
   });
   if (error) {
     const state = workerError(error);
@@ -264,90 +272,6 @@ export async function deleteWorker(workerId: string): Promise<AdminFormState> {
 
   expirePublicWorkers();
   return { status: "success" };
-}
-
-/* ------------------------------------------------------------------------- */
-/* Categories (RLS: only admins may write)                                   */
-/* ------------------------------------------------------------------------- */
-
-function categoryValues(formData: FormData) {
-  return {
-    slug: String(formData.get("slug") ?? ""),
-    name: String(formData.get("name") ?? ""),
-    sortOrder: String(formData.get("sortOrder") ?? ""),
-    isActive: formData.get("isActive") === "on",
-  };
-}
-
-function expireCategories() {
-  updateTag(CACHE_TAGS.categories);
-  // Worker cards show the category name.
-  updateTag(CACHE_TAGS.workers);
-}
-
-export async function createCategory(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
-  const { supabase } = await requireAdmin(ROUTES.adminCategories, "workers");
-  const values = categoryValues(formData);
-  const { value, errors } = validateCategoryForm({ ...values, slug: values.slug });
-  if (!value) {
-    const fieldErrors = fieldErrorText(errors);
-    if (errors.slug === "invalidChoice") fieldErrors.slug = T.fieldErrors.slugFormat;
-    return { status: "error", message: T.errors.fixFields, fieldErrors, values };
-  }
-
-  const { error } = await supabase.from("categories").insert({
-    slug: value.slug,
-    name: value.name,
-    sort_order: value.sortOrder,
-    is_active: value.isActive,
-  });
-  if (error) {
-    const state = { ...dbError(error.code), values };
-    return error.code === "23505" ? { ...state, fieldErrors: { slug: T.errors.duplicate } } : state;
-  }
-
-  expireCategories();
-  refresh();
-  return { status: "success", message: T.categories.created };
-}
-
-export async function updateCategory(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
-  const id = String(formData.get("id") ?? "");
-  if (!isWorkerUuid(id)) return { status: "error", message: T.errors.notFound };
-  const { supabase } = await requireAdmin(ROUTES.adminCategories, "workers");
-
-  // The slug is fixed after creation, so it is not read here.
-  const { name, sortOrder, isActive } = categoryValues(formData);
-  const values = { name, sortOrder, isActive };
-  const { value, errors } = validateCategoryForm(values);
-  if (!value) return { status: "error", message: T.errors.fixFields, fieldErrors: fieldErrorText(errors), values };
-
-  const { data, error } = await supabase
-    .from("categories")
-    .update({ name: value.name, sort_order: value.sortOrder, is_active: value.isActive })
-    .eq("id", id)
-    .select("id");
-  if (error) return { ...dbError(error.code), values };
-  if (!data?.length) return { status: "error", message: T.errors.notFound };
-
-  expireCategories();
-  refresh();
-  return { status: "success", message: T.categories.saved };
-}
-
-export async function deleteCategory(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
-  const id = String(formData.get("id") ?? "");
-  if (!isWorkerUuid(id)) return { status: "error", message: T.errors.notFound };
-  const { supabase } = await requireAdmin(ROUTES.adminCategories, "workers");
-
-  // Fails with 23503 while workers still use the category (on delete restrict).
-  const { data, error } = await supabase.from("categories").delete().eq("id", id).select("id");
-  if (error) return dbError(error.code);
-  if (!data?.length) return { status: "error", message: T.errors.notFound };
-
-  expireCategories();
-  refresh();
-  return { status: "success", message: T.categories.deleted };
 }
 
 /* ------------------------------------------------------------------------- */

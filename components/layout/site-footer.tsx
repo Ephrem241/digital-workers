@@ -1,17 +1,20 @@
 import Link from "next/link";
 import { cacheLife } from "next/cache";
-import { ArrowUp, MapPin } from "lucide-react";
+import { ArrowUp, Mail, MapPin, Phone } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { IconLink } from "@/components/ui/icon-button";
 import { HOME_TEXT, ROUTES } from "@/lib/constants";
-import { Logo } from "./logo";
+import { formatPhone, telHref } from "@/lib/contact-unlock";
+import { getPublicSettings } from "@/lib/services/public-settings";
+import { SiteLogo } from "./site-logo";
 
 /**
- * Site footer, as in the approved desktop design. The phone number, email
- * address and social links are left out until real ones are supplied: no
- * placeholder links or invented details (spec 0002).
+ * Site footer, as in the approved desktop design. The phone number and email
+ * address come from Settings and show only once an admin fills them in; there
+ * are no social links yet (specs 0002 and 0016).
  */
-export function SiteFooter() {
+export async function SiteFooter() {
+  const settings = await getPublicSettings();
   const t = HOME_TEXT.footer;
   const linkClass =
     "inline-flex min-h-11 items-center text-small text-white/85 transition-colors hover:text-white sm:min-h-8";
@@ -21,7 +24,7 @@ export function SiteFooter() {
       <Skyline />
       <Container className="relative grid grid-cols-2 gap-x-6 gap-y-8 py-10 sm:gap-10 sm:py-12 md:grid-cols-[minmax(0,1.4fr)_1fr_1fr] lg:grid-cols-[minmax(0,1.3fr)_1fr_1.2fr_minmax(0,1.6fr)] lg:py-14">
         <div className="col-span-2 flex max-w-xs flex-col gap-3 md:col-span-1">
-          <Logo theme="dark" href={ROUTES.home} />
+          <SiteLogo theme="dark" href={ROUTES.home} />
           <p className="text-small font-semibold text-white">
             {t.slogan}
             <span aria-hidden="true" className="mt-1.5 block h-0.5 w-16 rounded-full bg-accent" />
@@ -51,13 +54,14 @@ export function SiteFooter() {
             <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-white" />
             {t.address}
           </address>
+          <SupportLinks email={settings.supportEmail} phone={settings.supportPhone} linkClass={linkClass} />
         </section>
       </Container>
 
       <div className="relative border-t border-white/15">
         <Container className="flex flex-col items-center gap-3 py-5 text-small text-white/75 sm:flex-row sm:justify-between">
           <p>
-            <CopyrightLine />
+            <CopyrightLine name={settings.name} />
           </p>
           <div className="flex items-center gap-4">
             <nav aria-label={t.legalLabel}>
@@ -85,11 +89,37 @@ export function SiteFooter() {
   );
 }
 
+function SupportLinks({ email, phone, linkClass }: { email: string | null; phone: string | null; linkClass: string }) {
+  const tel = phone ? telHref(phone) : null;
+  if (!email && !tel) return null;
+  const t = HOME_TEXT.footer;
+  return (
+    <ul className="mt-2 flex flex-col">
+      {phone && tel && (
+        <li>
+          <a href={tel} aria-label={t.call(formatPhone(phone))} className={`${linkClass} gap-2.5`}>
+            <Phone aria-hidden="true" className="size-4 shrink-0" />
+            {formatPhone(phone)}
+          </a>
+        </li>
+      )}
+      {email && (
+        <li>
+          <a href={`mailto:${email}`} aria-label={t.email(email)} className={`${linkClass} gap-2.5`}>
+            <Mail aria-hidden="true" className="size-4 shrink-0" />
+            <span className="min-w-0 break-all">{email}</span>
+          </a>
+        </li>
+      )}
+    </ul>
+  );
+}
+
 /** "© <year> …". The year is read in a cached function, so the footer still prerenders. */
-async function CopyrightLine() {
+async function CopyrightLine({ name }: { name: string }) {
   "use cache";
   cacheLife("days");
-  return HOME_TEXT.footer.rights(new Date().getFullYear());
+  return HOME_TEXT.footer.rights(new Date().getFullYear(), name);
 }
 
 /** A city skyline with trees on a green hill, bottom right. Decorative. */

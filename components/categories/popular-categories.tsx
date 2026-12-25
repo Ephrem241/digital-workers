@@ -46,6 +46,7 @@ export function PopularCategories({ categories }: { categories: readonly Categor
             >
               <CategoryCard
                 slug={c.slug}
+                iconKey={c.iconKey}
                 name={t.shortNames[c.slug] ?? c.name}
                 ariaLabel={t.shortNames[c.slug] ? c.name : undefined}
                 href={ROUTES.browseCategory(c.slug)}

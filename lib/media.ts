@@ -24,6 +24,13 @@ export const MEDIA_UPLOAD = {
   types: ["image/jpeg", "image/png", "image/webp"] as const,
 } as const;
 
+/** Logo, favicon and category icons: small, and public from the start (spec 0016). */
+export const IMAGE_UPLOAD = {
+  maxBytes: 1024 * 1024,
+  /** Longest side after resizing in the browser. */
+  maxSide: { logo: 640, logo_dark: 640, favicon: 96, category_icon: 256 },
+} as const;
+
 export type MediaConfig = {
   /** Public media origin, for example https://media.example.com (no trailing slash). */
   baseUrl: string | undefined;
@@ -39,6 +46,18 @@ export function isWorkerPhotoKey(workerId: string, key: unknown): key is string 
   if (typeof key !== "string") return false;
   const m = WORKER_PHOTO_KEY.exec(key);
   return m !== null && m[1] === workerId.toLowerCase();
+}
+
+/** Logo and favicon keys, as in the `platform_settings` checks. */
+export function isBrandKey(key: unknown): key is string {
+  return typeof key === "string" && /^brand\/[0-9a-f]{32}\.(webp|jpg|png)$/.test(key);
+}
+
+/** Is `key` an icon that belongs to this category? Same rule as `categories_icon_key_format`. */
+export function isCategoryIconKey(categoryId: string, key: unknown): key is string {
+  if (typeof key !== "string") return false;
+  const m = /^categories\/([0-9a-f-]{36})\/[0-9a-f]{32}\.(webp|jpg|png)$/.exec(key);
+  return m !== null && m[1] === categoryId.toLowerCase();
 }
 
 function trimBase(baseUrl: string | undefined): string | null {

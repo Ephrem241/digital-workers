@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
+import { AlertsBell } from "@/components/admin/alerts-bell";
 import { AdminDrawer, AdminSidebarNav, AdminUserMenu } from "@/components/admin/admin-frame";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { ShellSidebar } from "@/components/shell/shell-sidebar";
 import { isClerkConfigured } from "@/lib/clerk";
 import { ADMIN_TEXT } from "@/lib/constants";
 import { getAdminAccess } from "@/lib/services/admin";
+import { getMyAlerts } from "@/lib/services/admin-settings";
 
 export const metadata: Metadata = {
   title: { template: `%s · ${ADMIN_TEXT.label}`, default: ADMIN_TEXT.label },
@@ -39,9 +41,14 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         </Suspense>
       }
       account={
-        <Suspense fallback={<AdminUserMenu access={null} canSignOut={canSignOut} />}>
-          <UserMenu canSignOut={canSignOut} />
-        </Suspense>
+        <div className="flex items-center gap-2 sm:gap-3">
+          <Suspense fallback={null}>
+            <Bell />
+          </Suspense>
+          <Suspense fallback={<AdminUserMenu access={null} canSignOut={canSignOut} />}>
+            <UserMenu canSignOut={canSignOut} />
+          </Suspense>
+        </div>
       }
     >
       {children}
@@ -55,6 +62,12 @@ async function SidebarNav() {
 
 async function Drawer({ canSignOut }: { canSignOut: boolean }) {
   return <AdminDrawer access={await getAdminAccess()} canSignOut={canSignOut} />;
+}
+
+async function Bell() {
+  const access = await getAdminAccess();
+  if (!access || access.blocked) return null;
+  return <AlertsBell alerts={await getMyAlerts()} access={access} now={new Date()} />;
 }
 
 async function UserMenu({ canSignOut }: { canSignOut: boolean }) {

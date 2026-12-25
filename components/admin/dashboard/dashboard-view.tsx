@@ -208,7 +208,7 @@ function Sales({ sales }: { sales: NonNullable<AdminDashboard["sales"]> }) {
 
 function QuickActions({ access, className }: { access: Access; className?: string }) {
   const a = t.actions;
-  const actions: { label: string; icon: ReactNode; href?: string }[] = [
+  const actions: { label: string; icon: ReactNode; href: string }[] = [
     ...(can(access, "workers")
       ? [
           { label: a.addWorker, icon: <CirclePlus />, href: ROUTES.adminNewWorker },
@@ -223,7 +223,7 @@ function QuickActions({ access, className }: { access: Access; className?: strin
           { label: a.reports, icon: <ChartColumn />, href: ROUTES.adminReports },
         ]
       : []),
-    ...(can(access, "roles") ? [{ label: a.settings, icon: <Settings /> }] : []),
+    ...(can(access, "settings") ? [{ label: a.settings, icon: <Settings />, href: ROUTES.adminSettings }] : []),
   ];
   const look =
     "flex h-full min-h-20 flex-col items-center justify-center gap-1.5 rounded-control border px-2 py-3 text-center text-small font-medium [&_svg]:size-6";
@@ -232,24 +232,16 @@ function QuickActions({ access, className }: { access: Access; className?: strin
       <ul className="grid grid-cols-2 gap-3">
         {actions.map(({ label, icon, href }) => (
           <li key={label} className="last:odd:col-span-2">
-            {href ? (
-              <Link
-                href={href}
-                className={cn(
-                  look,
-                  "border-border bg-surface text-navy shadow-sm transition-[border-color,box-shadow] hover:border-green hover:shadow-md [&_svg]:text-green",
-                )}
-              >
-                <span aria-hidden="true" className="contents">{icon}</span>
-                {label}
-              </Link>
-            ) : (
-              <span className={cn(look, "border-dashed border-border bg-surface-muted text-text [&_svg]:text-muted")}>
-                <span aria-hidden="true" className="contents">{icon}</span>
-                {label}
-                <span className="text-caption">{ADMIN_TEXT.nav.comingSoon}</span>
-              </span>
-            )}
+            <Link
+              href={href}
+              className={cn(
+                look,
+                "border-border bg-surface text-navy shadow-sm transition-[border-color,box-shadow] hover:border-green hover:shadow-md [&_svg]:text-green",
+              )}
+            >
+              <span aria-hidden="true" className="contents">{icon}</span>
+              {label}
+            </Link>
           </li>
         ))}
       </ul>

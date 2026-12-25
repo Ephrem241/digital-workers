@@ -92,6 +92,9 @@ export type AdminWorkerDetail = {
   specialization: string | null;
   categorySlug: string;
   categoryName: string;
+  /** For admins only: the public site does not use subcategories yet. */
+  subcategoryId: string | null;
+  subcategoryName: string | null;
   location: string;
   /** Sub-city or area. Admin only. */
   area: string | null;
@@ -125,6 +128,8 @@ export type AdminCategory = {
   name: string;
   sortOrder: number;
   isActive: boolean;
+  /** Only where the worker form needs them. */
+  subcategories?: readonly { id: string; name: string; isActive: boolean }[];
 };
 
 /** What an admin form action returns. Messages are already user-facing text. */
@@ -223,6 +228,7 @@ export type WorkerField =
   | "profession"
   | "specialization"
   | "categorySlug"
+  | "subcategoryId"
   | "location"
   | "yearsExperience"
   | "bio"
@@ -261,6 +267,8 @@ export type WorkerInput = {
   profession: string;
   specialization: string;
   categorySlug: string;
+  /** null for none. The database checks it belongs to the category (DW028). */
+  subcategoryId: string | null;
   location: string;
   locationSlug: string;
   yearsExperience: number;
@@ -287,6 +295,7 @@ export type WorkerFormValues = Record<
   | "profession"
   | "specialization"
   | "categorySlug"
+  | "subcategoryId"
   | "location"
   | "yearsExperience"
   | "bio"
@@ -322,6 +331,7 @@ export function readWorkerForm(form: FieldSource): WorkerFormValues {
     profession: str(form.get("profession")),
     specialization: str(form.get("specialization")),
     categorySlug: str(form.get("categorySlug")),
+    subcategoryId: str(form.get("subcategoryId")),
     location: str(form.get("location")),
     yearsExperience: str(form.get("yearsExperience")),
     bio: str(form.get("bio")),
@@ -349,6 +359,7 @@ export function workerFormValues(worker: AdminWorkerDetail): WorkerFormValues {
     profession: worker.profession,
     specialization: worker.specialization ?? "",
     categorySlug: worker.categorySlug,
+    subcategoryId: worker.subcategoryId ?? "",
     location: worker.location,
     yearsExperience: String(worker.yearsExperience),
     bio: worker.bio,
@@ -399,6 +410,9 @@ export function validateWorkerForm(
   const categorySlug = values.categorySlug.trim();
   if (!categorySlug) errors.categorySlug = "required";
   else if (!categorySlugs.includes(categorySlug)) errors.categorySlug = "invalidChoice";
+
+  const subcategoryId = values.subcategoryId.trim().toLowerCase() || null;
+  if (subcategoryId && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(subcategoryId)) errors.subcategoryId = "invalidChoice";
 
   const location = cleanText(values.location);
   const locationSlug = slugify(location);
@@ -469,6 +483,7 @@ export function validateWorkerForm(
       profession,
       specialization,
       categorySlug,
+      subcategoryId,
       location,
       locationSlug,
       yearsExperience: years ?? 0,
@@ -584,6 +599,14 @@ export type AdminErrorKind =
   | "recordLocked"
   | "issueSettled"
   | "notCheckable"
+  | "staleVersion"
+  | "priceLimits"
+  | "alreadyAdmin"
+  | "ownAccess"
+  | "noSecondFactor"
+  | "providerRefused"
+  | "accountSuspended"
+  | "wrongSubcategory"
   | "tooManyRequests"
   | "invalid"
   | "generic";
@@ -631,6 +654,22 @@ export function adminErrorKind(code: string | undefined): AdminErrorKind {
       return "issueSettled";
     case "DW020":
       return "notCheckable";
+    case "DW021":
+      return "staleVersion";
+    case "DW022":
+      return "priceLimits";
+    case "DW023":
+      return "alreadyAdmin";
+    case "DW024":
+      return "ownAccess";
+    case "DW025":
+      return "noSecondFactor";
+    case "DW026":
+      return "providerRefused";
+    case "DW027":
+      return "accountSuspended";
+    case "DW028":
+      return "wrongSubcategory";
     case "PT429":
       return "tooManyRequests";
     case "23505":
@@ -718,6 +757,8 @@ export type AdminWorkerDetailRow = {
   specialization: string | null;
   category_slug: string;
   category_name: string;
+  subcategory_id?: string | null;
+  subcategory_name?: string | null;
   location: string;
   location_slug: string;
   area: string | null;
@@ -752,6 +793,8 @@ export function workerDetailFromRow(row: AdminWorkerDetailRow): AdminWorkerDetai
     specialization: row.specialization ?? null,
     categorySlug: row.category_slug,
     categoryName: row.category_name,
+    subcategoryId: row.subcategory_id ?? null,
+    subcategoryName: row.subcategory_name ?? null,
     location: row.location,
     area: row.area,
     neighborhood: row.neighborhood ?? null,

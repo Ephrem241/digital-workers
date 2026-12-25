@@ -4,6 +4,8 @@ export type VerificationStatus = "pending" | "verified" | "rejected" | "suspende
 export type Category = {
   slug: string;
   name: string;
+  /** R2 key of an icon an admin uploaded. Without one the built-in icon shows. */
+  iconKey?: string | null;
 };
 
 /**

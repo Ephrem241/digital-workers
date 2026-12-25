@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AccountLogout } from "@/components/account/account-logout";
-import { Logo } from "@/components/layout/logo";
+import { SiteLogo } from "@/components/layout/site-logo";
 import { SkylinePlaceholder } from "@/components/ui/skyline-placeholder";
 import { Swoosh } from "@/components/ui/swoosh";
 import { ACCOUNT_TEXT, ROUTES } from "@/lib/constants";
@@ -27,7 +27,7 @@ export function ShellSidebar({
       />
       <div className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-3 pt-8 pb-6">
         <div className="px-5 pb-10">
-          <Logo theme="dark" size="lg" href={ROUTES.home} />
+          <SiteLogo theme="dark" size="lg" href={ROUTES.home} />
         </div>
         <nav aria-label={label} className="flex flex-col">
           {nav}

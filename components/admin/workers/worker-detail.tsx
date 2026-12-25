@@ -119,6 +119,7 @@ export function WorkerDetail({
                   <span key="category" className="inline-flex items-center gap-2">
                     <CategoryIcon slug={w.categorySlug} className="size-4 shrink-0 text-green" />
                     {w.categoryName}
+                    {w.subcategoryName && ` / ${w.subcategoryName}`}
                   </span>,
                 ],
                 [t.profession, w.profession],

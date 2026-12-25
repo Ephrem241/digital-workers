@@ -5,18 +5,19 @@ import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
 
 /**
  * The admin sections this role may use. Hiding one is only tidiness: the
- * page and the database check the permission again. Settings
- * does not exist yet, so it is plain text, not a link (spec 0010).
+ * page and the database check the permission again. Settings is for every role,
+ * because each admin has their own notifications there (spec 0016).
  */
-export function adminNavItems(access: Pick<AdminAccess, "permissions">): ShellNavItem[] {
+export function adminNavItems(access: Pick<AdminAccess, "permissions" | "blocked">): ShellNavItem[] {
   const t = ADMIN_TEXT.nav;
+  if (access.blocked) return [];
   const items: (ShellNavItem | false)[] = [
     { href: ROUTES.admin, label: t.dashboard, icon: <LayoutGrid />, exact: true },
-    can(access, "workers") && { href: ROUTES.adminWorkers, also: ROUTES.adminCategories, label: t.workers, icon: <UsersRound /> },
+    can(access, "workers") && { href: ROUTES.adminWorkers, label: t.workers, icon: <UsersRound /> },
     can(access, "customers") && { href: ROUTES.adminCustomers, label: t.customers, icon: <UserRound /> },
     can(access, "finance") && { href: ROUTES.adminPayments, label: t.transactions, icon: <CreditCard /> },
     can(access, "finance") && { href: ROUTES.adminReports, label: t.reports, icon: <ChartColumn /> },
-    can(access, "roles") && { label: t.settings, note: t.comingSoon, icon: <Settings /> },
+    { href: ROUTES.adminSettings, label: t.settings, icon: <Settings /> },
     { href: ROUTES.adminAuditLog, label: t.auditLog, icon: <ScrollText /> },
   ];
   return items.filter((i) => i !== false);

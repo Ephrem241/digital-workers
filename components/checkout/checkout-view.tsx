@@ -54,6 +54,7 @@ export function CheckoutView({ checkout, methods }: { checkout: Checkout; method
     case "ready":
     case "payments-unavailable":
     case "account-disabled":
+    case "maintenance":
       return <Payable checkout={checkout} methods={methods} />;
     case "already-unlocked":
       return (
@@ -89,7 +90,13 @@ type PayableCheckout = Extract<Checkout, { priceSantim: number }>;
 
 function Payable({ checkout, methods }: { checkout: PayableCheckout; methods: readonly PaymentMethod[] }) {
   const { worker, priceSantim } = checkout;
-  const disabled = checkout.kind === "account-disabled";
+  // Why nobody, or this account, can pay now; null when it depends on the methods.
+  const stopped =
+    checkout.kind === "account-disabled"
+      ? { tone: "error" as const, title: t.disabledTitle, text: t.disabledText, reason: t.payDisabled }
+      : checkout.kind === "maintenance"
+        ? { tone: "info" as const, title: t.maintenanceTitle, text: t.maintenanceText, reason: t.payMaintenance }
+        : null;
   return (
     <div className="flex flex-col gap-6 lg:gap-7">
       <CheckoutHeading text={checkout.kind === "ready" ? t.intro : t.introUnavailable} />
@@ -99,9 +106,9 @@ function Payable({ checkout, methods }: { checkout: PayableCheckout; methods: re
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem] xl:grid-rows-[auto_1fr] 2xl:grid-cols-[minmax(0,1fr)_27rem]">
         <div className="flex min-w-0 flex-col gap-6">
           <CheckoutWorkerCard worker={worker} priceSantim={priceSantim} />
-          {disabled ? (
-            <FormAlert tone="error" title={t.disabledTitle}>
-              {t.disabledText}
+          {stopped ? (
+            <FormAlert tone={stopped.tone} title={stopped.title}>
+              {stopped.text}
             </FormAlert>
           ) : (
             <PaymentMethods methods={checkout.kind === "ready" ? methods : []} />
@@ -111,7 +118,7 @@ function Payable({ checkout, methods }: { checkout: PayableCheckout; methods: re
           <OrderSummary
             worker={worker}
             priceSantim={priceSantim}
-            reason={disabled ? t.payDisabled : t.payUnavailable}
+            reason={stopped?.reason ?? t.payUnavailable}
           />
         </div>
         <div className="flex min-w-0 flex-col gap-6">

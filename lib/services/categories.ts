@@ -37,12 +37,16 @@ async function categoriesCached(): Promise<Category[]> {
   if (!supabase) return [...INITIAL_CATEGORIES];
   const { data, error } = await supabase
     .from("categories")
-    .select("slug, name")
+    .select("slug, name, icon_key")
     .order("sort_order")
     .order("name");
   // Throw rather than return: an error must not be cached.
   if (error) throw new Error(`Categories read failed (${error.code ?? "unknown"})`);
-  return (data ?? []).map((c) => ({ slug: c.slug as string, name: c.name as string }));
+  return (data ?? []).map((c) => ({
+    slug: c.slug as string,
+    name: c.name as string,
+    iconKey: (c.icon_key as string | null) ?? null,
+  }));
 }
 
 /** All active categories, in display order. Throws if the database fails. */

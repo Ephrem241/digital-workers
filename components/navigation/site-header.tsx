@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { UserRound } from "lucide-react";
-import { Logo } from "@/components/layout/logo";
+import { MaintenanceBanner } from "@/components/layout/maintenance-banner";
+import { SiteLogo } from "@/components/layout/site-logo";
 import { ButtonLink } from "@/components/ui/button";
 import { NAV_TEXT, ROUTES } from "@/lib/constants";
 import { getSessionSummary } from "@/lib/services/auth";
@@ -28,7 +29,7 @@ export function SiteHeader({ currentHref = ROUTES.home }: SiteHeaderProps) {
           {NAV_TEXT.skipToContent}
         </a>
         <div className="relative mx-auto flex h-16 w-full max-w-content items-center justify-between gap-4 px-4 md:px-6 lg:h-18 lg:gap-6 lg:px-10">
-          <Logo href={ROUTES.home} />
+          <SiteLogo href={ROUTES.home} />
 
           {/* Categories for the Browse dropdown stream in; until then it is a plain link. */}
           <Suspense fallback={<NavLinks currentHref={currentHref} className="hidden lg:block" />}>
@@ -41,6 +42,7 @@ export function SiteHeader({ currentHref = ROUTES.home }: SiteHeaderProps) {
           </Suspense>
         </div>
       </header>
+      <MaintenanceBanner />
       <MobileTabBar currentHref={currentHref} />
     </>
   );

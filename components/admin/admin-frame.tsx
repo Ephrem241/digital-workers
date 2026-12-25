@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { AccountUserMenu } from "@/components/account/account-user-menu";
 import { UserMenuSkeleton } from "@/components/account/account-topbar";
-import { Logo } from "@/components/layout/logo";
+import { SiteLogo } from "@/components/layout/site-logo";
 import { ShellDrawer } from "@/components/shell/shell-drawer";
 import { ShellNav } from "@/components/shell/shell-nav";
 import { greetingName, shortName } from "@/lib/account";
@@ -24,6 +24,7 @@ export function AdminDrawer({ access, canSignOut }: Props & { canSignOut: boolea
   return (
     <div className="flex items-center gap-2 lg:hidden">
       <ShellDrawer
+        logo={<SiteLogo theme="dark" href={ROUTES.home} />}
         look="icon"
         label={t.label}
         menuLabel={t.menu}
@@ -31,7 +32,7 @@ export function AdminDrawer({ access, canSignOut }: Props & { canSignOut: boolea
         items={access ? adminNavItems(access) : []}
         canSignOut={canSignOut}
       />
-      <Logo href={ROUTES.home} />
+      <SiteLogo href={ROUTES.home} />
     </div>
   );
 }
