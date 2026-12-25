@@ -337,8 +337,10 @@ are used, and by whom.
 - Section 3: `pdfkit` and `write-excel-file` are the export packages.
 
 ## Result
-Built on 2026-12-25 on `feat/admin-reports`. Migration 0019 is not applied to
-the live database, and nothing is deployed.
+Built on 2026-12-25 on `feat/admin-reports`, merged and deployed the same day.
+Migration 0019 was then applied to the live database. There, all six reports run
+for a finance admin and a super admin, and are refused for an admin, a customer
+and a signed-out visitor.
 
 **Checked**
 - SQL: 1,386 of 1,386 checks pass on all migrations in PGlite (200 are new, in
@@ -361,8 +363,7 @@ about 0.5 s or less. Real Postgres was not measured.
 
 **Not checked**
 - The real pages and downloads while signed in as a Finance Admin or an Admin.
-  They need migration 0019 in a database with Clerk sign in. The database rules
-  behind them are tested.
+  The database rules behind them are tested.
 - Revenue from a real provider.
 
 **Differences from the plan**
