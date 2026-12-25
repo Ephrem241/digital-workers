@@ -372,20 +372,21 @@ redeploy `outbox-worker`, then deploy the website.
   (`payment_check`).
 
 ## Result
-Built on 2026-12-24 on `feat/admin-transactions-dashboard`. Not applied to the
-live database and not deployed.
+Built on 2026-12-24 on `feat/admin-transactions-dashboard`. Migrations 0017 and
+0018 were applied to the live database on 2026-12-25. The website and
+`outbox-worker` are not deployed yet.
 
 **Checked**
 - SQL: 1,186 of 1,186 checks pass on all migrations in PGlite (272 are new, in
-  `admin_transactions_0018.sql`). Not run on Supabase itself.
+  `admin_transactions_0018.sql`). The live functions, policies, triggers and
+  customer and admin permissions match the tested schema by fingerprint.
 - `npm test`: 246 of 246. Lint, type check and build pass.
 - Browser, with demo data: both main demo pages at 375, 768, 1024, 1280 and
   1440 px, the other states at 1280 px, by keyboard and with reduced motion. No
   sideways scrolling.
 
 **Not checked**
-- The real pages while signed in as a Finance Admin or an Admin. That needs
-  0018 on a database and the accounts.
+- The real pages while signed in as a Finance Admin or an Admin.
 - `payment-webhook` and `outbox-worker` were not type-checked or run (Deno is not
   installed). Their shared logic in `process.ts` is tested.
 - Anything against a real provider.
