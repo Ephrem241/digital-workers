@@ -114,6 +114,11 @@ database stores only each file's R2 object key.
 - Where the app lives (a `mobile/` folder in this repo or its own repo) is
   decided with `/architect` before the app is built.
 
+### Report files
+- `pdfkit` (PDF) and `write-excel-file` (Excel) build report exports, on the
+  server only. Reason: no browser or outside service, and Amharic prints with our own
+  fonts ([spec 0015](docs/specs/0015-admin-reports-analytics.md)).
+
 Use the existing project dependencies and conventions whenever possible. Do
 not introduce unnecessary dependencies.
 
@@ -386,6 +391,9 @@ Every check asks `has_admin_permission('workers' | 'customers' | 'finance' |
 admin role" and protects no data by itself. Reason: one place to change what
 a role may do, for the website and the mobile app.
 
+- Reports need `finance`, and show customers only as totals. Reason: a finance
+  admin may not read customer records
+  ([spec 0015](docs/specs/0015-admin-reports-analytics.md)).
 - Only published (`is_listed`) and `verified` workers are public. Reason:
   customers pay only for workers an admin has checked
   ([spec 0011](docs/specs/0011-admin-worker-management.md)).
@@ -476,6 +484,9 @@ yet" state on the checkout page, not a simulated success.
 - Revenue is the sum of `succeeded`, `live` payments, so a refunded payment
   drops out of every total. Reason: the dashboard shows money we kept
   ([spec 0010](docs/specs/0010-admin-dashboard-from-design.md)).
+- Purchases are counted from `contact_purchases`, never from payments. Reason:
+  a customer who paid twice bought one contact
+  ([spec 0015](docs/specs/0015-admin-reports-analytics.md)).
 - `payments`, `contact_purchases` and `refunds` are written only through
   database functions, and triggers refuse deletes, changed amounts and unknown
   status moves. Reason: no client or server key can rewrite a financial record
@@ -558,6 +569,13 @@ docs/
   new table that admins manage adds its trigger in the same migration.
   Reason: no client can skip the log, and a deleted person does not live on
   in it ([spec 0010](docs/specs/0010-admin-dashboard-from-design.md)).
+- Profile views are anonymous daily counts sent by the browser, and never
+  affect money or public ranking. Reason: anyone can send them
+  ([spec 0015](docs/specs/0015-admin-reports-analytics.md)).
+- Report files are built on request and logged, never stored; the page and the
+  files share `lib/admin-report-tables.ts`. Reason: a file always matches the
+  screen, and no financial file is left lying around
+  ([spec 0015](docs/specs/0015-admin-reports-analytics.md)).
 - Never use the Supabase service-role key in the app. Never give a server
   secret a `NEXT_PUBLIC_` prefix. R2 keys, the cache purge token and the
   Clerk webhook secret live

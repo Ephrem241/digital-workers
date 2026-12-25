@@ -63,6 +63,9 @@ export type ActivityEvent = {
   providerState: "enabled" | "disabled" | "removed" | null;
   /** How many payments were exported. */
   rows: number | null;
+  /** Which report was exported, and as what. */
+  report: string | null;
+  format: string | null;
   /** Copied from older records when the log was created, so without an actor. */
   backfilled: boolean;
 };
@@ -124,6 +127,8 @@ export function activityFromRow(row: ActivityRow): ActivityEvent | null {
     providerState:
       row.kind !== "payment_provider_changed" ? null : d.removed === true ? "removed" : d.enabled === true ? "enabled" : "disabled",
     rows: santim(d.rows),
+    report: text(d.report),
+    format: text(d.format),
     backfilled: d.backfilled === true,
   };
 }
@@ -177,12 +182,22 @@ export function describeActivity(
       return { title, subject: join([person, t.fromTo(role(e.oldRole) || ADMIN_TEXT.roles.customer, role(e.role))]), href: null };
     case "purchase":
     case "finance": {
-      // These two are about no single payment, so there is no worker to name.
+      // These three are about no single payment, so there is no worker to name.
       if (e.kind === "payments_exported") {
         return {
           title,
           subject: t.exportedRows(e.rows ?? 0),
           href: can(access, "finance") ? ROUTES.adminPayments : null,
+        };
+      }
+      if (e.kind === "report_exported") {
+        const r = ADMIN_TEXT.reports;
+        const name = (r.names as Record<string, string>)[e.report ?? ""] ?? e.report ?? "";
+        const format = (r.export.formats as Record<string, string>)[e.format ?? ""] ?? e.format ?? "";
+        return {
+          title,
+          subject: t.exportedReport(name, format),
+          href: can(access, "finance") ? ROUTES.adminReportHistory : null,
         };
       }
       if (e.kind === "payment_provider_changed") {

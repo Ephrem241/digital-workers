@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import type { FormEvent } from "react";
 import { Download } from "lucide-react";
+import { useDownload } from "@/components/admin/use-download";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/toast";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
 
 const t = ADMIN_TEXT.payments.exportCsv;
@@ -13,42 +13,11 @@ const t = ADMIN_TEXT.payments.exportCsv;
  * checks the permission and the limits. Without JavaScript it is a plain form.
  */
 export function ExportButton({ params, disabled }: { params: Readonly<Record<string, string>>; disabled: boolean }) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const toast = useToast();
+  const { pending, error, download } = useDownload(ROUTES.adminPaymentsExport, t);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const body = new URLSearchParams(params);
-    setPending(true);
-    setError(null);
-    try {
-      const response = await fetch(ROUTES.adminPaymentsExport, { method: "POST", body, redirect: "manual" });
-      // Signed out: the site redirects to the login page, which must not be saved as the file.
-      if (response.type === "opaqueredirect") {
-        setError(t.signedOut);
-        return;
-      }
-      const type = response.headers.get("content-type") ?? "";
-      if (!response.ok || !type.startsWith("text/csv")) {
-        // Our own refusals are one line of plain text.
-        const plain = !response.ok && type.startsWith("text/plain");
-        setError((plain && (await response.text())) || t.failed);
-        return;
-      }
-      const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1];
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = name ?? "transactions.csv";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      toast(t.done);
-    } catch {
-      setError(t.failed);
-    } finally {
-      setPending(false);
-    }
+    void download(params);
   }
 
   return (

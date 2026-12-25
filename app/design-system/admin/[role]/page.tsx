@@ -11,11 +11,17 @@ import { RangePicker } from "@/components/admin/dashboard/range-picker";
 import { PaymentDetail } from "@/components/admin/payments/payment-detail";
 import { PaymentFigures, PaymentFiguresSkeleton } from "@/components/admin/payments/payment-figures";
 import { PaymentsHeading, PaymentTable, PaymentTableSkeleton } from "@/components/admin/payments/payments-view";
+import { ExportMenu } from "@/components/admin/reports/export-menu";
+import { ReportBody } from "@/components/admin/reports/report-body";
+import { ReportFilters } from "@/components/admin/reports/report-filters";
+import { PaymentList, RecentReports, ReportHistory, WorkerList } from "@/components/admin/reports/report-lists";
+import { ControlsSkeleton, ReportsHeading, ReportSkeleton, ReportTabs } from "@/components/admin/reports/reports-frame";
 import { WorkerDetail } from "@/components/admin/workers/worker-detail";
 import { WorkerForm } from "@/components/admin/workers/worker-form";
 import { WorkerPreview } from "@/components/admin/workers/worker-preview";
 import { WorkerDetailSkeleton, WorkerFormHeading, WorkerFormSkeleton } from "@/components/admin/workers/worker-page-bits";
 import { WorkersHeading, WorkersSkeleton, WorkersView } from "@/components/admin/workers/workers-view";
+import { Card } from "@/components/ui/card";
 import { ShellNav } from "@/components/shell/shell-nav";
 import { ShellSidebar } from "@/components/shell/shell-sidebar";
 import { BackToPayments, BackToWorkers } from "@/components/admin/back-link";
@@ -23,6 +29,7 @@ import { workerFormValues } from "@/lib/admin";
 import { ADMIN_ROLES, can, type AdminAccess, type AdminPermission, type AdminRole } from "@/lib/admin-access";
 import { visibleAreas } from "@/lib/admin-activity";
 import { paymentFilterParams, readPaymentFilters } from "@/lib/admin-payments";
+import { exportParams, readReportFilters, reportFilterParams } from "@/lib/admin-reports";
 import { readWorkerFilters, workerCode } from "@/lib/admin-workers";
 import { ethiopianToday, readPeriod, type Period } from "@/lib/admin-dashboard";
 import { isClerkConfigured } from "@/lib/clerk";
@@ -40,6 +47,11 @@ import {
   demoPaymentAnalytics,
   demoPaymentDetail,
   demoPayments,
+  demoReport,
+  demoReportExports,
+  demoReportFilterOptions,
+  demoReportPayments,
+  demoReportWorkers,
 } from "@/lib/demo-data";
 
 export const metadata: Metadata = { title: "Admin dashboard (demo)", robots: { index: false, follow: false } };
@@ -51,7 +63,8 @@ export const metadata: Metadata = { title: "Admin dashboard (demo)", robots: { i
  * /workers-loading, /worker, /worker-verified, /worker-suspended, /worker-new and
  * /worker-edit. Worker form completion (spec 0012): /worker-preview. Transactions
  * (spec 0014): /payments, /payments-empty, /payments-loading, /payment,
- * /payment-review, /payment-pending and /payment-refunded. The permission lists below are for this preview
+ * /payment-review, /payment-pending and /payment-refunded. Reports (spec 0015):
+ * /reports with ?report=, /reports-empty, /reports-loading and /reports-history. The permission lists below are for this preview
  * only; the real ones come from Postgres.
  */
 const PREVIEW: Record<AdminRole, AdminPermission[]> = {
@@ -96,13 +109,16 @@ async function Preview({ params, searchParams }: Props) {
   // The current item is marked by path, so point it at this page.
   const workers = workersPreview(slug, path, sp);
   const payments = paymentsPreview(slug, path, sp, period, today, now, access);
+  const reports = reportsPreview(slug, path, sp, period, today, now);
   const currentHref = audit
     ? ROUTES.adminAuditLog
     : workers
       ? ROUTES.adminWorkers
       : payments
         ? ROUTES.adminPayments
-        : ROUTES.admin;
+        : reports
+          ? ROUTES.adminReports
+          : ROUTES.admin;
   const items = adminNavItems(access).map((i) => (i.href === currentHref ? { ...i, href: path } : i));
 
   const frame = (children: ReactNode) => (
@@ -122,6 +138,7 @@ async function Preview({ params, searchParams }: Props) {
   );
   if (workers) return frame(workers);
   if (payments) return frame(payments);
+  if (reports) return frame(reports);
 
   return frame(
     <>
@@ -202,6 +219,59 @@ function paymentsPreview(
     <>
       <BackToPayments />
       <PaymentDetail {...demoPaymentDetail(state, now)} access={access} />
+    </>
+  );
+}
+
+/** The report screens, or null for the other previews. Exporting needs a real admin. */
+function reportsPreview(
+  slug: string,
+  path: string,
+  sp: Record<string, string | string[] | undefined>,
+  period: Period,
+  today: string,
+  now: Date,
+): ReactNode {
+  if (!slug.startsWith("reports")) return null;
+  const empty = slug === "reports-empty";
+  const exports = empty ? [] : demoReportExports(now);
+  if (slug === "reports-history") {
+    return (
+      <>
+        <h1 className="text-h2">{ADMIN_TEXT.reports.history.title}</h1>
+        <ReportHistory result={{ items: exports, total: 46, page: 1, totalPages: 3 }} options={demoReportFilterOptions()} path={path} />
+      </>
+    );
+  }
+  const filters = readReportFilters(sp);
+  const place = { path, period, filters };
+  const page = <T,>(items: T[], total: number) => ({ items, total, page: filters.page, totalPages: Math.max(1, Math.ceil(total / 20)) });
+  return (
+    <>
+      <ReportsHeading
+        actions={
+          <>
+            <RangePicker period={period} today={today} path={path} keep={reportFilterParams({ ...filters, page: 1 })} />
+            <ExportMenu params={exportParams(period, filters)} />
+          </>
+        }
+      />
+      {slug === "reports-loading" ? (
+        <>
+          <ControlsSkeleton />
+          <ReportSkeleton />
+        </>
+      ) : (
+        <>
+          <ReportTabs {...place} />
+          <Card padding="md">
+            <ReportFilters {...place} options={demoReportFilterOptions()} />
+          </Card>
+          <ReportBody {...place} report={demoReport(filters.report, period, empty)} recent={<RecentReports exports={exports.slice(0, 3)} />} />
+          {filters.report === "workers" && <WorkerList {...place} result={page(empty ? [] : demoReportWorkers(), empty ? 0 : 64)} />}
+          {filters.report === "payments" && <PaymentList {...place} result={page(empty ? [] : demoReportPayments(now), empty ? 0 : 248)} />}
+        </>
+      )}
     </>
   );
 }
