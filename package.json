@@ -14,12 +14,15 @@
     "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.84.0",
     "next": "16.4.6",
+    "pdfkit": "0.21.0",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "write-excel-file": "4.1.23"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/pdfkit": "0.17.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

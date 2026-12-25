@@ -60,6 +60,20 @@ import {
   type PaymentHistory,
   type PaymentProvider,
 } from "@/lib/admin-payments";
+import {
+  filterOptionsFromJson,
+  paymentLinesFromRows,
+  reportExportFromRow,
+  reportFromJson,
+  workerLinesFromRows,
+  type PaymentLine,
+  type Report,
+  type ReportExport,
+  type ReportFilterOptions,
+  type ReportFilters,
+  type ReportFormat,
+  type WorkerLine,
+} from "@/lib/admin-reports";
 import { ROUTES } from "@/lib/constants";
 import { getSignedInUserId } from "@/lib/services/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -367,4 +381,104 @@ export async function exportAdminPayments(
   if (error) return { ok: false, reason: adminErrorKind(error.code) };
   const rows = exportCells(data);
   return rows ? { ok: true, rows } : { ok: false, reason: "generic" };
+}
+
+/* Reports and analytics (spec 0015). Every figure is computed in the database. */
+
+function reportArgs(period: Period, f: ReportFilters) {
+  return { p_from: period.from, p_to: period.to, p_category: f.category, p_location: f.location, p_provider: f.provider };
+}
+
+/** The figures of one report. null when they could not be loaded or are not usable. */
+export async function getAdminReport(period: Period, filters: ReportFilters): Promise<Report | null> {
+  const { supabase } = await requireAdmin(ROUTES.adminReports, "finance");
+  const { data, error } = await supabase.rpc("admin_report", {
+    ...reportArgs(period, filters),
+    p_report: filters.report,
+    p_bucket: period.view,
+  });
+  return error ? null : reportFromJson(filters.report, data);
+}
+
+/** Categories (hidden ones too), locations and providers to filter by. */
+export const getReportFilterOptions = cache(async function getReportFilterOptions(): Promise<ReportFilterOptions | null> {
+  const { supabase } = await requireAdmin(ROUTES.adminReports, "finance");
+  const { data, error } = await supabase.rpc("admin_report_filters");
+  return error ? null : filterOptionsFromJson(data);
+});
+
+/** A page of rows that were mapped together, so one bad row fails the page instead of vanishing. */
+function countedPage<T>(rows: unknown, page: number, map: (rows: unknown) => T[] | null, size: number): Page<T> | null {
+  const items = map(rows);
+  if (!items) return null;
+  const total = Number((rows as { total_count?: unknown }[])[0]?.total_count ?? 0) || 0;
+  return { items, total, page, totalPages: Math.max(1, Math.ceil(total / size)) };
+}
+
+/** One page of the workers with activity in the period. No contact details. */
+export async function listReportWorkers(period: Period, filters: ReportFilters): Promise<Page<WorkerLine> | null> {
+  const { supabase } = await requireAdmin(ROUTES.adminReports, "finance");
+  const { data, error } = await supabase.rpc("admin_report_workers", {
+    ...reportArgs(period, filters),
+    p_sort: filters.sort,
+    p_limit: ADMIN_PAGE_SIZE,
+    p_offset: pageOffset(filters.page, ADMIN_PAGE_SIZE),
+  });
+  return error ? null : countedPage(data, filters.page, workerLinesFromRows, ADMIN_PAGE_SIZE);
+}
+
+/** One page of the live payments started in the period. No customer names. */
+export async function listReportPayments(period: Period, filters: ReportFilters): Promise<Page<PaymentLine> | null> {
+  const { supabase } = await requireAdmin(ROUTES.adminReports, "finance");
+  const { data, error } = await supabase.rpc("admin_report_payments", {
+    ...reportArgs(period, filters),
+    p_status: filters.status,
+    p_limit: ADMIN_PAGE_SIZE,
+    p_offset: pageOffset(filters.page, ADMIN_PAGE_SIZE),
+  });
+  return error ? null : countedPage(data, filters.page, paymentLinesFromRows, ADMIN_PAGE_SIZE);
+}
+
+/** Earlier exports, newest first. */
+export async function listReportExports(page: number, size: number = ADMIN_PAGE_SIZE): Promise<Page<ReportExport> | null> {
+  const { supabase } = await requireAdmin(ROUTES.adminReportHistory, "finance");
+  const { data, error } = await supabase.rpc("admin_list_report_exports", { p_limit: size, p_offset: pageOffset(page, size) });
+  if (error) return null;
+  return toPage(data as { total_count: number | string }[] | null, page, reportExportFromRow, size);
+}
+
+/**
+ * A report with all its rows, for a file. For a Route Handler: it reports a
+ * missing session instead of redirecting. The database checks the permission,
+ * limits rows and exports per hour, and logs it.
+ */
+export async function exportAdminReport(
+  period: Period,
+  filters: ReportFilters,
+  format: ReportFormat,
+): Promise<
+  | { ok: true; report: Report; rows: { workers?: WorkerLine[]; payments?: PaymentLine[] }; options: ReportFilterOptions | null }
+  | { ok: false; reason: "signedOut" | AdminErrorKind }
+> {
+  const session = await readSession();
+  if (session.kind === "signed-out") return { ok: false, reason: "signedOut" };
+  if (session.kind === "not-admin" || !can(session.access, "finance")) return { ok: false, reason: "forbidden" };
+  const [{ data, error }, options] = await Promise.all([
+    session.supabase.rpc("admin_export_report", {
+      ...reportArgs(period, filters),
+      p_report: filters.report,
+      p_format: format,
+      p_bucket: period.view,
+      p_status: filters.status,
+      p_sort: filters.sort,
+    }),
+    getReportFilterOptions(),
+  ]);
+  if (error) return { ok: false, reason: adminErrorKind(error.code) };
+  const json = data as { report?: unknown; rows?: unknown } | null;
+  const report = reportFromJson(filters.report, json?.report);
+  const workers = filters.report === "workers" ? workerLinesFromRows(json?.rows) : undefined;
+  const payments = filters.report === "payments" ? paymentLinesFromRows(json?.rows) : undefined;
+  if (!report || workers === null || payments === null) return { ok: false, reason: "generic" };
+  return { ok: true, report, rows: { workers, payments }, options };
 }

@@ -18,6 +18,15 @@ import type {
 } from "./admin-payments.ts";
 import type { AdminCategory, AdminWorkerDetail, AdminWorkerListItem } from "./admin.ts";
 import type { AdminPermission } from "./admin-access.ts";
+import {
+  NO_REPORT_FILTERS,
+  type PaymentLine,
+  type Report,
+  type ReportExport,
+  type ReportFilterOptions,
+  type ReportType,
+  type WorkerLine,
+} from "./admin-reports.ts";
 import type { ActivityEvent } from "./admin-activity.ts";
 import { addDays, daysInPeriod, type AdminDashboard, type Figure, type Period } from "./admin-dashboard.ts";
 import type { WorkerCounts, WorkerHistoryEntry, WorkerLocation } from "./admin-workers.ts";
@@ -519,7 +528,7 @@ export function demoAdminActivity(now: Date): ActivityEvent[] {
   const base = {
     actor: null, worker: null, profile: null, paymentId: null, amountSantim: null, category: null, changed: [],
     oldStatus: null, status: null, oldPriceSantim: null, priceSantim: null, oldRole: null, role: null,
-    issue: null, revokedAccess: false, testMode: false, provider: null, providerState: null, rows: null, backfilled: false,
+    issue: null, revokedAccess: false, testMode: false, provider: null, providerState: null, rows: null, report: null, format: null, backfilled: false,
   };
   const events: (Partial<ActivityEvent> & Pick<ActivityEvent, "area" | "kind">)[] = [
     { area: "worker", kind: "worker_verified", worker, actor: admin, changed: ["status"], oldStatus: "pending", status: "verified" },
@@ -789,4 +798,151 @@ export function demoPaymentDetail(
             ],
     },
   };
+}
+
+/* Reports (spec 0015) -------------------------------------------------------- */
+
+/** [views, purchases, favourites] of each demo worker. */
+const DEMO_REPORT_COUNTS = [
+  [820, 96, 41],
+  [610, 71, 35],
+  [540, 44, 52],
+  [330, 30, 12],
+  [210, 3, 18],
+  [90, 0, 4],
+] as const;
+
+export function demoReportWorkers(): WorkerLine[] {
+  const rows = DEMO_ADMIN_WORKERS.map(([name, profession, slug, city, , , price], i): WorkerLine => {
+    const [views, purchases, favourites] = DEMO_REPORT_COUNTS[i];
+    return {
+      id: demoId(700 + i),
+      name,
+      profession,
+      photoKey: i === 0 ? "/images/demo/worker-selam-a.jpg" : null,
+      category: DEMO_ADMIN_CATEGORIES.find((c) => c.slug === slug)?.name ?? profession,
+      location: city,
+      views,
+      countedPurchases: purchases,
+      favourites,
+      purchases,
+      revenue: purchases * price * 100,
+    };
+  });
+  const deleted = { id: null, name: null, profession: "", photoKey: null, category: "", location: "" };
+  return [...rows, { ...deleted, views: 0, countedPurchases: 0, favourites: 0, purchases: 2, revenue: 10_000 }];
+}
+
+export function demoReportFilterOptions(): ReportFilterOptions {
+  return {
+    categories: DEMO_ADMIN_CATEGORIES.map((c) => ({ value: c.slug, label: c.name })),
+    locations: ["Addis Ababa", "Adama", "Hawassa", "Bahir Dar"].map((label) => ({
+      value: label.toLowerCase().replace(" ", "-"),
+      label,
+    })),
+    providers: DEMO_PROVIDERS.map((p) => ({ value: p.code, label: p.name })),
+  };
+}
+
+export function demoReportPayments(now: Date): PaymentLine[] {
+  return demoPayments(now).map((p) => ({
+    id: p.id,
+    createdAt: p.createdAt,
+    reference: p.reference,
+    workerName: p.worker?.name ?? null,
+    provider: p.providerName,
+    amountSantim: p.amountSantim,
+    status: p.status,
+  }));
+}
+
+export function demoReportExports(now: Date): ReportExport[] {
+  const period = { range: "30d", from: "2026-11-01", to: "2026-11-30", view: "day" } as const;
+  const rows = [
+    { report: "overview", format: "pdf" },
+    { report: "payments", format: "xlsx", provider: "demo-a", status: "succeeded" },
+    { report: "workers", format: "csv", category: "drivers", location: "addis-ababa" },
+    { report: "customers", format: "pdf" },
+  ] as const;
+  return rows.map(({ format, ...filters }, i) => ({
+    id: i + 1,
+    at: new Date(now.getTime() - (i * 31 + 2) * 3_600_000).toISOString(),
+    by: i === 3 ? null : "Demo Admin",
+    format,
+    period,
+    filters: { ...NO_REPORT_FILTERS, sort: "revenue", page: 1, ...filters },
+  }));
+}
+
+export function demoReport(report: ReportType, period: Period, empty: boolean): Report {
+  const { series: base, counts, providers } = demoPaymentAnalytics(period, empty);
+  const series = base.map((p, i) => ({
+    ...p,
+    purchases: p.successful,
+    purchaseValue: p.revenue,
+    customers: empty ? 0 : 6 + ((i * 5) % 9),
+    workers: empty ? 0 : (i * 2) % 5,
+  }));
+  const sum = (key: "revenue" | "purchases" | "customers" | "workers") => series.reduce((n, p) => n + p[key], 0);
+  const pair = (current: number, factor: number) => ({ current, previous: Math.round(current / factor) });
+  const [revenue, purchases] = [sum("revenue"), sum("purchases")];
+  const figures: Report["figures"] = {
+    revenue: pair(revenue, 1.2),
+    purchases: pair(purchases, 1.2),
+    purchaseValue: pair(revenue, 1.16),
+    customers: pair(sum("customers"), 1.15),
+    workers: pair(sum("workers"), 1.08),
+    conversion: { purchases, views: purchases * 9, previousPurchases: 0, previousViews: 0 },
+    viewsSince: empty ? null : period.from,
+  };
+  const workers = empty ? [] : demoReportWorkers();
+  const top = (by: "revenue" | "purchases" | "views" | "favourites") =>
+    workers.filter((w) => w.id && w[by] > 0).sort((a, b) => b[by] - a[by]).slice(0, 5);
+  const measured = (share: number) => {
+    const n = empty ? 0 : Math.round(purchases * share);
+    return { purchases: n, countedPurchases: n, views: n * 9, revenue: n * 5000 };
+  };
+  const categories = DEMO_ADMIN_CATEGORIES.map((c, i) => {
+    const line = measured([0.3, 0.22, 0.18, 0.12, 0.1, 0.08][i] ?? 0);
+    return { slug: c.slug, name: c.name, active: i !== 6, previousRevenue: Math.round(line.revenue / (0.8 + i * 0.1)), ...line };
+  });
+  const providerLines = providers.map((p, i) => ({
+    code: p.code,
+    name: p.name,
+    payments: p.successful + 6 + i,
+    successful: p.successful,
+    failed: 4,
+    cancelled: 2,
+    pending: i,
+    revenue: p.revenue,
+  }));
+  switch (report) {
+    case "overview":
+      return { report, figures, series, categories, providers: providerLines, topRevenue: top("revenue") };
+    case "revenue":
+      return { report, figures, series };
+    case "workers":
+      return {
+        report,
+        figures,
+        categories,
+        locations: demoReportFilterOptions().locations.map((l, i) => ({ slug: l.value, name: l.label, ...measured([0.5, 0.2, 0.2, 0.1][i]) })),
+        topPurchased: top("purchases"),
+        topViewed: top("views"),
+        topFavourited: top("favourites"),
+      };
+    case "customers":
+      return {
+        report,
+        figures,
+        series,
+        customers: empty
+          ? { active: pair(0, 1), buyers: pair(0, 1), returning: pair(0, 1), retained: 0, purchases: 0, frequency: [0, 0, 0, 0, 0] }
+          : { active: pair(312, 1.2), buyers: pair(140, 1.1), returning: pair(58, 1.3), retained: 44, purchases: 263, frequency: [82, 31, 14, 8, 5] },
+      };
+    case "categories":
+      return { report, figures, categories };
+    case "payments":
+      return { report, figures, series, providers: providerLines, counts };
+  }
 }

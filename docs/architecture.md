@@ -78,3 +78,4 @@ beyond what Vercel and Supabase provide.
 | 2026-12-15 | Clerk replaces Supabase Auth; Cloudflare R2 and image resizing replace Supabase Storage; outbox and cron added | Spec 0004 | See the table above |
 | 2026-12-17 | Audit log table (`private.audit_events`) and live dashboard figures in Postgres; charts are our own SVG | [Spec 0010](specs/0010-admin-dashboard-from-design.md) | None. No new service or package |
 | 2026-12-19 | Private R2 bucket for original photos, `media-view-url` function, and a publish job in the outbox | [Spec 0011](specs/0011-admin-worker-management.md) | See the table above. No new package |
+| 2026-12-25 | Daily profile view counts and report figures in Postgres; PDF and Excel files built on the server with `pdfkit` and `write-excel-file` | [Spec 0015](specs/0015-admin-reports-analytics.md) | None. No new service, two packages. One small write per profile opened |

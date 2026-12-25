@@ -220,7 +220,7 @@ function QuickActions({ access, className }: { access: Access; className?: strin
     ...(can(access, "finance")
       ? [
           { label: a.viewTransactions, icon: <CreditCard />, href: ROUTES.adminPayments },
-          { label: a.reports, icon: <ChartColumn /> },
+          { label: a.reports, icon: <ChartColumn />, href: ROUTES.adminReports },
         ]
       : []),
     ...(can(access, "roles") ? [{ label: a.settings, icon: <Settings /> }] : []),

@@ -10,6 +10,7 @@ import { Container } from "@/components/ui/container";
 import { DemoNote } from "@/components/ui/demo-note";
 import { ContactUnlockPanel } from "@/components/workers/contact-unlock-panel";
 import { SaveWorkerButton } from "@/components/account/save-worker-button";
+import { CountView } from "@/components/workers/count-view";
 import { ShareProfile } from "@/components/workers/share-profile";
 import { WorkerCard } from "@/components/workers/worker-card";
 import {
@@ -66,7 +67,7 @@ async function WorkerProfileContent({ id }: { id: string }) {
     <div className="flex flex-col gap-8 lg:gap-10">
       <div className="flex flex-col gap-4">
         <Breadcrumb name={worker.displayName} />
-        {worker.isDemo && <DemoNote />}
+        {worker.isDemo ? <DemoNote /> : <CountView workerId={worker.id} />}
       </div>
 
       {/* Phones and tablets: header, contact and share, then About. Desktop: a sticky sidebar. */}

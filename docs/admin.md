@@ -24,6 +24,9 @@ signed-out visitors cannot use them. To give someone an admin role, see
 | `/admin/payments` | Figures, trends and providers for a period, and every transaction with search, filters, sorting, paging and a details panel | `admin_payment_analytics`, `admin_list_payments`, `admin_list_payment_providers` |
 | `/admin/payments/[id]` | One payment: references, customer, worker, contact purchase, history, provider events; settle, check and refund forms | `admin_get_payment`, `admin_payment_history`, `admin_resolve_payment_issue`, `admin_request_payment_check`, `admin_record_refund` |
 | `/admin/payments/export` | POST only: the filtered transactions as a CSV file | `admin_export_payments` |
+| `/admin/reports` | Six reports (overview, revenue, workers, customers, categories, payments) for a period, with filters | `admin_report`, `admin_report_filters`, `admin_report_workers`, `admin_report_payments`, `admin_list_report_exports` |
+| `/admin/reports/history` | Every exported report, each can be built again | `admin_list_report_exports` |
+| `/admin/reports/export` | POST only: the report as PDF, Excel or CSV | `admin_export_report` |
 
 ## Who can get in
 
@@ -133,7 +136,31 @@ left out on purpose, because each worker is checked by hand.
 - The range and step are in the URL (`range`, `from`, `to`, `view`). At most
   400 points; the database refuses more.
 - Nothing is cached: the figures depend on the role.
-- Reports and Settings are "Coming soon" and are not links.
+- Settings is "Coming soon" and is not a link.
+
+## Reports (migration 0019)
+
+Only the `finance` permission opens them. Figures about customers are totals:
+no report or file holds a customer's name, email or phone number, and workers
+appear by display name only.
+
+- **Revenue** has the same definition as on the dashboard.
+- **Purchases** come from `contact_purchases`, never from payments, so a
+  customer who paid twice counts once. The average uses the price of each
+  purchase.
+- **Conversion** is purchases out of profile views, counted from the first day
+  views were recorded. With a payment provider chosen there is none, because a
+  view has no provider.
+- **Profile views** are counts per worker and day, with nothing about the
+  visitor. See `docs/public-data.md`.
+- Every figure is compared with the period just before, of the same length.
+- Registrations and new workers do not follow every filter; the page says so.
+
+**Exports** use the period and filters of the page, and the same tables, so a
+file always matches the screen. The database checks the permission, refuses too
+many rows or too many exports, and writes one `report_exported` event. Files are
+not kept: a download from the history builds the report again with current data,
+so a later refund can change its figures.
 
 ## Audit log
 
@@ -149,7 +176,8 @@ To look at the dashboard without an admin account, open
 `/finance_admin`, `/empty`, `/audit-log`, `/workers`, `/workers-empty`,
 `/worker`, `/worker-new`, `/worker-edit`, `/payments`, `/payments-empty`,
 `/payments-loading`, `/payment`, `/payment-review`, `/payment-pending`,
-`/payment-refunded`). Its figures are invented.
+`/payment-refunded`, `/reports` with `?report=`, `/reports-empty`,
+`/reports-loading`, `/reports-history`). Its figures are invented.
 
 ## Customer accounts (migration 0006)
 
@@ -244,6 +272,10 @@ follows once the outbox has copied it.
 | `lib/admin-payments.ts` | Pure logic for payments: filters, URLs, row mappers, rates, export columns, forms. Tested in `lib/admin-payments.test.ts`. |
 | `lib/csv.ts`, `lib/same-origin.ts` | Safe CSV building; the origin check of the export route. Both tested. |
 | `components/admin/payments/` | Transactions page and payment page. |
+| `lib/admin-reports.ts` | Pure logic for reports: filters, URLs, mappers, rates. Tested. |
+| `lib/admin-report-tables.ts`, `lib/exports/` | One set of tables for the page and the files; the CSV, Excel and PDF writers and their fonts. Tested. |
+| `components/admin/reports/` | Reports page, export menu and history. |
+| `supabase/migrations/0019_admin_reports.sql` | Report figures, lists, exports and profile views. |
 | `supabase/migrations/0018_admin_transactions.sql` | Figures, list, export, history, settling, provider events, payment checks, guard triggers. |
 | `supabase/migrations/0004_admin_dashboard.sql` | The RPCs and indexes. |
 | `supabase/migrations/0010_r2_media_outbox.sql` | `photo_key`, the outbox table, photo triggers, failed jobs list, cron job. |

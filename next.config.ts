@@ -17,6 +17,12 @@ const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
   },
+  // PDF reports (spec 0015): pdfkit reads its own data files, and the fonts are
+  // opened by path, so Next.js cannot find either on its own.
+  serverExternalPackages: ["pdfkit"],
+  outputFileTracingIncludes: {
+    "/admin/reports/export": ["./lib/exports/fonts/*.ttf"],
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
