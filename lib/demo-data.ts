@@ -28,6 +28,7 @@ import {
   type WorkerLine,
 } from "./admin-reports.ts";
 import type { ActivityEvent } from "./admin-activity.ts";
+import { auditEventFromRow, type AuditDetail, type AuditEvent, type AuditOverview, type AuditRow } from "./admin-audit.ts";
 import type {
   AdminPerson,
   AdminSettings,
@@ -538,6 +539,7 @@ export function demoAdminActivity(now: Date): ActivityEvent[] {
   const customer = { id: "demo-customer", name: "Demo Customer" };
   const admin = { name: "Demo Admin", role: "super_admin" };
   const base = {
+    result: "success" as const, action: null, code: null,
     actor: null, worker: null, profile: null, paymentId: null, amountSantim: null, category: null, changed: [],
     oldStatus: null, status: null, oldPriceSantim: null, priceSantim: null, oldRole: null, role: null,
     issue: null, revokedAccess: false, testMode: false, provider: null, providerState: null, rows: null, report: null, format: null, backfilled: false,
@@ -565,6 +567,54 @@ export function demoAdminActivity(now: Date): ActivityEvent[] {
     id: i + 1,
     occurredAt: new Date(now.getTime() - minutes[i] * 60_000).toISOString(),
   }));
+}
+
+/* ------------------------------------------------------------------------- */
+/* Audit Logs previews, /design-system/admin/audit-log (spec 0017)          */
+/* ------------------------------------------------------------------------- */
+
+export const DEMO_AUDIT_OVERVIEW: AuditOverview = { total: 1284, activeAdmins: 6, succeeded: 942, notSucceeded: 17, securityAlerts: 4 };
+
+/** Written as database rows, so the preview goes through the same mapping. Addresses are from ranges kept for examples. */
+export function demoAuditEvents(now: Date): AuditEvent[] {
+  const none = {
+    result: "success", actor_id: "user_demo", actor_name: "Demo Admin", actor_role: "super_admin",
+    worker_id: null, worker_name: null, worker_profession: null, worker_photo_key: null,
+    profile_id: null, profile_name: null, payment_id: null, amount_santim: null, details: {},
+    ip: "203.0.113.24", ip_verified: true, user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/143.0.0.0",
+  };
+  const worker = { worker_id: "demo-1", worker_name: "Selam A. (demo)", worker_profession: "Houseworker" };
+  const finance = { actor_name: "Demo Finance Colleague", actor_role: "finance_admin", ip: "2001:db8:85a3::8a2e:370:7334" };
+  const system = { actor_id: null, actor_name: null, actor_role: null, ip: null, ip_verified: null, user_agent: null };
+  const rows: (Partial<AuditRow> & Pick<AuditRow, "area" | "kind">)[] = [
+    {
+      ...worker, area: "worker", kind: "worker_price_changed",
+      details: {
+        changed: ["name", "experience", "price"], old_price_santim: 5000, price_santim: 6000,
+        changes: { experience: { from: 4, to: 5 } },
+      },
+    },
+    { ...worker, ...finance, area: "finance", kind: "action_failed", result: "failed", payment_id: "demo-4", amount_santim: 5000, details: { action: "admin_record_refund", code: "DW005" } },
+    { ...finance, area: "security", kind: "access_denied", result: "denied", details: { action: "open_page", code: "workers" } },
+    { ...worker, area: "worker", kind: "worker_verified", details: { changed: ["status"], old_status: "pending", status: "verified" } },
+    { area: "role", kind: "role_changed", profile_id: "user_other", profile_name: "Demo Colleague", details: { old_role: "customer", role: "finance_admin" } },
+    { area: "security", kind: "admin_session_started", profile_id: "user_demo", profile_name: "Demo Admin", ip_verified: false },
+    { ...system, ...worker, area: "finance", kind: "payment_confirmed", payment_id: "demo-0", amount_santim: 5000 },
+    { ...worker, ...finance, area: "finance", kind: "refund_recorded", payment_id: "demo-4", amount_santim: 5000, details: { revoked_access: true } },
+    { area: "settings", kind: "maintenance_on", ip: null, user_agent: null },
+    { area: "category", kind: "category_updated", details: { category: "Gardeners", changed: ["order"], changes: { order: { from: 4, to: 2 } } } },
+    { area: "customer", kind: "customer_disabled", profile_id: "user_customer", profile_name: "Demo Customer" },
+    { area: "security", kind: "audit_exported", details: { rows: 1284 } },
+  ];
+  return rows
+    .map((r, i) => auditEventFromRow({ ...none, ...r, id: 1284 - i, occurred_at: new Date(now.getTime() - (i * i * 47 + 3) * 60_000).toISOString() }))
+    .filter((e) => e !== null);
+}
+
+export function demoAuditDetail(now: Date, failed: boolean): AuditDetail {
+  const events = demoAuditEvents(now);
+  const event = events[failed ? 1 : 0];
+  return { event, related: events.filter((e) => e !== event && e.worker).slice(0, 3) };
 }
 
 /* ------------------------------------------------------------------------- */

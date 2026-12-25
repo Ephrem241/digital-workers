@@ -15,7 +15,7 @@ import { getSupabaseConfig } from "./config";
  *
  * Returns null when Supabase is not configured.
  */
-export async function createClient() {
+export async function createClient(options?: { headers?: Record<string, string>; fetch?: typeof fetch }) {
   const config = getSupabaseConfig();
   if (!config) return null;
 
@@ -23,5 +23,6 @@ export async function createClient() {
 
   return createSupabaseClient(config.url, config.key, {
     accessToken: async () => (getToken ? await getToken() : null),
+    global: options,
   });
 }

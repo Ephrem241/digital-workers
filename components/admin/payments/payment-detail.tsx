@@ -1,11 +1,11 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { KeyRound, LockKeyhole } from "lucide-react";
 import { WorkerAvatar } from "@/components/account/worker-avatar";
+import { Field, Section } from "@/components/admin/detail-section";
 import { RefundForm } from "@/components/admin/refund-form";
 import { NeedsReviewBadge, PaymentBadge, TestModeBadge } from "@/components/admin/status-badges";
 import { Alert } from "@/components/ui/alert";
-import { Card } from "@/components/ui/card";
+import { Timeline } from "@/components/ui/timeline";
 import { can, type AdminAccess } from "@/lib/admin-access";
 import {
   canCheck,
@@ -23,26 +23,6 @@ import { SettleIssueForm } from "./settle-issue-form";
 
 const t = ADMIN_TEXT.payments;
 const HISTORY_MAX = 100;
-
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <Card className="flex min-w-0 flex-col gap-4" role="region" aria-labelledby={id}>
-      <h2 id={id} className="text-h4">
-        {title}
-      </h2>
-      {children}
-    </Card>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="text-small text-muted">{label}</dt>
-      <dd className="break-words text-text">{children}</dd>
-    </div>
-  );
-}
 
 const linkClass = "font-semibold break-words text-navy underline-offset-4 hover:underline";
 
@@ -228,18 +208,7 @@ function History({ payment, changes }: { payment: AdminPaymentDetail; changes: P
   ];
   return (
     <Section id="history-title" title={h.title}>
-      <ol className="flex flex-col">
-        {rows.map((r) => (
-          <li key={r.key} className="relative flex flex-col gap-0.5 border-l-2 border-border pb-5 pl-5 last:border-transparent last:pb-0">
-            <span aria-hidden="true" className="absolute top-1.5 -left-[7px] size-3 rounded-full bg-green ring-2 ring-surface" />
-            <span className="font-semibold text-navy">{r.title}</span>
-            {r.text && <span className="text-small break-words text-text">{r.text}</span>}
-            <time dateTime={r.at} className="text-small text-muted">
-              {formatDateTime(r.at)}
-            </time>
-          </li>
-        ))}
-      </ol>
+      <Timeline items={rows.map((r) => ({ ...r, time: formatDateTime(r.at) }))} />
       {changes === null && <p className="text-small text-error">{h.error}</p>}
       {changes && changes.length >= HISTORY_MAX && <p className="text-small text-muted">{h.more}</p>}
     </Section>

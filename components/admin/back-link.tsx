@@ -43,6 +43,10 @@ export function BackToPayments() {
   return <BackLink href={ROUTES.adminPayments} label={ADMIN_TEXT.payments.back} />;
 }
 
+export function BackToAuditLog() {
+  return <BackLink href={ROUTES.adminAuditLog} label={ADMIN_TEXT.auditLog.back} />;
+}
+
 export function BackToReports() {
   return <BackLink href={ROUTES.adminReports} label={ADMIN_TEXT.reports.history.back} />;
 }

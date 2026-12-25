@@ -25,8 +25,11 @@ from Clerk. What each role may do is in `docs/admin.md`.
 4. **Webhook.** Deploy the `clerk-webhook` Edge Function (no JWT check, see
    `supabase/config.toml`). In Clerk > Webhooks, add the endpoint
    `https://<project-ref>.supabase.co/functions/v1/clerk-webhook` for
-   `user.created`, `user.updated` and `user.deleted`, and set its signing
+   `user.created`, `user.updated`, `user.deleted`, `session.created`,
+   `session.removed`, `session.ended` and `session.revoked`, and set its signing
    secret as the Edge Function secret `CLERK_WEBHOOK_SIGNING_SECRET`.
+   The session events put admins' sign-ins in the audit log; customers' are
+   ignored. Add them only after migration 0021 and the new function are live.
 
 Supabase Auth's email templates, redirect URLs and SMTP settings are no
 longer used.

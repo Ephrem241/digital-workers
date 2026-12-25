@@ -138,7 +138,7 @@ insert into t_results (check_name, ok) values
   ('general: name needed', pg_temp.code(format('select public.admin_save_general('' '', ''x'', null, null, %s)', pg_temp.setting('general_version'))) = '23514'),
   ('general: bad email', pg_temp.code(format('select public.admin_save_general(''x'', ''x'', ''nope'', null, %s)', pg_temp.setting('general_version'))) = '23514'),
   ('general: bad phone', pg_temp.code(format('select public.admin_save_general(''x'', ''x'', null, ''0911'', %s)', pg_temp.setting('general_version'))) = '23514'),
-  ('general: logged by field name', pg_temp.last_event('settings_changed') -> 'details' = '{"changed":["name","description","support email","support phone"]}'),
+  ('general: logged by field name', pg_temp.last_event('settings_changed') -> 'details' -> 'changed' = '["name","description","support email","support phone"]'),
   ('general: no contact details in the log', position('911000000' in pg_temp.last_event('settings_changed')::text) = 0
      and position('example' in pg_temp.last_event('settings_changed')::text) = 0),
   ('general: who did it', pg_temp.last_event('settings_changed') ->> 'actor_id' = 'user_t20S');

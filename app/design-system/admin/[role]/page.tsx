@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
+import { ListError } from "@/components/account/list-states";
 import { AlertsBell } from "@/components/admin/alerts-bell";
 import { AdminDrawer, AdminSidebarNav, AdminUserMenu } from "@/components/admin/admin-frame";
 import { adminNavItems } from "@/components/admin/admin-nav";
 import { AdminShell } from "@/components/admin/admin-shell";
-import { AuditLog } from "@/components/admin/audit-log";
+import { AuditEventDetail } from "@/components/admin/audit/audit-event";
+import { AuditFigures, AuditFiguresSkeleton } from "@/components/admin/audit/audit-figures";
+import { AuditHeading, AuditTable, AuditTableSkeleton } from "@/components/admin/audit/audit-view";
 import { DashboardSkeleton, DashboardView } from "@/components/admin/dashboard/dashboard-view";
 import { RangePicker } from "@/components/admin/dashboard/range-picker";
 import { PaymentDetail } from "@/components/admin/payments/payment-detail";
@@ -35,10 +38,11 @@ import { WorkersHeading, WorkersSkeleton, WorkersView } from "@/components/admin
 import { Card } from "@/components/ui/card";
 import { ShellNav } from "@/components/shell/shell-nav";
 import { ShellSidebar } from "@/components/shell/shell-sidebar";
-import { BackToPayments, BackToWorkers } from "@/components/admin/back-link";
+import { BackToAuditLog, BackToPayments, BackToWorkers } from "@/components/admin/back-link";
 import { workerFormValues } from "@/lib/admin";
 import { ADMIN_ROLES, can, type AdminAccess, type AdminPermission, type AdminRole } from "@/lib/admin-access";
 import { visibleAreas } from "@/lib/admin-activity";
+import { readAuditFilters } from "@/lib/admin-audit";
 import { paymentFilterParams, readPaymentFilters } from "@/lib/admin-payments";
 import { exportParams, readReportFilters, reportFilterParams } from "@/lib/admin-reports";
 import { systemHealth, visibleAlertGroups, visibleTabs } from "@/lib/admin-settings";
@@ -73,6 +77,9 @@ import {
   demoProviderStatus,
   demoSignIns,
   demoSystemStatus,
+  DEMO_AUDIT_OVERVIEW,
+  demoAuditDetail,
+  demoAuditEvents,
 } from "@/lib/demo-data";
 
 export const metadata: Metadata = { title: "Admin dashboard (demo)", robots: { index: false, follow: false } };
@@ -80,7 +87,9 @@ export const metadata: Metadata = { title: "Admin dashboard (demo)", robots: { i
 /*
  * Development-only preview of the admin dashboard with invented figures
  * (spec 0010): /design-system/admin/super_admin, /admin, /finance_admin,
- * /empty and /audit-log. Worker Management (spec 0011): /workers, /workers-empty,
+ * and /empty. Audit Logs (spec 0017): /audit-log, /audit-log-finance,
+ * /audit-log-empty, /audit-log-loading, /audit-log-failed, /audit-event and
+ * /audit-event-failed. Worker Management (spec 0011): /workers, /workers-empty,
  * /workers-loading, /worker, /worker-verified, /worker-suspended, /worker-new and
  * /worker-edit. Worker form completion (spec 0012): /worker-preview. Transactions
  * (spec 0014): /payments, /payments-empty, /payments-loading, /payment,
@@ -121,9 +130,8 @@ async function Preview({ params, searchParams }: Props) {
   const now = new Date();
   const today = ethiopianToday(now);
   const period = readPeriod(sp, today);
-  const audit = slug === "audit-log";
   const empty = slug === "empty";
-  const t = audit ? ADMIN_TEXT.auditLog : ADMIN_TEXT.dashboard;
+  const t = ADMIN_TEXT.dashboard;
   const areas = visibleAreas(access);
   const activity = empty ? [] : demoAdminActivity(now)
         .filter((e) => areas.includes(e.area))
@@ -135,6 +143,7 @@ async function Preview({ params, searchParams }: Props) {
   const payments = paymentsPreview(slug, path, sp, period, today, now, access);
   const reports = reportsPreview(slug, path, sp, period, today, now);
   const settings = settingsPreview(slug, now, access);
+  const audit = auditPreview(slug, path, sp, today, now, access);
   const currentHref = settings
     ? ROUTES.adminSettings
     : audit
@@ -176,24 +185,19 @@ async function Preview({ params, searchParams }: Props) {
   if (payments) return frame(payments);
   if (reports) return frame(reports);
   if (settings) return frame(settings);
+  if (audit) return frame(audit);
 
   return frame(
     <>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className={audit ? "text-h2" : "text-h1"}>{t.title}</h1>
+          <h1 className="text-h1">{t.title}</h1>
           <p className="text-text">{t.text}</p>
         </div>
-        {!audit && <RangePicker period={period} today={today} path={path} />}
+        <RangePicker period={period} today={today} path={path} />
       </div>
       {slug === "loading" ? (
         <DashboardSkeleton />
-      ) : audit ? (
-        <AuditLog
-          result={{ items: activity, total: 47, page: 2, totalPages: 3 }}
-          filters={{ area: null, from: null, to: null }}
-          access={access}
-        />
       ) : (
         <DashboardView
           dashboard={demoAdminDashboard(period, access.permissions, empty, now)}
@@ -206,6 +210,71 @@ async function Preview({ params, searchParams }: Props) {
         />
       )}
     </>,
+  );
+}
+
+/** The Audit Logs screens, or null for the other previews. Exporting needs a real admin. */
+function auditPreview(
+  slug: string,
+  path: string,
+  sp: Record<string, string | string[] | undefined>,
+  today: string,
+  now: Date,
+  access: AdminAccess,
+): ReactNode {
+  if (slug === "audit-event" || slug === "audit-event-failed") {
+    return (
+      <>
+        <BackToAuditLog />
+        <AuditEventDetail detail={demoAuditDetail(now, slug === "audit-event-failed")} access={access} />
+      </>
+    );
+  }
+  if (!slug.startsWith("audit-log")) return null;
+  if (slug === "audit-log-loading") {
+    return (
+      <>
+        <AuditHeading />
+        <AuditFiguresSkeleton />
+        <AuditTableSkeleton />
+      </>
+    );
+  }
+  const filters = readAuditFilters(sp, today);
+  const failed = slug === "audit-log-failed";
+  const empty = slug === "audit-log-empty";
+  // As in the database: other roles get neither addresses nor events outside their areas.
+  const finance = slug === "audit-log-finance";
+  const seen: AdminAccess = finance ? { ...access, role: "finance_admin", permissions: PREVIEW.finance_admin } : access;
+  const areas = visibleAreas(seen);
+  const items = empty
+    ? []
+    : demoAuditEvents(now).filter((e) => areas.includes(e.area)).map((e) => (finance ? { ...e, request: null } : e));
+  const total = empty ? 0 : finance ? items.length : DEMO_AUDIT_OVERVIEW.total;
+  return (
+    <>
+      <AuditHeading />
+      {failed ? (
+        <ListError title={ADMIN_TEXT.auditLog.figures.error} text={ADMIN_TEXT.errors.loadText} />
+      ) : (
+        <AuditFigures
+          overview={
+            empty
+              ? { total: 0, activeAdmins: 0, succeeded: 0, notSucceeded: 0, securityAlerts: 0 }
+              : { ...DEMO_AUDIT_OVERVIEW, securityAlerts: finance ? null : DEMO_AUDIT_OVERVIEW.securityAlerts }
+          }
+          from={filters.from}
+          to={filters.to}
+        />
+      )}
+      <AuditTable
+        result={failed ? null : { items, total, page: 1, totalPages: Math.max(1, Math.ceil(total / 20)) }}
+        filters={filters}
+        access={seen}
+        path={path}
+      />
+      {failed && <ListError title={ADMIN_TEXT.errors.loadTitle} text={ADMIN_TEXT.errors.loadText} />}
+    </>
   );
 }
 

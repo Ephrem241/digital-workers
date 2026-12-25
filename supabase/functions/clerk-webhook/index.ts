@@ -1,5 +1,6 @@
 /**
- * Clerk webhook: keeps `profiles` (email, first name) in step with Clerk.
+ * Clerk webhook: keeps `profiles` (email, first name) in step with Clerk, and
+ * records admins' sign-ins and sign-outs in the audit log (spec 0017).
  * Deploy with verify_jwt = false; the Svix signature on the raw body is the
  * only check (default 5 minute timestamp tolerance blocks replays). The
  * database decides ordering and soft delete (`sync_clerk_user`, spec 0004).
@@ -8,6 +9,7 @@
  * 500 on a database error so Clerk retries.
  */
 import { Webhook } from "npm:svix@2.11.2";
+import { sessionArgsFromEvent } from "../_shared/clerk-session.ts";
 import { syncArgsFromEvent } from "../_shared/clerk-user.ts";
 import { json, serviceClient } from "../_shared/http.ts";
 
@@ -36,6 +38,17 @@ Deno.serve(async (req) => {
     event = JSON.parse(body);
   } catch {
     return json({ error: "invalid_body" }, 400);
+  }
+
+  // The message id is the same in every retry, so the database records it once.
+  const session = sessionArgsFromEvent(event, req.headers.get("svix-id") ?? "");
+  if (session) {
+    const { error } = await serviceClient().rpc("record_admin_session", session);
+    if (error) {
+      console.error("record_admin_session failed", error.code);
+      return json({ error: "database" }, 500);
+    }
+    return json({ ok: true });
   }
 
   const args = syncArgsFromEvent(event);
