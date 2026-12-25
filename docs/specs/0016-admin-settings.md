@@ -337,8 +337,8 @@ Then:
 
 ## Result
 Built on 2026-12-25 on `feat/admin-settings`. Migration 0020 is live since
-2026-12-25 (history version `20261225203854`). The site and the three Edge
-Functions are **not deployed yet**.
+2026-12-25 (history version `20261225203854`), and so are the site and the three
+Edge Functions.
 
 What differs from the plan:
 - Error codes: `DW021` changed since opened, `DW022` price limits, `DW023`
@@ -357,8 +357,7 @@ What differs from the plan:
 
 Checked: 312 database checks for this migration, 284 unit tests, lint, types,
 and the previews at 375, 768, 1024 and 1440 px. **Not checked:** signed in
-against a database with 0020, Clerk calls, real uploads, and the Edge Functions
-on Deno.
+against a database with 0020, Clerk calls, and real uploads.
 
 **Release order:** 0020 had to come before the site, because the build reads
 `categories.icon_key`. The build against the live database now passes.

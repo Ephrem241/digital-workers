@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
       } else {
         const key = job.payload?.key;
         const allowed = job.kind === "r2_delete_public" ? isPublicKey(key) : isPhotoKey(key);
-        if (!allowed) throw new Error("Invalid key in payload");
+        if (!key || !allowed) throw new Error("Invalid key in payload");
         if (!r2) throw new Error("R2 secrets are not set");
         switch (job.kind) {
           case "r2_delete_public":
