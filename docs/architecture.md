@@ -50,7 +50,8 @@ beyond what Vercel and Supabase provide.
 - **The audit log is a Postgres table** (`private.audit_events`, migration
   0014), written by triggers in the same transaction as the change. Cost: one
   small extra row per important change. Counts stop at 10,000 rows so the
-  Audit Logs page stays quick as it grows.
+  Audit Logs page stays quick as it grows. Admins' IP addresses are in their own
+  table, `private.audit_requests`, and a daily cron job deletes them after 90 days.
 - **Dashboard figures are computed live** by `admin_dashboard`, with indexes
   on `payments (succeeded_at)` and `contact_purchases (created_at)`. Summary
   tables can come later, if the page is measured to be slow.
@@ -81,3 +82,4 @@ beyond what Vercel and Supabase provide.
 | 2026-12-19 | Private R2 bucket for original photos, `media-view-url` function, and a publish job in the outbox | [Spec 0011](specs/0011-admin-worker-management.md) | See the table above. No new package |
 | 2026-12-25 | Daily profile view counts and report figures in Postgres; PDF and Excel files built on the server with `pdfkit` and `write-excel-file` | [Spec 0015](specs/0015-admin-reports-analytics.md) | None. No new service, two packages. One small write per profile opened |
 | 2026-12-25 | Platform settings in Postgres, brand images in the public bucket, and the `settings-status` Edge Function | [Spec 0016](specs/0016-admin-settings.md) | None. No new service, secret or package |
+| 2026-12-26 | Append-only audit log with refused actions, admin sign-ins and signed IP addresses | [Spec 0017](specs/0017-admin-audit-logs.md) | None. No new service or package, one secret. One extra request when an admin action is refused |

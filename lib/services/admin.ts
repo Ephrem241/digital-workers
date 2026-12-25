@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import {
   ADMIN_PAGE_SIZE,
   adminErrorKind,
@@ -17,10 +18,9 @@ import { pageOffset, toPage, type Page } from "@/lib/account";
 import { accessFromRow, can, type AdminAccess, type AdminAccessRow, type AdminPermission } from "@/lib/admin-access";
 import {
   activityFromRow,
-  AUDIT_PAGE_SIZE,
   type ActivityEvent,
   type ActivityRow,
-  type AuditFilters,
+  type AuditArea,
 } from "@/lib/admin-activity";
 import {
   customerDetailFromRow,
@@ -43,6 +43,7 @@ import {
   type WorkerHistoryRow,
   type WorkerLocation,
 } from "@/lib/admin-workers";
+import { failureArgs } from "@/lib/audit-actions";
 import { dashboardFromJson, type AdminDashboard, type Period } from "@/lib/admin-dashboard";
 import {
   exportCells,
@@ -76,7 +77,7 @@ import {
 } from "@/lib/admin-reports";
 import { ROUTES } from "@/lib/constants";
 import { getSignedInUserId } from "@/lib/services/auth";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 /*
  * Admin dashboard reads. Admin access is checked in three places:
@@ -90,7 +91,7 @@ import { createClient } from "@/lib/supabase/server";
  * numbers. Call it only inside a <Suspense> boundary (it reads cookies).
  */
 
-type Client = NonNullable<Awaited<ReturnType<typeof createClient>>>;
+type Client = NonNullable<Awaited<ReturnType<typeof createAdminClient>>>;
 
 type Session =
   | { kind: "signed-out" }
@@ -103,10 +104,10 @@ type Session =
  * get_my_admin_access), never from Clerk metadata. A blocked admin (turned off,
  * or without the required two-factor) is still "admin", with no permissions. Cached for one request only.
  */
-const readSession = cache(async function readSession(): Promise<Session> {
+export const readSession = cache(async function readSession(): Promise<Session> {
   const userId = await getSignedInUserId();
   if (!userId) return { kind: "signed-out" };
-  const supabase = await createClient();
+  const supabase = await createAdminClient(userId);
   if (!supabase) return { kind: "not-admin" };
   const { data, error } = await supabase.rpc("get_my_admin_access");
   const access = error ? null : accessFromRow((data as AdminAccessRow[] | null)?.[0]);
@@ -126,9 +127,27 @@ export async function requireAdmin(
   const session = await readSession();
   if (session.kind === "signed-out") redirect(ROUTES.loginThen(returnTo));
   if (session.kind === "not-admin") redirect(ROUTES.home);
-  if (session.access.blocked) redirect(ROUTES.adminNoAccess);
-  if (permission !== null && !can(session.access, permission)) redirect(ROUTES.adminNoAccess);
+  if (session.access.blocked) {
+    reportDenied(session.supabase, session.access.blocked);
+    redirect(ROUTES.adminNoAccess);
+  }
+  if (permission !== null && !can(session.access, permission)) {
+    reportDenied(session.supabase, permission);
+    redirect(ROUTES.adminNoAccess);
+  }
   return session;
+}
+
+/**
+ * Record in the audit log that this admin was turned away, after the response
+ * (spec 0017). `code` is the missing permission or why their access is
+ * blocked. The database records the same refusal once in 10 minutes.
+ */
+export function reportDenied(supabase: Client, code: string) {
+  after(async () => {
+    const { error } = await supabase.rpc("admin_record_failure", failureArgs("open_page", code));
+    if (error) console.error("audit: refusal not recorded", error.code);
+  });
 }
 
 /**
@@ -188,22 +207,18 @@ export async function getAdminDashboard(period: Period): Promise<AdminDashboard 
   return error ? null : dashboardFromJson(data);
 }
 
-/** One page of the audit log, newest first, limited by the database to the caller's areas. */
+/**
+ * The newest changes, for the dashboard and Settings, limited by the database
+ * to the caller's areas. The whole log is in admin-audit.ts.
+ */
 export async function listAdminActivity(
-  filters: AuditFilters,
-  page = 1,
-  pageSize: number = AUDIT_PAGE_SIZE,
-): Promise<Page<ActivityEvent> | null> {
-  const { supabase } = await requireAdmin(ROUTES.adminAuditLog, null);
-  const { data, error } = await supabase.rpc("admin_list_activity", {
-    p_area: filters.area,
-    p_from: filters.from,
-    p_to: filters.to,
-    p_limit: pageSize,
-    p_offset: pageOffset(page, pageSize),
-  });
+  limit: number,
+  area: AuditArea | null = null,
+): Promise<ActivityEvent[] | null> {
+  const { supabase } = await requireAdmin(ROUTES.admin, null);
+  const { data, error } = await supabase.rpc("admin_list_activity", { p_area: area, p_limit: limit });
   if (error) return null;
-  return toPage(data as ActivityRow[] | null, page, activityFromRow, pageSize);
+  return ((data ?? []) as ActivityRow[]).map(activityFromRow).filter((e) => e !== null);
 }
 
 /** One page of workers. Searching, filtering, sorting and paging run in the database. */
@@ -391,7 +406,11 @@ export async function exportAdminPayments(
 ): Promise<{ ok: true; rows: string[][] } | { ok: false; reason: "signedOut" | AdminErrorKind }> {
   const session = await readSession();
   if (session.kind === "signed-out") return { ok: false, reason: "signedOut" };
-  if (session.kind === "not-admin" || !can(session.access, "finance")) return { ok: false, reason: "forbidden" };
+  if (session.kind === "not-admin") return { ok: false, reason: "forbidden" };
+  if (!can(session.access, "finance")) {
+    reportDenied(session.supabase, session.access.blocked ?? "finance");
+    return { ok: false, reason: "forbidden" };
+  }
   const { data, error } = await session.supabase.rpc("admin_export_payments", paymentArgs(filters));
   if (error) return { ok: false, reason: adminErrorKind(error.code) };
   const rows = exportCells(data);
@@ -477,7 +496,11 @@ export async function exportAdminReport(
 > {
   const session = await readSession();
   if (session.kind === "signed-out") return { ok: false, reason: "signedOut" };
-  if (session.kind === "not-admin" || !can(session.access, "finance")) return { ok: false, reason: "forbidden" };
+  if (session.kind === "not-admin") return { ok: false, reason: "forbidden" };
+  if (!can(session.access, "finance")) {
+    reportDenied(session.supabase, session.access.blocked ?? "finance");
+    return { ok: false, reason: "forbidden" };
+  }
   const [{ data, error }, options] = await Promise.all([
     session.supabase.rpc("admin_export_report", {
       ...reportArgs(period, filters),

@@ -3,6 +3,7 @@ import { Ban, CircleCheck, CirclePause, CircleX, Clock, Eye, EyeOff, FileText, F
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import type { PublishState } from "@/lib/admin-workers";
 import { ADMIN_TEXT } from "@/lib/constants";
+import type { AuditResult } from "@/lib/admin-audit";
 import type { VerificationStatus } from "@/types";
 
 /* Status is always a text label with an icon, never colour alone. */
@@ -19,6 +20,22 @@ export function VerificationBadge({ status }: { status: VerificationStatus }) {
   return (
     <Badge tone={style.tone} icon={style.icon}>
       {ADMIN_TEXT.verification[status]}
+    </Badge>
+  );
+}
+
+const AUDIT_RESULT: Record<AuditResult, { tone: BadgeTone; icon: ReactNode }> = {
+  success: { tone: "success", icon: <CircleCheck /> },
+  failed: { tone: "error", icon: <CircleX /> },
+  denied: { tone: "warning", icon: <Ban /> },
+};
+
+/** How an audited action ended (spec 0017). */
+export function AuditResultBadge({ result }: { result: AuditResult }) {
+  const style = AUDIT_RESULT[result];
+  return (
+    <Badge tone={style.tone} icon={style.icon}>
+      {ADMIN_TEXT.auditLog.results[result]}
     </Badge>
   );
 }

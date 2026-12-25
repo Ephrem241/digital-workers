@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 const t = ADMIN_TEXT.payments.cards;
 const whole = (n: number) => n.toLocaleString("en-US");
 
-function StatCard({
+export function StatCard({
   label,
   value,
   icon,

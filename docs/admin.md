@@ -13,7 +13,8 @@ signed-out visitors cannot use them. To give someone an admin role, see
 | Route | Shows | Data source |
 |---|---|---|
 | `/admin` | Totals, charts, recent activity, workers, sales and transactions for a date range | `admin_dashboard`, `admin_list_activity`, `admin_list_failed_jobs` |
-| `/admin/audit-log` | Every recorded change, filter by area and date | `admin_list_activity` RPC |
+| `/admin/audit-log` | Every recorded action, with filters, figures and CSV export | `admin_list_audit_events`, `admin_audit_overview`, `admin_export_audit_events` RPCs |
+| `/admin/audit-log/[id]` | One event: who, from where, old and new values, related events | `admin_get_audit_event` RPC |
 | `/admin/no-access` | Shown when the role lacks a permission | none |
 | `/admin/workers` | All workers: counts, tabs, search, filters, sort, table or grid, paging, row and bulk actions | `admin_list_workers`, `admin_worker_counts`, `admin_worker_locations`, `admin_update_workers` |
 | `/admin/workers/new` | Create a worker, with photos and a first review | `saveWorker` → `admin_save_worker`, then the photo uploads |
@@ -211,11 +212,40 @@ same transaction, whoever makes the change. Rows hold ids, never names,
 emails or phone numbers, and cannot be edited or deleted. "System" means no
 signed-in person (provider, webhook, SQL). Older records copied in by the
 migration show "Not recorded". Counts stop at 10,000; use the dates to go
-further back.
+further back. The page shows the last 30 days unless you choose dates.
+
+Since migration 0021 ([spec 0017](specs/0017-admin-audit-logs.md)):
+
+- **Append-only.** Triggers refuse every update, delete and truncate, also for
+  the service role. Events are kept forever.
+- **Who sees what.** Each role sees its own areas. Only a Super Admin sees
+  sign-ins, security events and IP addresses, and only a Super Admin exports
+  (5,000 rows, 10 an hour; the export is logged, and has no IP addresses).
+- **Failures.** A refused change rolls back its own log row, so the website
+  reports it in a second request (`admin_record_failure`): an action name, an
+  error code and one id, never a message. This happens inside
+  `lib/supabase/admin.ts`, for the actions in `lib/audit-actions.ts`. A new
+  admin write must be added there and in `private.audit_action_area`; a test
+  compares the two.
+- **Old and new values** only for fields that say nothing about a person. For
+  names, phones, emails and free text the log says only that they changed.
+- **IP addresses** of admins are in `private.audit_requests` and deleted after
+  90 days by the `audit-requests-retention` cron job. Customers' addresses are
+  never stored. The website signs the address with `AUDIT_SIGNING_SECRET`. If
+  the secret is missing or different, no address is stored. "Not verified" means
+  the request reached the database without passing through the website.
+- **Not in the log:** wrong passwords (see them in Clerk), form mistakes, page
+  views, and refused calls made straight to the database API.
+
+To set the secret: create one random value of at least 32 characters, add it as
+`AUDIT_SIGNING_SECRET` in Vercel (server only), and in the Supabase SQL editor
+run `select vault.create_secret('<the value>', 'audit_signing_secret');`.
 
 To look at the dashboard without an admin account, open
 `/design-system/admin/super_admin` in development (also `/admin`,
-`/finance_admin`, `/empty`, `/audit-log`, `/workers`, `/workers-empty`,
+`/finance_admin`, `/empty`, `/audit-log`, `/audit-log-finance`,
+`/audit-log-empty`, `/audit-log-loading`, `/audit-log-failed`, `/audit-event`,
+`/audit-event-failed`, `/workers`, `/workers-empty`,
 `/worker`, `/worker-new`, `/worker-edit`, `/payments`, `/payments-empty`,
 `/payments-loading`, `/payment`, `/payment-review`, `/payment-pending`,
 `/payment-refunded`, `/reports` with `?report=`, `/reports-empty`,

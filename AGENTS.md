@@ -393,6 +393,9 @@ Every check asks `has_admin_permission('workers' | 'customers' | 'finance' |
 admin role" and protects no data by itself. Reason: one place to change what
 a role may do, for the website and the mobile app.
 
+- Sign-ins, security events, IP addresses and the audit export need `roles`;
+  every role sees the rest of its own areas. Reason: they are about the admins
+  themselves ([spec 0017](docs/specs/0017-admin-audit-logs.md)).
 - Reports need `finance`, and show customers only as totals. Reason: a finance
   admin may not read customer records
   ([spec 0015](docs/specs/0015-admin-reports-analytics.md)).
@@ -587,6 +590,15 @@ docs/
   new table that admins manage adds its trigger in the same migration.
   Reason: no client can skip the log, and a deleted person does not live on
   in it ([spec 0010](docs/specs/0010-admin-dashboard-from-design.md)).
+- `private.audit_events` is append-only for every role and kept forever; old and
+  new values only for fields that say nothing about a person. Admins' IP
+  addresses are in `private.audit_requests` for 90 days. Reason: proof must not
+  change, and personal data must not stay
+  ([spec 0017](docs/specs/0017-admin-audit-logs.md)).
+- Admin requests use `lib/supabase/admin.ts`, which records refused actions. A new
+  admin write is added to `lib/audit-actions.ts` and
+  `private.audit_action_area`. Reason: a refused change rolls back its own log
+  row ([spec 0017](docs/specs/0017-admin-audit-logs.md)).
 - Profile views are anonymous daily counts sent by the browser, and never
   affect money or public ranking. Reason: anyone can send them
   ([spec 0015](docs/specs/0015-admin-reports-analytics.md)).
@@ -597,8 +609,8 @@ docs/
 - Never use the Supabase service-role key in the app. Never give a server
   secret a `NEXT_PUBLIC_` prefix. R2 keys, the cache purge token and the
   Clerk webhook secret live
-  only in Edge Function secrets; `CLERK_SECRET_KEY` is a server only Vercel
-  variable.
+  only in Edge Function secrets; `CLERK_SECRET_KEY` and `AUDIT_SIGNING_SECRET`
+  (also in Supabase Vault) are server only Vercel variables.
 
 ### Scaling: start simple, grow one bottleneck at a time
 - Version 1 is one Next.js app on the host (for example Vercel) and one

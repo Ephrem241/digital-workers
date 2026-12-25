@@ -1,6 +1,6 @@
 /**
- * Pure helpers for Recent Activity and the Audit Logs page: filters and
- * mapping rows from `admin_list_activity`. No Supabase or Next.js imports, so
+ * Pure helpers for audit events, wherever they are shown: mapping rows and
+ * putting them in words. The Audit Logs page adds admin-audit.ts. No Supabase or Next.js imports, so
  * this file can be unit-tested directly.
  *
  * Events are written by database triggers (migration 0014). They hold ids;
@@ -9,15 +9,11 @@
  */
 
 import { can, type AdminAccess } from "./admin-access.ts";
-import { parseDay } from "./admin-dashboard.ts";
+import { AUDIT_ACTIONS, type AuditAction } from "./audit-actions.ts";
 import { ADMIN_TEXT, ROUTES } from "./constants.ts";
 import { formatEtb } from "./pricing.ts";
 
-export const AUDIT_PAGE_SIZE = 20;
-/** The database counts at most this many events for one filter. */
-export const AUDIT_MAX_TOTAL = 10_000;
-
-export const AUDIT_AREAS = ["worker", "category", "customer", "purchase", "finance", "role", "settings", "system"] as const;
+export const AUDIT_AREAS = ["worker", "category", "customer", "purchase", "finance", "role", "settings", "system", "security"] as const;
 export type AuditArea = (typeof AUDIT_AREAS)[number];
 
 /** Areas this admin can filter by. The database applies the same rule. */
@@ -31,6 +27,7 @@ export function visibleAreas(access: Pick<AdminAccess, "permissions">): AuditAre
     role: can(access, "roles"),
     settings: can(access, "settings"),
     system: can(access, "settings"),
+    security: can(access, "roles"),
   };
   return AUDIT_AREAS.filter((a) => seen[a]);
 }
@@ -40,6 +37,11 @@ export type ActivityEvent = {
   occurredAt: string;
   area: AuditArea;
   kind: string;
+  /** Changes are always "success"; a refusal is an event of its own (spec 0017). */
+  result: "success" | "failed" | "denied";
+  /** What was refused, and the error code or missing permission. */
+  action: AuditAction | null;
+  code: string | null;
   /** null when no signed-in user did it (the provider, the webhook, SQL). */
   actor: { name: string; role: string | null } | null;
   /** null when the event has no worker, or the worker was deleted. */
@@ -83,6 +85,8 @@ export type ActivityRow = {
   occurred_at: string;
   area: string;
   kind: string;
+  /** Only in the Audit Logs functions; the others return successes only. */
+  result?: string;
   actor_id: string | null;
   actor_name: string | null;
   actor_role: string | null;
@@ -111,6 +115,10 @@ export function activityFromRow(row: ActivityRow): ActivityEvent | null {
     occurredAt: row.occurred_at,
     area,
     kind: row.kind,
+    // An unknown result is not shown as a success.
+    result: row.result === undefined || row.result === "success" ? "success" : row.result === "denied" ? "denied" : "failed",
+    action: typeof d.action === "string" && Object.hasOwn(AUDIT_ACTIONS, d.action) ? (d.action as AuditAction) : null,
+    code: text(d.code),
     actor: row.actor_id ? { name: row.actor_name ?? "", role: row.actor_role } : null,
     worker:
       row.worker_id && row.worker_name
@@ -162,6 +170,11 @@ export function describeActivity(
   const person = e.profile ? e.profile.name || t.unnamed : t.deletedAccount;
   const amount = e.amountSantim === null ? null : formatEtb(e.amountSantim);
 
+  if (e.result !== "success") {
+    const target = e.worker?.name ?? (e.profile && person) ?? amount;
+    return { title, subject: join([e.action && t.actions[e.action], target]) || t.system, href: subjectHref(e, access) };
+  }
+
   switch (e.area) {
     case "worker": {
       const extra: (string | null)[] = [];
@@ -185,9 +198,12 @@ export function describeActivity(
         href: e.kind !== "category_deleted" && can(access, "workers") ? ROUTES.adminCategories : null,
       };
     case "customer":
+      if (e.kind === "customers_exported") {
+        return { title, subject: t.exportedCustomers(e.rows ?? 0), href: can(access, "customers") ? ROUTES.adminCustomers : null };
+      }
       return {
         title,
-        subject: person,
+        subject: join([person, e.changed.length > 0 && t.changed(e.changed.join(", "))]),
         href:
           e.profile && e.kind !== "customer_deleted" && can(access, "customers") ? ROUTES.adminCustomer(e.profile.id) : null,
       };
@@ -221,6 +237,9 @@ export function describeActivity(
         subject: (e.job && (ADMIN_TEXT.dashboard.failedJobs.kind as Record<string, string>)[e.job]) || e.job || t.system,
         href: can(access, "settings") ? ROUTES.adminSettingsTab("system") : null,
       };
+    case "security":
+      if (e.kind === "audit_exported") return { title, subject: t.exportedEvents(e.rows ?? 0), href: null };
+      return { title, subject: person, href: subjectHref(e, access) };
     case "purchase":
     case "finance": {
       // These three are about no single payment, so there is no worker to name.
@@ -270,31 +289,20 @@ export function describeActivity(
   }
 }
 
+/** The page of the record a refused action or a sign-in was about. */
+function subjectHref(e: ActivityEvent, access: Pick<AdminAccess, "permissions">): string | null {
+  if (e.paymentId && can(access, "finance")) return ROUTES.adminPayment(e.paymentId);
+  if (e.worker) return can(access, "workers") ? ROUTES.adminWorker(e.worker.id) : null;
+  if (!e.profile) return null;
+  // Sign-ins and role changes are about admins, the rest about customers.
+  const area = e.action ? AUDIT_ACTIONS[e.action].area : e.area;
+  if (area === "customer") return can(access, "customers") ? ROUTES.adminCustomer(e.profile.id) : null;
+  return can(access, "roles") ? ROUTES.adminSettingsTab("admins") : null;
+}
+
 /** Who did it: a name and role, "System", or "Not recorded" for older records. */
 export function activityActor(e: ActivityEvent): { name: string; role: string | null } {
   const t = ADMIN_TEXT.activity;
   if (e.actor) return { name: e.actor.name || t.unnamed, role: e.actor.role ? (ADMIN_TEXT.roles[e.actor.role] ?? e.actor.role) : null };
   return { name: e.backfilled ? t.notRecorded : t.system, role: null };
-}
-
-export type AuditFilters = { area: AuditArea | null; from: string | null; to: string | null };
-
-type RawParams = Record<string, string | string[] | undefined>;
-
-export function readAuditFilters(raw: RawParams): AuditFilters {
-  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-  let from = parseDay(one(raw.from));
-  let to = parseDay(one(raw.to));
-  if (from && to && from > to) [from, to] = [to, from];
-  return { area: AUDIT_AREAS.find((a) => a === one(raw.area)) ?? null, from, to };
-}
-
-export function auditHref(path: string, filters: AuditFilters, page = 1): string {
-  const q = new URLSearchParams();
-  if (filters.area) q.set("area", filters.area);
-  if (filters.from) q.set("from", filters.from);
-  if (filters.to) q.set("to", filters.to);
-  if (page > 1) q.set("page", String(page));
-  const s = q.toString();
-  return s ? `${path}?${s}` : path;
 }

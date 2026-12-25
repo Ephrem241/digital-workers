@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { accessFromRow, can } from "./admin-access.ts";
-import { activityActor, activityFromRow, auditHref, describeActivity, readAuditFilters, visibleAreas, type ActivityRow } from "./admin-activity.ts";
+import { activityActor, activityFromRow, describeActivity, visibleAreas, type ActivityRow } from "./admin-activity.ts";
 import {
   axisLabel,
   axisTicks,
@@ -201,14 +201,10 @@ test("activity rows", () => {
   assert.equal(activityFromRow({ ...row, area: "future" }), null);
 });
 
-test("audit filters and areas per role", () => {
+test("areas per role", () => {
   assert.deepEqual(visibleAreas({ permissions: ["finance"] }), ["purchase", "finance"]);
   assert.deepEqual(visibleAreas({ permissions: ["workers", "customers"] }), ["worker", "category", "customer", "purchase"]);
-  assert.equal(visibleAreas({ permissions: ["workers", "customers", "finance", "roles"] }).length, 6);
-  assert.deepEqual(readAuditFilters({ area: "worker", from: "2026-02-01", to: "2026-01-01" }), { area: "worker", from: "2026-01-01", to: "2026-02-01" });
-  assert.deepEqual(readAuditFilters({ area: "x", from: "x" }), { area: null, from: null, to: null });
-  assert.equal(auditHref("/a", { area: "role", from: null, to: "2026-01-01" }, 2), "/a?area=role&to=2026-01-01&page=2");
-  assert.equal(auditHref("/a", { area: null, from: null, to: null }), "/a");
+  assert.equal(visibleAreas({ permissions: ["workers", "customers", "finance", "roles"] }).length, 7);
 });
 
 test("activity in words, linked only where the role may go", () => {
