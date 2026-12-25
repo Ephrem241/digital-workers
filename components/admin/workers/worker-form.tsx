@@ -29,6 +29,7 @@ import { useToast } from "@/components/ui/toast";
 import {
   AVAILABILITIES,
   parseList,
+  santimToEtbInput,
   WORKER_LIMITS,
   type AdminCategory,
   type AdminFormState,
@@ -44,6 +45,8 @@ import {
   LOCATIONS,
   ROUTES,
 } from "@/lib/constants";
+import type { PriceRules } from "@/lib/admin-settings";
+import { formatEtb } from "@/lib/pricing";
 import { changeWorkerPhoto, saveWorker } from "@/lib/services/admin-actions";
 import { cn } from "@/lib/utils";
 import type { VerificationStatus } from "@/types";
@@ -63,6 +66,7 @@ const EMPTY: WorkerFormValues = {
   profession: "",
   specialization: "",
   categorySlug: "",
+  subcategoryId: "",
   location: "",
   yearsExperience: "0",
   bio: "",
@@ -87,6 +91,8 @@ const YEARS = Array.from({ length: L.yearsMax + 1 }, (_, n) => ({
   label: ADMIN_TEXT.workers.experience(n),
 }));
 
+type PriceLimits = Pick<PriceRules, "defaultSantim" | "minSantim" | "maxSantim">;
+
 /** The worker being edited. Not set on the Add page. */
 export type EditedWorker = {
   id: string;
@@ -102,7 +108,7 @@ export type EditedWorker = {
  * The Add page's form. The router keeps a page that was left, with its state,
  * so the form starts empty again once its worker was created.
  */
-export function AddWorkerForm({ categories }: { categories: readonly AdminCategory[] }) {
+export function AddWorkerForm({ categories, prices }: { categories: readonly AdminCategory[]; prices: PriceLimits | null }) {
   const [round, setRound] = useState(0);
   const created = useRef(false);
   useLayoutEffect(
@@ -117,6 +123,7 @@ export function AddWorkerForm({ categories }: { categories: readonly AdminCatego
     <WorkerForm
       key={round}
       categories={categories}
+      prices={prices}
       onCreated={() => {
         created.current = true;
       }}
@@ -133,15 +140,24 @@ export function AddWorkerForm({ categories }: { categories: readonly AdminCatego
  */
 export function WorkerForm({
   worker,
-  values = EMPTY,
+  values: given,
   categories,
+  prices = null,
   onCreated,
 }: {
   worker?: EditedWorker;
   values?: WorkerFormValues;
   categories: readonly AdminCategory[];
+  /** The price rules in Settings; null when they could not be read. The database applies them. */
+  prices?: PriceLimits | null;
   onCreated?: () => void;
 }) {
+  const limits = prices ?? { defaultSantim: null, minSantim: L.priceMinSantim, maxSantim: L.priceMaxSantim };
+  const values = given ?? {
+    ...EMPTY,
+    unlockPrice: limits.defaultSantim === null ? EMPTY.unlockPrice : santimToEtbInput(limits.defaultSantim),
+  };
+  const [category, setCategory] = useState(values.categorySlug);
   const router = useRouter();
   const toast = useToast();
   const [state, setState] = useState<AdminFormState>(initialAdminState);
@@ -282,6 +298,10 @@ export function WorkerForm({
   if (values.location && !cities.some((c) => c.value === values.location)) {
     cities.unshift({ value: values.location, label: values.location });
   }
+  // An inactive one stays as an option only for the worker who already has it.
+  const subcategories = (categories.find((c) => c.slug === category)?.subcategories ?? []).filter(
+    (s) => s.isActive || s.id === values.subcategoryId,
+  );
   const pendingLabel = step === "uploading" ? t.uploading : t.pending;
   const inAddis = LOCATIONS.find((l) => l.label === city)?.value === ADDIS_ABABA_SLUG;
   const subCities = ADDIS_SUB_CITIES.map((s) => ({ value: s as string, label: s as string }));
@@ -370,10 +390,28 @@ export function WorkerForm({
                   defaultValue={values.categorySlug}
                   options={categories.map((c) => ({
                     value: c.slug,
-                    label: c.isActive ? c.name : `${c.name} (${ADMIN_TEXT.categories.inactive})`,
+                    label: c.isActive ? c.name : `${c.name} (${ADMIN_TEXT.settings.categories.inactive})`,
                   }))}
+                  onChange={(event) => setCategory(event.target.value)}
                   error={err.categorySlug}
                 />
+                {subcategories.length > 0 && (
+                  <Select
+                    // Another category starts without a choice.
+                    key={category}
+                    id="subcategoryId"
+                    name="subcategoryId"
+                    label={t.subcategory}
+                    hint={t.privateHint}
+                    placeholder={t.subcategoryPlaceholder}
+                    defaultValue={category === values.categorySlug ? values.subcategoryId : ""}
+                    options={subcategories.map((s) => ({
+                      value: s.id,
+                      label: s.isActive ? s.name : `${s.name} (${ADMIN_TEXT.settings.categories.inactive})`,
+                    }))}
+                    error={err.subcategoryId}
+                  />
+                )}
                 <Select
                   id="yearsExperience"
                   name="yearsExperience"
@@ -509,7 +547,7 @@ export function WorkerForm({
                 label={t.unlockPrice}
                 requiredMark
                 required
-                hint={t.unlockPriceHint}
+                hint={t.unlockPriceHint(formatEtb(limits.minSantim), formatEtb(limits.maxSantim))}
                 inputMode="decimal"
                 autoComplete="off"
                 icon={<span className="text-small font-bold text-navy">ETB</span>}

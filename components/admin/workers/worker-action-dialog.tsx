@@ -119,7 +119,7 @@ export function WorkerActionDialog({
           label={t.price}
           requiredMark
           required
-          hint={ADMIN_TEXT.form.unlockPriceHint}
+          hint={ADMIN_TEXT.form.priceLimitsHint}
           inputMode="decimal"
           autoComplete="off"
           value={price}

@@ -31,7 +31,7 @@ const TODAY = "2026-12-17";
 test("access: only known admin roles, only known permissions", () => {
   const row = { role: "finance_admin", full_name: "F", permissions: ["finance", "everything"] };
   const access = accessFromRow(row);
-  assert.deepEqual(access, { role: "finance_admin", fullName: "F", permissions: ["finance"] });
+  assert.deepEqual(access, { role: "finance_admin", fullName: "F", permissions: ["finance"], blocked: null });
   assert.equal(can(access!, "finance"), true);
   assert.equal(can(access!, "workers"), false);
   assert.equal(accessFromRow({ ...row, role: "customer" }), null);
@@ -265,4 +265,22 @@ test("finance events without a worker never read as a deleted worker", () => {
   assert.ok(exported && changed);
   assert.equal(describeActivity(exported, finance).subject, "1,200 transactions");
   assert.equal(describeActivity(changed, finance).subject, "somepay – switched off – test mode");
+});
+
+test("activity: settings and system events link only for someone who may open Settings", () => {
+  const base: ActivityRow = {
+    id: 9, occurred_at: "2026-12-25T09:00:00Z", area: "settings", kind: "price_rules_changed", actor_id: "u", actor_name: "A",
+    actor_role: "super_admin", worker_id: null, worker_name: null, worker_profession: null, worker_photo_key: null,
+    profile_id: null, profile_name: null, payment_id: null, amount_santim: null,
+    details: { default: 5000, min: 2000, max: 50_000 }, total_count: 1,
+  };
+  const may = { permissions: ["settings"] } as const;
+  const rules = activityFromRow(base)!;
+  assert.deepEqual(rules.priceRules, { defaultSantim: 5000, minSantim: 2000, maxSantim: 50_000 });
+  assert.match(describeActivity(rules, may).subject, /ETB/);
+  assert.ok(describeActivity(rules, may).href?.startsWith("/admin/settings/"));
+  assert.equal(describeActivity(rules, { permissions: [] }).href, null);
+  const job = activityFromRow({ ...base, area: "system", kind: "job_failed", details: { job: "r2_delete_public" } })!;
+  assert.equal(describeActivity(job, may).subject, "Delete a public image");
+  assert.equal(describeActivity(job, may).href, "/admin/settings/system");
 });

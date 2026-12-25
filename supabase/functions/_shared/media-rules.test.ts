@@ -4,22 +4,25 @@ import {
   allowedOrigin,
   chunk,
   isPhotoKey,
+  isPublicKey,
+  MAX_IMAGE_BYTES,
   MAX_VIEW_IDS,
   MAX_UPLOAD_BYTES,
   newPhotoKey,
+  newUploadKey,
   purgeUrls,
   readUploadRequest,
   readViewRequest,
   safeEqual,
 } from "./media-rules.ts";
-import { mediaPurgeUrls } from "../../../lib/media.ts";
+import { isBrandKey, isCategoryIconKey, mediaPurgeUrls } from "../../../lib/media.ts";
 
 const WORKER = "3f2b8c1e-9a4d-4c7e-8b1a-2d3e4f5a6b7c";
 
 test("upload requests: only uuids, allowed types and sizes up to 5 MB", () => {
   assert.deepEqual(readUploadRequest({ workerId: WORKER.toUpperCase(), contentType: "image/webp", size: 1000 }), {
     ok: true,
-    value: { workerId: WORKER, contentType: "image/webp", size: 1000 },
+    value: { purpose: "worker-photo", workerId: WORKER, contentType: "image/webp", size: 1000 },
   });
   assert.equal(readUploadRequest(null).ok, false);
   assert.deepEqual(readUploadRequest({ workerId: "x", contentType: "image/webp", size: 1 }), { ok: false, status: 400, error: "bad_worker" });
@@ -34,6 +37,36 @@ test("new keys follow the database rule", () => {
   assert.equal(isPhotoKey(key), true);
   assert.throws(() => newPhotoKey(WORKER, "image/gif", "0e1d2c3b-4a59-4687-9586-a4b3c2d1e0f9"));
   assert.throws(() => newPhotoKey("../x", "image/png", "0e1d2c3b-4a59-4687-9586-a4b3c2d1e0f9"));
+});
+
+test("brand images and category icons: their own checks, limit and keys", () => {
+  const UID = "0e1d2c3b-4a59-4687-9586-a4b3c2d1e0f9";
+  assert.deepEqual(readUploadRequest({ purpose: "brand", contentType: "image/png", size: 10 }), {
+    ok: true,
+    value: { purpose: "brand", contentType: "image/png", size: 10 },
+  });
+  assert.equal(readUploadRequest({ purpose: "brand", contentType: "image/png", size: MAX_IMAGE_BYTES + 1 }).ok, false);
+  // SVG can hold scripts.
+  assert.equal(readUploadRequest({ purpose: "brand", contentType: "image/svg+xml", size: 10 }).ok, false);
+  assert.deepEqual(readUploadRequest({ purpose: "category-icon", contentType: "image/png", size: 10 }), {
+    ok: false, status: 400, error: "bad_category",
+  });
+  assert.deepEqual(readUploadRequest({ purpose: "backup", workerId: WORKER, contentType: "image/png", size: 10 }), {
+    ok: false, status: 400, error: "bad_purpose",
+  });
+
+  const brand = newUploadKey({ purpose: "brand" }, "image/png", UID);
+  assert.equal(brand, "brand/0e1d2c3b4a5946879586a4b3c2d1e0f9.png");
+  assert.equal(isBrandKey(brand), true);
+  const icon = newUploadKey({ purpose: "category-icon", categoryId: WORKER }, "image/webp", UID);
+  assert.equal(icon, `categories/${WORKER}/0e1d2c3b4a5946879586a4b3c2d1e0f9.webp`);
+  assert.equal(isCategoryIconKey(WORKER, icon), true);
+  assert.equal(isCategoryIconKey(UID, icon), false);
+  for (const key of [brand, icon, newPhotoKey(WORKER, "image/webp", UID)]) assert.equal(isPublicKey(key), true);
+  // Only photos may be copied from or deleted in the private bucket.
+  assert.equal(isPhotoKey(brand), false);
+  assert.equal(isPublicKey("brand/../workers/x.png"), false);
+  assert.throws(() => newUploadKey({ purpose: "category-icon", categoryId: "../x" }, "image/png", UID));
 });
 
 test("purge URLs match the website loader exactly", () => {

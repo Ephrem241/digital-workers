@@ -31,6 +31,8 @@ export type Verification =
 export interface PaymentProvider {
   /** Same as payment_providers.code. */
   readonly code: string;
+  /** Names of the Edge Function secrets it needs. Settings shows only whether each one is set. */
+  readonly secretNames: readonly string[];
   /**
    * Check the signature on the raw body and read the event. Returns null when
    * the signature is missing or wrong, or the body cannot be read. Compare

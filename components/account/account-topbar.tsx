@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Logo } from "@/components/layout/logo";
+import { SiteLogo } from "@/components/layout/site-logo";
 import { ShellDrawer } from "@/components/shell/shell-drawer";
 import { greetingName, shortName } from "@/lib/account";
 import { ACCOUNT_TEXT, ROUTES } from "@/lib/constants";
@@ -18,13 +18,14 @@ export function AccountTopbar({ canSignOut }: { canSignOut: boolean }) {
     <div className="flex min-h-18 items-center justify-between gap-3 px-4 pt-4 md:px-6 lg:justify-end lg:px-10 lg:pt-6">
       <div className="flex items-center gap-3 lg:hidden">
         <ShellDrawer
+          logo={<SiteLogo theme="dark" href={ROUTES.home} />}
           label={ACCOUNT_TEXT.nav.label}
           menuLabel={ACCOUNT_TEXT.nav.menu}
           closeLabel={ACCOUNT_TEXT.nav.closeMenu}
           items={ACCOUNT_NAV_ITEMS}
           canSignOut={canSignOut}
         />
-        <Logo href={ROUTES.home} />
+        <SiteLogo href={ROUTES.home} />
       </div>
       <Suspense fallback={<UserMenuSkeleton />}>
         <UserMenu canSignOut={canSignOut} />

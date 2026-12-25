@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
+import pkg from "./package.json";
 
 const nextConfig: NextConfig = {
+  // Shown on the Settings page (spec 0016). Written into the build: never put a secret here.
+  env: {
+    APP_VERSION: pkg.version,
+    APP_BUILD_DATE: new Date().toISOString().slice(0, 10),
+  },
   images: {
     // Worker photos are R2 object keys, resized by Cloudflare (not Vercel's
     // optimiser) through this loader; local images pass through as is.

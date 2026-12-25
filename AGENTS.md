@@ -380,20 +380,31 @@ Admin access is checked in at least two places: the server (route protection)
 and the database (a permission check in RLS and in every admin function). A
 hidden button in the UI is not protection.
 
-Three admin roles, stored in `profiles.role` and given only with SQL by the
-owner ([spec 0010](docs/specs/0010-admin-dashboard-from-design.md)):
+Three admin roles, stored in `profiles.role`
+([spec 0010](docs/specs/0010-admin-dashboard-from-design.md)) and given by a
+Super Admin in Settings; nobody changes their own. Reason: one Super Admin
+always remains, and every change is logged ([spec 0016](docs/specs/0016-admin-settings.md)):
 - `super_admin`: everything.
 - `admin`: workers, categories and customers. Sees no money at all.
 - `finance_admin`: payments, refunds, revenue and financial reports only.
 
 Every check asks `has_admin_permission('workers' | 'customers' | 'finance' |
-'roles')`, whose role map exists only in Postgres; `is_admin()` means "any
+'roles' | 'settings')`, whose role map exists only in Postgres; `is_admin()` means "any
 admin role" and protects no data by itself. Reason: one place to change what
 a role may do, for the website and the mobile app.
 
 - Reports need `finance`, and show customers only as totals. Reason: a finance
   admin may not read customer records
   ([spec 0015](docs/specs/0015-admin-reports-analytics.md)).
+- "Require two-factor for admins" is enforced in the database from Clerk's
+  `fva` claim, and only a session that used it can turn it on. Reason: it also
+  covers the mobile app, and nobody locks everyone out
+  ([spec 0016](docs/specs/0016-admin-settings.md)).
+- Price limits are checked by a trigger when a price is set or changed. Reason:
+  the form, bulk changes and the mobile app follow one rule, and older prices
+  stay ([spec 0016](docs/specs/0016-admin-settings.md)).
+- Subcategories are for admins only and never shown on the public site. Reason:
+  owner's choice ([spec 0016](docs/specs/0016-admin-settings.md)).
 - Only published (`is_listed`) and `verified` workers are public. Reason:
   customers pay only for workers an admin has checked
   ([spec 0011](docs/specs/0011-admin-worker-management.md)).
@@ -501,9 +512,16 @@ yet" state on the checkout page, not a simulated success.
   Reason: only a provider-confirmed payment unlocks a contact
   ([spec 0014](docs/specs/0014-admin-transactions.md)).
 - The methods offered at checkout come from `payment_providers`; enable a row
-  only after real test payments pass. Reason: the website and the mobile app
-  never offer a method that does not work
-  ([spec 0009](docs/specs/0009-checkout-page.md)).
+  only after real test payments pass (`ready_at`, set with SQL). Reason: the
+  website and the mobile app never offer a method that does not work
+  ([spec 0009](docs/specs/0009-checkout-page.md),
+  [spec 0016](docs/specs/0016-admin-settings.md)).
+- Maintenance mode refuses only new payments, in the database. Reason: bought
+  contacts stay open and a started payment can finish
+  ([spec 0016](docs/specs/0016-admin-settings.md)).
+- Settings never accepts or shows a provider key, only its name and whether it
+  is set. Reason: a key that never enters the page cannot leak
+  ([spec 0016](docs/specs/0016-admin-settings.md)).
 
 ## 8. Architecture
 
@@ -624,8 +642,11 @@ file's object key (for example `workers.photo_key`) and nothing else about the
 bytes ([spec 0004](docs/specs/0004-clerk-auth-r2-media/index.md)).
 
 - Two buckets:
-  - **Public media** (`R2_PUBLIC_BUCKET`): only copies of the main photo of
-    public workers, made by the outbox worker, keys `workers/<worker_id>/<uuid>.webp`. Served through a
+  - **Public media** (`R2_PUBLIC_BUCKET`): copies of the main photo of
+    public workers, made by the outbox worker, keys `workers/<worker_id>/<uuid>.webp`,
+    plus brand images (`brand/`) and category icons (`categories/`), uploaded
+    straight there because they are public by nature
+    ([spec 0016](docs/specs/0016-admin-settings.md)). Served through a
     Cloudflare custom domain (for example `media.<domain>`). Never use the
     rate-limited `r2.dev` URL in production.
   - **Private files** (`R2_PRIVATE_BUCKET`): original worker photos (up to 5
@@ -696,6 +717,13 @@ bytes ([spec 0004](docs/specs/0004-clerk-auth-r2-media/index.md)).
   (`lib/supabase/public.ts`), so the cache can only hold what an anonymous
   visitor may see. Write down how stale each item may be (for example "worker
   list: up to 60 s, 0 s after an admin edit").
+- Platform settings (name, logos, support contacts, maintenance banner) are
+  cached up to 5 minutes, 0 s after an admin edit. Reason: the banner may lag,
+  but the database refuses a new payment live
+  ([spec 0016](docs/specs/0016-admin-settings.md)).
+- A failed read inside `"use cache"` returns a safe default with a short
+  `cacheLife` when every page depends on it. Reason: a thrown error fails the
+  whole build even when it is caught.
 - Public worker photos are cached by Cloudflare's CDN from the R2 custom
   domain (original and resized). Private documents and presigned URLs are
   never cached.
@@ -794,11 +822,13 @@ question panel, so they pick from options instead of typing. Give two to four
 clear options with the recommended one first. Fall back to plain text only if
 no such panel exists.
 
-The footer and the Contact page show a phone number, email or social links
-only once the user supplies real ones, and the Privacy and Terms pages keep
+The footer and the Contact page show a phone number or email only once an
+admin enters real ones in Settings, and social links only once the user
+supplies them, and the Privacy and Terms pages keep
 their "Draft" notice until the user approves the text. Reason: no invented
 contact details or unreviewed legal text
-([spec 0002](docs/specs/0002-homepage-from-design.md)).
+([spec 0002](docs/specs/0002-homepage-from-design.md),
+[spec 0016](docs/specs/0016-admin-settings.md)).
 
 Share links (WhatsApp, Telegram, Copy link) are built in the browser from
 the current page address, so there is no site URL variable

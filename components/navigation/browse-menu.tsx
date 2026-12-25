@@ -93,7 +93,7 @@ export function BrowseMenu({ label, categories, current, linkClassName }: Browse
           {categories.map((c) => (
             <li key={c.slug}>
               <Link href={ROUTES.browseCategory(c.slug)} onClick={() => setOpen(false)} className={itemClass}>
-                <CategoryIcon slug={c.slug} className="size-5 text-green" />
+                <CategoryIcon slug={c.slug} iconKey={c.iconKey} className="size-5 text-green" />
                 {c.name}
               </Link>
             </li>

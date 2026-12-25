@@ -141,7 +141,7 @@ function PhonePair({ categories }: { categories: readonly Category[] }) {
               key={c.slug}
               className="flex aspect-square items-center justify-center rounded-md bg-green-50 text-green"
             >
-              <CategoryIcon slug={c.slug} className="size-3.5" />
+              <CategoryIcon slug={c.slug} iconKey={c.iconKey} className="size-3.5" />
             </span>
           ))}
         </div>

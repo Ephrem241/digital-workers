@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
+import { AlertsBell } from "@/components/admin/alerts-bell";
 import { AdminDrawer, AdminSidebarNav, AdminUserMenu } from "@/components/admin/admin-frame";
 import { adminNavItems } from "@/components/admin/admin-nav";
 import { AdminShell } from "@/components/admin/admin-shell";
@@ -16,6 +17,16 @@ import { ReportBody } from "@/components/admin/reports/report-body";
 import { ReportFilters } from "@/components/admin/reports/report-filters";
 import { PaymentList, RecentReports, ReportHistory, WorkerList } from "@/components/admin/reports/report-lists";
 import { ControlsSkeleton, ReportsHeading, ReportSkeleton, ReportTabs } from "@/components/admin/reports/reports-frame";
+import { AdminsTab } from "@/components/admin/settings/admins-tab";
+import { CategoriesTab } from "@/components/admin/settings/categories-tab";
+import { GeneralTab } from "@/components/admin/settings/general-tab";
+import { NotificationsTab } from "@/components/admin/settings/notifications-tab";
+import { PaymentsTab } from "@/components/admin/settings/payments-tab";
+import { PricingTab } from "@/components/admin/settings/pricing-tab";
+import { SecurityTab } from "@/components/admin/settings/security-tab";
+import { SettingsError, SettingsHeading, SettingsSkeleton, StatusPill } from "@/components/admin/settings/settings-frame";
+import { SettingsTabs } from "@/components/admin/settings/settings-tabs";
+import { SystemTab } from "@/components/admin/settings/system-tab";
 import { WorkerDetail } from "@/components/admin/workers/worker-detail";
 import { WorkerForm } from "@/components/admin/workers/worker-form";
 import { WorkerPreview } from "@/components/admin/workers/worker-preview";
@@ -30,19 +41,25 @@ import { ADMIN_ROLES, can, type AdminAccess, type AdminPermission, type AdminRol
 import { visibleAreas } from "@/lib/admin-activity";
 import { paymentFilterParams, readPaymentFilters } from "@/lib/admin-payments";
 import { exportParams, readReportFilters, reportFilterParams } from "@/lib/admin-reports";
+import { systemHealth, visibleAlertGroups, visibleTabs } from "@/lib/admin-settings";
 import { readWorkerFilters, workerCode } from "@/lib/admin-workers";
 import { ethiopianToday, readPeriod, type Period } from "@/lib/admin-dashboard";
 import { isClerkConfigured } from "@/lib/clerk";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
 import {
   DEMO_ADMIN_CATEGORIES,
+  DEMO_FORM_CATEGORIES,
   DEMO_ADMIN_WORKER_LIST,
   DEMO_PAYMENT_PROVIDERS,
+  DEMO_PRICE_RULES,
+  DEMO_SETTINGS_CATEGORIES,
   DEMO_WORKER_COUNTS,
   DEMO_WORKER_HISTORY,
   DEMO_WORKER_LOCATIONS,
   demoAdminActivity,
   demoAdminDashboard,
+  demoAdmins,
+  demoAdminSettings,
   demoAdminWorker,
   demoPaymentAnalytics,
   demoPaymentDetail,
@@ -52,6 +69,10 @@ import {
   demoReportFilterOptions,
   demoReportPayments,
   demoReportWorkers,
+  demoPriceChanges,
+  demoProviderStatus,
+  demoSignIns,
+  demoSystemStatus,
 } from "@/lib/demo-data";
 
 export const metadata: Metadata = { title: "Admin dashboard (demo)", robots: { index: false, follow: false } };
@@ -64,11 +85,14 @@ export const metadata: Metadata = { title: "Admin dashboard (demo)", robots: { i
  * /worker-edit. Worker form completion (spec 0012): /worker-preview. Transactions
  * (spec 0014): /payments, /payments-empty, /payments-loading, /payment,
  * /payment-review, /payment-pending and /payment-refunded. Reports (spec 0015):
- * /reports with ?report=, /reports-empty, /reports-loading and /reports-history. The permission lists below are for this preview
- * only; the real ones come from Postgres.
+ * /reports with ?report=, /reports-empty, /reports-loading and /reports-history.
+ * Settings (spec 0016): /settings-general and one for each other tab,
+ * /settings-payments-empty, /settings-problems (failed checks) and
+ * /settings-loading. The permission lists below are for this preview only; the
+ * real ones come from Postgres.
  */
 const PREVIEW: Record<AdminRole, AdminPermission[]> = {
-  super_admin: ["workers", "customers", "finance", "roles"],
+  super_admin: ["workers", "customers", "finance", "roles", "settings"],
   admin: ["workers", "customers"],
   finance_admin: ["finance"],
 };
@@ -110,7 +134,10 @@ async function Preview({ params, searchParams }: Props) {
   const workers = workersPreview(slug, path, sp);
   const payments = paymentsPreview(slug, path, sp, period, today, now, access);
   const reports = reportsPreview(slug, path, sp, period, today, now);
-  const currentHref = audit
+  const settings = settingsPreview(slug, now, access);
+  const currentHref = settings
+    ? ROUTES.adminSettings
+    : audit
     ? ROUTES.adminAuditLog
     : workers
       ? ROUTES.adminWorkers
@@ -131,7 +158,16 @@ async function Preview({ params, searchParams }: Props) {
         />
       }
       drawer={<AdminDrawer access={access} canSignOut={canSignOut} />}
-      account={<AdminUserMenu access={access} canSignOut={canSignOut} />}
+      account={
+        <div className="flex items-center gap-2 sm:gap-3">
+          <AlertsBell
+            access={access}
+            now={now}
+            alerts={{ items: activity.slice(0, 6).map((e, i) => ({ ...e, isNew: i < 3 })), unread: empty ? 0 : 3 }}
+          />
+          <AdminUserMenu access={access} canSignOut={canSignOut} />
+        </div>
+      }
     >
       {children}
     </AdminShell>
@@ -139,6 +175,7 @@ async function Preview({ params, searchParams }: Props) {
   if (workers) return frame(workers);
   if (payments) return frame(payments);
   if (reports) return frame(reports);
+  if (settings) return frame(settings);
 
   return frame(
     <>
@@ -223,6 +260,84 @@ function paymentsPreview(
   );
 }
 
+/** The Settings tabs, or null for the other previews. Saving needs a real admin. */
+function settingsPreview(slug: string, now: Date, access: AdminAccess): ReactNode {
+  if (!slug.startsWith("settings-")) return null;
+  const { providers, check } = demoProviderStatus(now);
+  const { people, twoFactor } = demoAdmins();
+  const problems = slug === "settings-problems";
+  const system = demoSystemStatus(now, problems ? 1 : 0);
+  const server = problems ? null : check;
+  const health = systemHealth(system, server);
+  const backups = "https://supabase.com/dashboard";
+  const tabs: Record<string, ReactNode> = {
+    general: (
+      <GeneralTab
+        settings={demoAdminSettings(now)}
+        providers={providers}
+        alerts={{ purchases: true, payments: true, verification: false, system: true }}
+        build={{ version: "0.1.0 (abc1234)", date: "2026-12-25", environment: "development" }}
+        backupsUrl={backups}
+      />
+    ),
+    admins: (
+      <AdminsTab
+        people={people}
+        twoFactor={twoFactor}
+        roles={ADMIN_ROLES.map((role) => ({ role, permissions: PREVIEW[role] }))}
+      />
+    ),
+    categories: <CategoriesTab categories={DEMO_SETTINGS_CATEGORIES} />,
+    pricing: (
+      <PricingTab
+        rules={DEMO_PRICE_RULES}
+        history={{ items: demoPriceChanges(now), total: 64, page: 2, totalPages: 4 }}
+        path="/design-system/admin/settings-pricing"
+      />
+    ),
+    payments: <PaymentsTab providers={providers} check={check} canEdit />,
+    "payments-empty": <PaymentsTab providers={[]} check={check} canEdit={false} />,
+    notifications: (
+      <NotificationsTab
+        settings={{ purchases: true, payments: true, verification: false, system: true }}
+        groups={visibleAlertGroups(access)}
+      />
+    ),
+    security: (
+      <SecurityTab
+        required={false}
+        usedSecondFactor={false}
+        people={people}
+        signIns={demoSignIns(now)}
+        changes={demoAdminActivity(now).filter((e) => e.area === "role" || e.area === "settings")}
+        access={access}
+        now={now}
+      />
+    ),
+    system: <SystemTab system={system} server={server} health={health} failedJobs={[]} backupsUrl={backups} now={now} />,
+    problems: (
+      <SystemTab
+        system={system}
+        server={server}
+        health={health}
+        failedJobs={[
+          { id: 1, kind: "r2_delete_public", subject: null, attempts: 8, lastError: "R2 answered 503", updatedAt: now.toISOString() },
+        ]}
+        backupsUrl={null}
+        now={now}
+      />
+    ),
+    loading: <SettingsSkeleton />,
+  };
+  return (
+    <>
+      <SettingsHeading status={<StatusPill health={health} />} />
+      <SettingsTabs tabs={visibleTabs(access)} base="/design-system/admin/settings-" />
+      {tabs[slug.slice("settings-".length)] ?? <SettingsError />}
+    </>
+  );
+}
+
 /** The report screens, or null for the other previews. Exporting needs a real admin. */
 function reportsPreview(
   slug: string,
@@ -303,7 +418,7 @@ function workersPreview(slug: string, path: string, sp: Record<string, string | 
       <>
         <BackToWorkers />
         <WorkerFormHeading />
-        <WorkerForm categories={DEMO_ADMIN_CATEGORIES} />
+        <WorkerForm categories={DEMO_FORM_CATEGORIES} prices={DEMO_PRICE_RULES} />
       </>
     );
   }
@@ -328,7 +443,8 @@ function workersPreview(slug: string, path: string, sp: Record<string, string | 
         <WorkerForm
           worker={{ id: worker.id, status: worker.verificationStatus, consentOn: "1 December 2026", firstPublishedAt: worker.firstPublishedAt, photos: worker.photos }}
           values={workerFormValues(worker)}
-          categories={DEMO_ADMIN_CATEGORIES}
+          categories={DEMO_FORM_CATEGORIES}
+          prices={DEMO_PRICE_RULES}
         />
       </>
     );

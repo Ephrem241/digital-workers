@@ -100,7 +100,8 @@ type Session =
 /**
  * Who is asking. The user comes from the verified Clerk session; the role and
  * its permissions come from Postgres (profiles.role through
- * get_my_admin_access), never from Clerk metadata. Cached for one request only.
+ * get_my_admin_access), never from Clerk metadata. A blocked admin (turned off,
+ * or without the required two-factor) is still "admin", with no permissions. Cached for one request only.
  */
 const readSession = cache(async function readSession(): Promise<Session> {
   const userId = await getSignedInUserId();
@@ -125,8 +126,20 @@ export async function requireAdmin(
   const session = await readSession();
   if (session.kind === "signed-out") redirect(ROUTES.loginThen(returnTo));
   if (session.kind === "not-admin") redirect(ROUTES.home);
+  if (session.access.blocked) redirect(ROUTES.adminNoAccess);
   if (permission !== null && !can(session.access, permission)) redirect(ROUTES.adminNoAccess);
   return session;
+}
+
+/**
+ * For the "no access" page, which a blocked admin must be able to open.
+ * Everyone who is not an admin goes where requireAdmin sends them.
+ */
+export async function requireAnyAdmin(returnTo: string): Promise<AdminAccess> {
+  const session = await readSession();
+  if (session.kind === "signed-out") redirect(ROUTES.loginThen(returnTo));
+  if (session.kind === "not-admin") redirect(ROUTES.home);
+  return session.access;
 }
 
 /** For the admin frame (menu, name, role). null for anyone else; the page itself redirects them. */
@@ -240,21 +253,23 @@ export async function getAdminWorker(id: string): Promise<AdminWorkerDetail | nu
   return row ? workerDetailFromRow(row) : null;
 }
 
-/** All categories, active or not. RLS lets admins read inactive ones. */
+/** All categories with their subcategories, active or not. RLS lets admins read inactive ones. */
 export async function listAdminCategories(): Promise<AdminCategory[] | null> {
-  const { supabase } = await requireAdmin(ROUTES.adminCategories, "workers");
-  const { data, error } = await supabase
-    .from("categories")
-    .select("id, slug, name, sort_order, is_active")
-    .order("sort_order")
-    .order("name");
-  if (error) return null;
+  const { supabase } = await requireAdmin(ROUTES.adminWorkers, "workers");
+  const [{ data, error }, subs] = await Promise.all([
+    supabase.from("categories").select("id, slug, name, sort_order, is_active").order("sort_order").order("name"),
+    supabase.from("subcategories").select("id, category_id, name, is_active").order("sort_order").order("name"),
+  ]);
+  if (error || subs.error) return null;
   return (data ?? []).map((c) => ({
     id: c.id,
     slug: c.slug,
     name: c.name,
     sortOrder: c.sort_order,
     isActive: c.is_active,
+    subcategories: (subs.data ?? [])
+      .filter((s) => s.category_id === c.id)
+      .map((s) => ({ id: s.id, name: s.name, isActive: s.is_active })),
   }));
 }
 

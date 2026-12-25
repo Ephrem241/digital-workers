@@ -6,6 +6,7 @@ import { AddWorkerForm } from "@/components/admin/workers/worker-form";
 import { WorkerFormHeading, WorkerFormSkeleton } from "@/components/admin/workers/worker-page-bits";
 import { ADMIN_TEXT } from "@/lib/constants";
 import { listAdminCategories } from "@/lib/services/admin";
+import { getPriceRules } from "@/lib/services/admin-settings";
 
 export const metadata: Metadata = { title: ADMIN_TEXT.form.newTitle };
 
@@ -22,7 +23,7 @@ export default function AdminNewWorkerPage() {
 }
 
 async function NewWorkerContent() {
-  const categories = await listAdminCategories();
+  const [categories, prices] = await Promise.all([listAdminCategories(), getPriceRules()]);
   if (!categories) return <ListError title={ADMIN_TEXT.errors.loadTitle} text={ADMIN_TEXT.errors.loadText} />;
-  return <AddWorkerForm categories={categories} />;
+  return <AddWorkerForm categories={categories} prices={prices} />;
 }

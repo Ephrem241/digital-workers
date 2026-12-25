@@ -30,6 +30,8 @@ export type Checkout =
   | { kind: "payments-unavailable"; worker: CheckoutWorker; priceSantim: number }
   /** An admin disabled this account: no new unlocks. */
   | { kind: "account-disabled"; worker: CheckoutWorker; priceSantim: number }
+  /** Maintenance mode: no new purchases for anyone (spec 0016). */
+  | { kind: "maintenance"; worker: CheckoutWorker; priceSantim: number }
   | { kind: "already-unlocked"; worker: CheckoutWorker }
   /** A payment is open; its result page says what happens next. */
   | { kind: "payment-in-progress"; worker: CheckoutWorker; paymentId: string }
@@ -84,7 +86,8 @@ export function checkoutFromRow(row: CheckoutRow | null | undefined): Checkout {
         : { kind: "error" };
     case "ready":
     case "payments_unavailable":
-    case "account_disabled": {
+    case "account_disabled":
+    case "maintenance": {
       const priceSantim = row.price_santim;
       if (priceSantim === null || !Number.isSafeInteger(priceSantim) || priceSantim <= 0) return { kind: "error" };
       const kind =
@@ -92,7 +95,9 @@ export function checkoutFromRow(row: CheckoutRow | null | undefined): Checkout {
           ? "ready"
           : row.status === "account_disabled"
             ? "account-disabled"
-            : "payments-unavailable";
+            : row.status === "maintenance"
+              ? "maintenance"
+              : "payments-unavailable";
       return { kind, worker, priceSantim };
     }
     default:

@@ -5,7 +5,8 @@ signed-out visitors cannot use them. To give someone an admin role, see
 `docs/auth.md`. Design and decisions:
 [spec 0010](specs/0010-admin-dashboard-from-design.md) and, for workers,
 [spec 0011](specs/0011-admin-worker-management.md), and for transactions,
-[spec 0014](specs/0014-admin-transactions.md).
+[spec 0014](specs/0014-admin-transactions.md), and for settings,
+[spec 0016](specs/0016-admin-settings.md).
 
 ## Routes
 
@@ -18,7 +19,9 @@ signed-out visitors cannot use them. To give someone an admin role, see
 | `/admin/workers/new` | Create a worker, with photos and a first review | `saveWorker` → `admin_save_worker`, then the photo uploads |
 | `/admin/workers/[id]` | View a worker: details, review, suspend, publish, price, history, delete | `admin_get_worker`, `admin_list_worker_history`, `admin_review_worker`, `admin_update_workers`, `admin_delete_worker` |
 | `/admin/workers/[id]/edit` | Edit details, phone and photos | `admin_save_worker`, `admin_add_worker_photo`, `admin_set_main_photo`, `admin_remove_worker_photo` |
-| `/admin/categories` | Add, rename, reorder, deactivate and delete categories (linked from the Workers page) | `categories` table (RLS: `workers` permission) |
+| `/admin/settings` | Opens the first settings tab the role may use | none |
+| `/admin/settings/<tab>` | One tab: `general`, `admins`, `categories`, `pricing`, `payments`, `notifications`, `security`, `system` | See "Settings" below |
+| `/admin/categories` | Redirects to `/admin/settings/categories` | none |
 | `/admin/customers` | Customer accounts, search by name or email, filter active / disabled, paging | `admin_list_customers` RPC |
 | `/admin/customers/[id]` | One customer: totals, payments, disable or re-enable | `admin_get_customer`, `admin_list_customer_payments`, `admin_set_customer_disabled` |
 | `/admin/payments` | Figures, trends and providers for a period, and every transaction with search, filters, sorting, paging and a details panel | `admin_payment_analytics`, `admin_list_payments`, `admin_list_payment_providers` |
@@ -50,7 +53,8 @@ Admin access is checked in three places:
 | `workers` | Workers, phone numbers, prices, photos, categories, failed jobs | yes | yes | |
 | `customers` | Customer accounts, disabling | yes | yes | |
 | `finance` | Payments, refunds, revenue, sales by category | yes | | yes |
-| `roles` | Role changes in the audit log | yes | | |
+| `roles` | Admins, their roles and access, the two-factor rule | yes | | |
+| `settings` | Platform settings, price rules, provider switches, system status | yes | | |
 
 `private.role_has_permission` is the only place with this table. The website
 gets the permission list and hides what is not on it. The Admin role sees no
@@ -136,7 +140,45 @@ left out on purpose, because each worker is checked by hand.
 - The range and step are in the URL (`range`, `from`, `to`, `view`). At most
   400 points; the database refuses more.
 - Nothing is cached: the figures depend on the role.
-- Settings is "Coming soon" and is not a link.
+
+## Settings (migration 0020)
+
+| Tab | Super Admin | Admin | Finance Admin |
+|---|:-:|:-:|:-:|
+| General, Admins & Roles, Pricing, Security, System | yes | | |
+| Categories | yes | yes | |
+| Payments | yes | | read only |
+| Notifications (their own) | yes | yes | yes |
+
+- **General:** name, description, support contacts, logos and tab icon. Empty
+  contacts are hidden on the site. Language, currency and timezone are fixed.
+  If someone else saved first, the save is refused (`DW021`).
+- **Maintenance mode** refuses new payments and shows a banner. Browsing, sign
+  in, bought contacts, admins and payments already started keep working.
+- **Admins:** the person signs up first, then a Super Admin adds them by email.
+  Nobody can change their own access (`DW024`), so one Super Admin always
+  remains. Turning off or removing an admin works at their next request, then
+  ends their Clerk sessions. A removed admin becomes a customer and keeps the
+  contacts they bought.
+- **Categories:** order, icon and one level of subcategories. Customers never
+  see subcategories. One that a worker uses cannot be deleted.
+- **Pricing:** a default for new workers, and limits checked whenever a price is
+  set or changed (`DW022`), also in bulk. Older prices, payments and purchases
+  do not change.
+- **Payments:** turning a provider on needs `payment_providers.ready_at` and
+  live mode (`DW026`). `ready_at` is set only with SQL, after real test payments
+  pass. Turning one off always works. The page shows the names of secret keys
+  and whether they are set, never a value.
+- **Notifications:** the bell shows audit log events from the areas the admin's
+  role covers and the groups they chose. It updates when a page loads. Email is
+  not available: no email service is chosen.
+- **Security:** see "Two-factor for admins" in `docs/auth.md`.
+- **System:** live checks of the database, storage, functions and jobs. A check
+  that gets no answer says "Could not check". A failed job can be tried again.
+
+Images (logo, tab icon, category icons) are PNG, JPEG or WebP, resized in the
+browser, 1 MB at most. They go straight to the public bucket, and a replaced
+image is deleted by the outbox.
 
 ## Reports (migration 0019)
 
@@ -177,7 +219,8 @@ To look at the dashboard without an admin account, open
 `/worker`, `/worker-new`, `/worker-edit`, `/payments`, `/payments-empty`,
 `/payments-loading`, `/payment`, `/payment-review`, `/payment-pending`,
 `/payment-refunded`, `/reports` with `?report=`, `/reports-empty`,
-`/reports-loading`, `/reports-history`). Its figures are invented.
+`/reports-loading`, `/reports-history`, and `/settings-` followed by a tab name,
+`problems` or `loading`). Its figures are invented.
 
 ## Customer accounts (migration 0006)
 
@@ -275,6 +318,11 @@ follows once the outbox has copied it.
 | `lib/admin-reports.ts` | Pure logic for reports: filters, URLs, mappers, rates. Tested. |
 | `lib/admin-report-tables.ts`, `lib/exports/` | One set of tables for the page and the files; the CSV, Excel and PDF writers and their fonts. Tested. |
 | `components/admin/reports/` | Reports page, export menu and history. |
+| `lib/admin-settings.ts`, `lib/public-settings.ts` | Pure logic for settings: tab access, validation, mappers, status. Tested. |
+| `lib/services/admin-settings.ts`, `admin-settings-actions.ts`, `admin-sessions.ts` | Settings reads, Server Actions, and Clerk sessions and two-factor. |
+| `components/admin/settings/`, `components/admin/alerts-bell.tsx` | The settings tabs and shared pieces; the bell. |
+| `supabase/functions/settings-status` | Storage, provider code and secret names (never values). Needs `finance`. |
+| `supabase/migrations/0020_admin_settings.sql` | Settings, admins, subcategories, price rules, alerts, system status. |
 | `supabase/migrations/0019_admin_reports.sql` | Report figures, lists, exports and profile views. |
 | `supabase/migrations/0018_admin_transactions.sql` | Figures, list, export, history, settling, provider events, payment checks, guard triggers. |
 | `supabase/migrations/0004_admin_dashboard.sql` | The RPCs and indexes. |

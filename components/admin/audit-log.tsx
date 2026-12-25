@@ -16,22 +16,12 @@ import {
   type ActivityEvent,
   type AuditFilters,
 } from "@/lib/admin-activity";
+import { formatDateTime } from "@/lib/admin-dashboard";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
 import { ActivityIcon } from "./activity-icon";
 
 const t = ADMIN_TEXT.auditLog;
 type Access = Pick<AdminAccess, "permissions">;
-
-/** "17 Dec 2026, 14:05", Ethiopian time. */
-function formatWhen(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Africa/Addis_Ababa",
-  }).format(date);
-}
 
 /** Filters, entries and pager of /admin/audit-log (spec 0010). Read only. */
 export function AuditLog({
@@ -137,7 +127,7 @@ function Entries({ events, access }: { events: readonly ActivityEvent[]; access:
     event,
     ...describeActivity(event, access),
     who: activityActor(event),
-    when: formatWhen(event.occurredAt),
+    when: formatDateTime(event.occurredAt),
   }));
   const th = "px-4 py-3 text-left font-semibold text-navy";
   return (

@@ -1,5 +1,7 @@
+import Image from "next/image";
 import Link from "next/link";
 import { SITE, UI_TEXT } from "@/lib/constants";
+import { wordmark, type PublicSettings } from "@/lib/public-settings";
 import { cn } from "@/lib/utils";
 
 /**
@@ -51,11 +53,25 @@ export type LogoProps = {
   /** Wrap in a link to the home page. */
   href?: string;
   className?: string;
+  /** The saved name and images (see SiteLogo). Without it, the built-in ones. */
+  brand?: Pick<PublicSettings, "name" | "logoKey" | "logoDarkKey">;
 };
 
-export function Logo({ theme = "light", variant = "full", size = "md", href, className }: LogoProps) {
+export function Logo({ theme = "light", variant = "full", size = "md", href, className, brand }: LogoProps) {
   const lg = size === "lg";
-  const content = (
+  const name = brand?.name ?? SITE.name;
+  const [first, rest] = wordmark(name);
+  // A light logo could vanish on navy, so each background needs its own image.
+  const imageKey = theme === "light" ? brand?.logoKey : brand?.logoDarkKey;
+  const content = imageKey && variant === "full" ? (
+    <Image
+      src={imageKey}
+      alt={href ? "" : name}
+      width={256}
+      height={64}
+      className={cn("w-auto object-contain object-left", lg ? "h-16 max-w-50" : "h-10 max-w-44", className)}
+    />
+  ) : (
     <span className={cn("inline-flex items-center", lg ? "gap-3.5" : "gap-2.5", className)}>
       <LogoMark theme={theme} className={cn(lg && "size-16")} />
       {variant === "full" ? (
@@ -66,11 +82,11 @@ export function Logo({ theme = "light", variant = "full", size = "md", href, cla
             theme === "light" ? "text-navy" : "text-white",
           )}
         >
-          <span>Digital</span>
-          <span>Workers</span>
+          <span>{first}</span>
+          {rest && <span>{rest}</span>}
         </span>
       ) : (
-        <span className="sr-only">{SITE.name}</span>
+        <span className="sr-only">{name}</span>
       )}
     </span>
   );
@@ -79,7 +95,7 @@ export function Logo({ theme = "light", variant = "full", size = "md", href, cla
   return (
     <Link
       href={href}
-      aria-label={UI_TEXT.logoHomeLabel}
+      aria-label={UI_TEXT.logoHomeLabel(name)}
       className="inline-flex min-h-11 items-center rounded-control"
     >
       {content}

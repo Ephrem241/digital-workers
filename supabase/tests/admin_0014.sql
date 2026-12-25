@@ -280,7 +280,7 @@ create function pg_temp.total(p jsonb, p_key text) returns bigint language sql a
   select sum((s ->> p_key)::bigint)::bigint from jsonb_array_elements(p -> 'series') s
 $$;
 insert into t_results values
-  ('super: all permissions', (select permissions = array['workers','customers','finance','roles'] from public.get_my_admin_access())),
+  ('super: all permissions', (select permissions = array['workers','customers','finance','roles','settings'] from public.get_my_admin_access())),
   ('figures: worker counts match the table', (select (d -> 'workers' ->> 'total')::int = (select count(*) from public.workers)
      and (d -> 'workers' ->> 'verified')::int = (select count(*) from public.workers where verification_status = 'verified')
      and (d -> 'workers' ->> 'pending')::int = (select count(*) from public.workers where verification_status = 'pending')

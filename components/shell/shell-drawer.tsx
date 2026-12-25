@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Menu, X } from "lucide-react";
 import { AccountLogout } from "@/components/account/account-logout";
-import { Logo } from "@/components/layout/logo";
-import { ROUTES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { ShellNav, type ShellNavItem } from "./shell-nav";
 
@@ -14,6 +12,7 @@ import { ShellNav, type ShellNavItem } from "./shell-nav";
  * link close it; Escape, close and backdrop return focus to the Menu button.
  */
 export function ShellDrawer({
+  logo,
   label,
   menuLabel,
   closeLabel,
@@ -21,6 +20,8 @@ export function ShellDrawer({
   canSignOut,
   look = "pill",
 }: {
+  /** A <SiteLogo> for navy, made on the server. */
+  logo: ReactNode;
   label: string;
   menuLabel: string;
   closeLabel: string;
@@ -109,7 +110,7 @@ export function ShellDrawer({
         className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-navy px-3 pt-5 pb-8 text-white shadow-lg"
       >
         <div className="flex items-center justify-between gap-3 pb-8 pl-3">
-          <Logo theme="dark" href={ROUTES.home} />
+          {logo}
           <button
             type="button"
             onClick={close}

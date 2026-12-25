@@ -33,7 +33,7 @@ export function AdminShell({
       </a>
       <div className={cn("contents", hidden && "lg:hidden")}>{sidebar}</div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex min-h-18 items-center justify-between gap-3 border-b border-border bg-surface px-4 md:px-6 lg:px-10">
+        <div className="relative flex min-h-18 items-center justify-between gap-3 border-b border-border bg-surface px-4 md:px-6 lg:px-10">
           <div className="flex items-center gap-3">
             {drawer}
             <button
