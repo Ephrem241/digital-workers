@@ -3,9 +3,11 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import {
   ADMIN_PAGE_SIZE,
+  adminErrorKind,
   workerDetailFromRow,
   workerListItemFromRow,
   type AdminCategory,
+  type AdminErrorKind,
   type AdminWorkerDetail,
   type AdminWorkerDetailRow,
   type AdminWorkerListItem,
@@ -43,15 +45,21 @@ import {
 } from "@/lib/admin-workers";
 import { dashboardFromJson, type AdminDashboard, type Period } from "@/lib/admin-dashboard";
 import {
+  exportCells,
+  paymentAnalyticsFromJson,
   paymentDetailFromRow,
+  paymentHistoryFromJson,
   paymentListItemFromRow,
+  paymentProvidersFromRows,
   type AdminPaymentDetail,
   type AdminPaymentDetailRow,
   type AdminPaymentListItem,
   type AdminPaymentListRow,
-  type PaymentIssueRow,
+  type PaymentAnalytics,
+  type PaymentFilters,
+  type PaymentHistory,
+  type PaymentProvider,
 } from "@/lib/admin-payments";
-import type { PaymentStatus } from "@/lib/account";
 import { ROUTES } from "@/lib/constants";
 import { getSignedInUserId } from "@/lib/services/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -122,9 +130,14 @@ export type FailedJob = {
   updatedAt: string;
 };
 
-/** Outbox jobs that gave up (spec 0004). Empty when there are none or on error. */
+/**
+ * Outbox jobs that gave up (spec 0004). Empty when there are none or on error.
+ * The database returns photo jobs to roles with `workers`, and payment checks
+ * to roles with `finance`.
+ */
 export async function listFailedJobs(): Promise<FailedJob[]> {
-  const { supabase } = await requireAdmin(ROUTES.admin, "workers");
+  const { supabase, access } = await requireAdmin(ROUTES.admin, null);
+  if (!can(access, "workers") && !can(access, "finance")) return [];
   const { data, error } = await supabase.rpc("admin_list_failed_jobs");
   if (error || !Array.isArray(data)) return [];
   return (data as Record<string, unknown>[]).map((r) => ({
@@ -279,39 +292,47 @@ export async function listAdminCustomerPayments(
 /* Payments and refunds                                                      */
 /* ------------------------------------------------------------------------- */
 
-/** One page of all payments, newest first. No phone numbers. */
-export async function listAdminPayments(params: {
-  page: number;
-  search: string;
-  status: PaymentStatus | null;
-}): Promise<Page<AdminPaymentListItem> | null> {
+/** The filters as arguments of admin_list_payments and admin_export_payments. */
+function paymentArgs(filters: PaymentFilters) {
+  return {
+    p_search: filters.search || null,
+    p_status: filters.status,
+    p_provider: filters.provider,
+    p_from: filters.since,
+    p_to: filters.until,
+    p_check: filters.check,
+  };
+}
+
+/** One page of payments. Searching, filtering, sorting and paging run in the database. No phone numbers. */
+export async function listAdminPayments(filters: PaymentFilters): Promise<Page<AdminPaymentListItem> | null> {
   const { supabase } = await requireAdmin(ROUTES.adminPayments, "finance");
   const { data, error } = await supabase.rpc("admin_list_payments", {
-    p_search: params.search || null,
-    p_status: params.status,
+    ...paymentArgs(filters),
+    p_sort: filters.sort,
     p_limit: ADMIN_PAGE_SIZE,
-    p_offset: pageOffset(params.page, ADMIN_PAGE_SIZE),
+    p_offset: pageOffset(filters.page, ADMIN_PAGE_SIZE),
   });
   if (error) return null;
-  const rows = (data ?? []) as AdminPaymentListRow[];
-  if (rows.length === 0) return toPage(rows, params.page, (row) => paymentListItemFromRow(row), ADMIN_PAGE_SIZE);
+  return toPage(data as AdminPaymentListRow[] | null, filters.page, paymentListItemFromRow, ADMIN_PAGE_SIZE);
+}
 
-  // Payments on this page that need an admin. A failed read fails the page:
-  // a missing "Needs review" would look like everything is fine.
-  const review = await supabase
-    .from("payments")
-    .select("id, issue, received_santim")
-    .in("id", rows.map((r) => r.payment_id))
-    .not("issue", "is", null)
-    .neq("status", "refunded");
-  if (review.error) return null;
-  const issues = new Map((review.data as PaymentIssueRow[]).map((r) => [r.id, r.issue]));
-  return toPage(
-    rows,
-    params.page,
-    (row) => paymentListItemFromRow(row, issues.get(row.payment_id) ?? null),
-    ADMIN_PAGE_SIZE,
-  );
+/** The figures, trends and providers of one period (live payments only). */
+export async function getPaymentAnalytics(period: Period): Promise<PaymentAnalytics | null> {
+  const { supabase } = await requireAdmin(ROUTES.adminPayments, "finance");
+  const { data, error } = await supabase.rpc("admin_payment_analytics", {
+    p_from: period.from,
+    p_to: period.to,
+    p_bucket: period.view,
+  });
+  return error ? null : paymentAnalyticsFromJson(data);
+}
+
+/** The providers in the database, for the filter. null when they could not be loaded. */
+export async function listPaymentProviders(): Promise<PaymentProvider[] | null> {
+  const { supabase } = await requireAdmin(ROUTES.adminPayments, "finance");
+  const { data, error } = await supabase.rpc("admin_list_payment_providers");
+  return error ? null : paymentProvidersFromRows(data);
 }
 
 /** One payment with its customer, worker, purchase and refund. null if there is none. */
@@ -321,11 +342,29 @@ export async function getAdminPayment(id: string): Promise<AdminPaymentDetail | 
   if (error) return "error";
   const row = (data as AdminPaymentDetailRow[] | null)?.[0];
   if (!row) return null;
-  const review = await supabase
-    .from("payments")
-    .select("id, issue, received_santim")
-    .eq("id", id)
-    .maybeSingle<PaymentIssueRow>();
-  if (review.error) return "error";
-  return paymentDetailFromRow(row, review.data) ?? "error";
+  return paymentDetailFromRow(row) ?? "error";
+}
+
+/** Status changes and provider events of one payment, oldest first. null when they could not be loaded. */
+export async function getPaymentHistory(id: string): Promise<PaymentHistory | null> {
+  const { supabase } = await requireAdmin(ROUTES.adminPayment(id), "finance");
+  const { data, error } = await supabase.rpc("admin_payment_history", { p_id: id });
+  return error ? null : paymentHistoryFromJson(data);
+}
+
+/**
+ * Every payment that matches, as text cells for a CSV file. For a Route
+ * Handler: it reports a missing session instead of redirecting. The database
+ * checks the permission, limits rows and exports per hour, and logs it.
+ */
+export async function exportAdminPayments(
+  filters: PaymentFilters,
+): Promise<{ ok: true; rows: string[][] } | { ok: false; reason: "signedOut" | AdminErrorKind }> {
+  const session = await readSession();
+  if (session.kind === "signed-out") return { ok: false, reason: "signedOut" };
+  if (session.kind === "not-admin" || !can(session.access, "finance")) return { ok: false, reason: "forbidden" };
+  const { data, error } = await session.supabase.rpc("admin_export_payments", paymentArgs(filters));
+  if (error) return { ok: false, reason: adminErrorKind(error.code) };
+  const rows = exportCells(data);
+  return rows ? { ok: true, rows } : { ok: false, reason: "generic" };
 }

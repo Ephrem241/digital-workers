@@ -22,7 +22,7 @@ const TONES: Record<Tone, { icon: string; line: string; badge: string; card: str
   accent: { icon: "bg-surface text-accent", line: "text-accent", badge: "bg-surface text-navy", card: "bg-warning-50" },
 };
 
-function ChangeBadge({ figure, tone }: { figure: Figure; tone: Tone }) {
+export function ChangeBadge({ figure, tone }: { figure: Figure; tone: Tone }) {
   const change = percentChange(figure.current, figure.previous);
   if (change === null) return null;
   const Icon = change > 0 ? ArrowUp : change < 0 ? ArrowDown : Minus;

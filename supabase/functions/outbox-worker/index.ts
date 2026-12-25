@@ -11,19 +11,23 @@
  * - r2_publish_photo: copy a main photo to the public bucket, then ask the
  *   database to use it. The database refuses (and queues the copy's delete)
  *   if the worker is no longer public (spec 0011).
+ * - payment_check: ask the payment provider about an open payment and record
+ *   the answer (spec 0014). Needs no R2.
  *
  * Every step is safe to repeat, so any failure retries the whole job; the
  * database backs off and marks it failed after 8 tries, shown to admins.
  */
 import { json, serviceClient } from "../_shared/http.ts";
 import { isPhotoKey, purgeUrls, safeEqual } from "../_shared/media-rules.ts";
+import { checkPayment } from "../_shared/payments/process.ts";
+import { findProvider } from "../_shared/payments/registry.ts";
 import { copyObject, deleteObject, purgeCache, r2FromEnv } from "../_shared/r2.ts";
 
 const BATCH = 10;
 /** Same as private.outbox_jobs.max_attempts (0010). */
 const MAX_ATTEMPTS = 8;
 
-type Job = { id: number; kind: string; payload: { key?: unknown; source?: unknown }; attempts: number };
+type Job = { id: number; kind: string; payload: { key?: unknown; source?: unknown; payment_id?: unknown }; attempts: number };
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -49,27 +53,31 @@ Deno.serve(async (req) => {
     let ok = false;
     let message: string | null = null;
     try {
-      const key = job.payload?.key;
-      if (!isPhotoKey(key)) throw new Error("Invalid key in payload");
-      if (!r2) throw new Error("R2 secrets are not set");
-      switch (job.kind) {
-        case "r2_delete_public":
-          await deleteObject(r2, r2.publicBucket, key);
-          await purgeCache(purgeUrls(key, mediaBase));
-          break;
-        case "r2_delete_private":
-          await deleteObject(r2, r2.privateBucket, key);
-          break;
-        case "r2_publish_photo": {
-          const source = job.payload?.source;
-          if (!isPhotoKey(source)) throw new Error("Invalid source in payload");
-          await copyObject(r2, { bucket: r2.privateBucket, key: source }, { bucket: r2.publicBucket, key });
-          const { error: publishError } = await db.rpc("finish_photo_publish", { p_key: key });
-          if (publishError) throw new Error(`finish_photo_publish failed: ${publishError.code}`);
-          break;
+      if (job.kind === "payment_check") {
+        await checkPayment(db, findProvider, { id: job.id, paymentId: job.payload?.payment_id });
+      } else {
+        const key = job.payload?.key;
+        if (!isPhotoKey(key)) throw new Error("Invalid key in payload");
+        if (!r2) throw new Error("R2 secrets are not set");
+        switch (job.kind) {
+          case "r2_delete_public":
+            await deleteObject(r2, r2.publicBucket, key);
+            await purgeCache(purgeUrls(key, mediaBase));
+            break;
+          case "r2_delete_private":
+            await deleteObject(r2, r2.privateBucket, key);
+            break;
+          case "r2_publish_photo": {
+            const source = job.payload?.source;
+            if (!isPhotoKey(source)) throw new Error("Invalid source in payload");
+            await copyObject(r2, { bucket: r2.privateBucket, key: source }, { bucket: r2.publicBucket, key });
+            const { error: publishError } = await db.rpc("finish_photo_publish", { p_key: key });
+            if (publishError) throw new Error(`finish_photo_publish failed: ${publishError.code}`);
+            break;
+          }
+          default:
+            throw new Error(`Unknown job kind: ${job.kind}`);
         }
-        default:
-          throw new Error(`Unknown job kind: ${job.kind}`);
       }
       ok = true;
     } catch (e) {

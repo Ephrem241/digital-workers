@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Ban, CircleCheck, CirclePause, CircleX, Clock, Eye, EyeOff, FileText, TriangleAlert, Undo2 } from "lucide-react";
+import { Ban, CircleCheck, CirclePause, CircleX, Clock, Eye, EyeOff, FileText, FlaskConical, TriangleAlert, Undo2 } from "lucide-react";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import type { PublishState } from "@/lib/admin-workers";
 import { ADMIN_TEXT } from "@/lib/constants";
@@ -64,6 +64,15 @@ export function NeedsReviewBadge() {
   return (
     <Badge tone="warning" icon={<TriangleAlert />}>
       {ADMIN_TEXT.payments.needsReview}
+    </Badge>
+  );
+}
+
+/** A test payment: no real money. */
+export function TestModeBadge() {
+  return (
+    <Badge tone="neutral" icon={<FlaskConical />}>
+      {ADMIN_TEXT.payments.test}
     </Badge>
   );
 }

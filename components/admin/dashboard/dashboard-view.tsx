@@ -15,9 +15,6 @@ import {
   periodLabel,
   relativeTime,
   salesSlices,
-  viewAllowed,
-  viewHref,
-  VIEWS,
   type AdminDashboard,
   type Metric,
   type Period,
@@ -28,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { Panel, PanelEmpty, PanelTitle } from "./panel";
 import { RecentTransactions } from "./recent-transactions";
 import { MainStats, SmallStats } from "./stat-cards";
+import { ViewControl } from "./view-control";
 
 const t = ADMIN_TEXT.dashboard;
 type Access = Pick<AdminAccess, "permissions">;
@@ -105,38 +103,6 @@ export function DashboardView({
 
       {d.transactions && <RecentTransactions transactions={d.transactions} />}
     </div>
-  );
-}
-
-/** Daily, Weekly, Monthly, Yearly. A step with too many points is not a link. */
-function ViewControl({ period, path }: { period: Period; path: string }) {
-  const a = t.analytics;
-  const look = "inline-flex h-9 items-center rounded-full px-2.5 text-small font-semibold sm:px-3 pointer-coarse:min-h-11";
-  return (
-    <ul aria-label={a.viewLabel} className="flex rounded-full bg-surface-muted p-1">
-      {VIEWS.map((v) => {
-        const current = v === period.view;
-        return (
-          <li key={v}>
-            {viewAllowed(v, period) ? (
-              <Link
-                href={viewHref(path, period, v)}
-                scroll={false}
-                aria-current={current ? "true" : undefined}
-                className={cn(look, current ? "bg-surface text-navy shadow-sm" : "text-text hover:text-navy")}
-              >
-                {a.views[v]}
-              </Link>
-            ) : (
-              <span title={a.tooManyPoints} className={cn(look, "cursor-not-allowed text-subtle")}>
-                {a.views[v]}
-                <span className="sr-only">, {a.tooManyPoints}</span>
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 

@@ -476,6 +476,19 @@ yet" state on the checkout page, not a simulated success.
 - Revenue is the sum of `succeeded`, `live` payments, so a refunded payment
   drops out of every total. Reason: the dashboard shows money we kept
   ([spec 0010](docs/specs/0010-admin-dashboard-from-design.md)).
+- `payments`, `contact_purchases` and `refunds` are written only through
+  database functions, and triggers refuse deletes, changed amounts and unknown
+  status moves. Reason: no client or server key can rewrite a financial record
+  ([spec 0014](docs/specs/0014-admin-transactions.md)).
+- A provider implements `supabase/functions/_shared/payments/provider.ts`; a
+  webhook body is only a hint, and `verifyPayment` decides. Reason: a forged or
+  old webhook can never unlock a contact
+  ([spec 0014](docs/specs/0014-admin-transactions.md)).
+- Webhook events are stored without their payload. Reason: payloads hold names
+  and phone numbers ([spec 0014](docs/specs/0014-admin-transactions.md)).
+- An admin can settle a payment issue with a note, which never grants access.
+  Reason: only a provider-confirmed payment unlocks a contact
+  ([spec 0014](docs/specs/0014-admin-transactions.md)).
 - The methods offered at checkout come from `payment_providers`; enable a row
   only after real test payments pass. Reason: the website and the mobile app
   never offer a method that does not work
@@ -686,6 +699,10 @@ bytes ([spec 0004](docs/specs/0004-clerk-auth-r2-media/index.md)).
 - Every job has retries with a limit, an idempotency key, and a "failed" state
   that an admin can see. A third-party outage must never undo or block a
   payment that already succeeded.
+- Pending payments are rechecked with the provider through the outbox
+  (`payment_check`), hourly for 7 days. Reason: a lost webhook must not leave a
+  customer who paid without the contact
+  ([spec 0014](docs/specs/0014-admin-transactions.md)).
 
 ### Checklist for every new feature
 1. Does any server copy remember something between requests? Move it to the

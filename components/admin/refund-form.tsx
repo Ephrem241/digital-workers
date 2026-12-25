@@ -1,11 +1,13 @@
 "use client";
 
 import { useActionState } from "react";
+import { useToast } from "@/components/ui/toast";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { REFUND_REASON_MAX, REFUND_REFERENCE_MAX } from "@/lib/admin-payments";
 import { ADMIN_TEXT } from "@/lib/constants";
 import { recordRefund } from "@/lib/services/admin-actions";
+import { withToast } from "./with-toast";
 import { Checkbox, FormMessage, initialAdminState, SubmitButton, Textarea, useFocusFirstError } from "./form-bits";
 
 /**
@@ -15,7 +17,7 @@ import { Checkbox, FormMessage, initialAdminState, SubmitButton, Textarea, useFo
  * The amount is formatted on the server and passed in as text, for display.
  */
 export function RefundForm({ paymentId, amount }: { paymentId: string; amount: string }) {
-  const [state, action, pending] = useActionState(recordRefund, initialAdminState);
+  const [state, action, pending] = useActionState(withToast(recordRefund, useToast()), initialAdminState);
   const formRef = useFocusFirstError(state);
   const t = ADMIN_TEXT.payments.refund;
   const v = state.status === "error" ? state.values : undefined;

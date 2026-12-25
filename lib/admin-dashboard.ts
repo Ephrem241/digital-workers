@@ -130,19 +130,24 @@ export function viewAllowed(view: ChartView, period: Pick<Period, "from" | "to">
   return pointsFor(view, daysInPeriod(period.from, period.to)) <= MAX_POINTS;
 }
 
+/** Other parameters of the page, kept when only the period changes. */
+export type KeptParams = Readonly<Record<string, string>>;
+
 /** Link to a range. The step is left out, so it follows the new length. */
-export function rangeHref(path: string, range: RangePreset): string {
-  return range === DEFAULT_RANGE ? path : `${path}?range=${range}`;
+export function rangeHref(path: string, range: RangePreset, keep: KeptParams = {}): string {
+  const q = new URLSearchParams({ ...(range !== DEFAULT_RANGE && { range }), ...keep }).toString();
+  return q ? `${path}?${q}` : path;
 }
 
 /** Link to the same range with another step. */
-export function viewHref(path: string, period: Period, view: ChartView): string {
+export function viewHref(path: string, period: Period, view: ChartView, keep: KeptParams = {}): string {
   const q = new URLSearchParams({ range: period.range });
   if (period.range === "custom") {
     q.set("from", period.from);
     q.set("to", period.to);
   }
   q.set("view", view);
+  for (const [name, value] of Object.entries(keep)) q.set(name, value);
   return `${path}?${q}`;
 }
 
@@ -214,14 +219,17 @@ export function percentChange(current: number, previous: number): number | null 
   return Math.round(((current - previous) / previous) * 100);
 }
 
-/** Whole percentages that add up to exactly 100 (largest remainder). */
-export function shares(amounts: readonly number[]): number[] {
+/**
+ * Whole percentages that add up to exactly 100 (largest remainder). Pass
+ * 1000 as `whole` for tenths of a percent.
+ */
+export function shares(amounts: readonly number[], whole = 100): number[] {
   const total = amounts.reduce((a, b) => a + b, 0);
   if (total <= 0) return amounts.map(() => 0);
-  const exact = amounts.map((a) => (a / total) * 100);
+  const exact = amounts.map((a) => (a / total) * whole);
   const out = exact.map(Math.floor);
   const order = exact.map((e, i) => [e - Math.floor(e), i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
-  let left = 100 - out.reduce((a, b) => a + b, 0);
+  let left = whole - out.reduce((a, b) => a + b, 0);
   for (const [, i] of order) {
     if (left-- <= 0) break;
     out[i] += 1;
@@ -292,6 +300,25 @@ export function smoothPath(points: readonly (readonly [number, number])[]): stri
       })
       .join("")
   );
+}
+
+/**
+ * The runs of neighbouring values, as points in a 100 by 100 box. null is a
+ * gap: the line stops and starts again, so it never invents a value.
+ */
+export function lineRuns(values: readonly (number | null)[], max: number): [number, number][][] {
+  const runs: [number, number][][] = [];
+  let open = false;
+  values.forEach((v, i) => {
+    if (v === null) {
+      open = false;
+      return;
+    }
+    if (!open) runs.push([]);
+    open = true;
+    runs[runs.length - 1].push([(i / Math.max(1, values.length - 1)) * 100, 100 - (max > 0 ? v / max : 0) * 100]);
+  });
+  return runs;
 }
 
 /* ------------------------------------------------------------------------- */

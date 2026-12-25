@@ -15,7 +15,7 @@ every layer you add here, with its reason and its cost.
 | Cloudflare R2, public bucket | Copies of the main photo of public workers (`workers.photo_key`) | No fee each time a photo is viewed, and it sits behind Cloudflare's CDN | 10 GB a month free, then storage per GB-month (USD 0.015, rising to 0.0185 from 2027-01-01) plus a fee per write and read operation |
 | Cloudflare R2, private bucket | Original worker photos (`worker_photos.photo_key`), opened by admins through links that expire within 5 minutes | A draft or suspended worker's photo must not be public ([spec 0011](specs/0011-admin-worker-management.md)) | Shares the same free 10 GB and prices. A public worker's main photo is stored twice |
 | Cloudflare Image Transformations | Resizes photos per device from the media domain (`lib/media-loader.ts`) | Small images on phones without Vercel's optimiser | 5,000 unique transformations a month free, then USD 0.50 per 1,000. Widths are fixed (96, 256, 384, 640, 828, 1200) to keep this small |
-| Outbox (`private.outbox_jobs`) + `outbox-worker` Edge Function + Supabase Cron | Copies a main photo to the public bucket when a worker goes public; R2 deletes and cache purges when it is replaced, hidden or deleted | The customer and admin never wait on Cloudflare, and a failure retries | Included in the Supabase plan (one cron run a minute, only when jobs are due) |
+| Outbox (`private.outbox_jobs`) + `outbox-worker` Edge Function + Supabase Cron | Copies a main photo to the public bucket when a worker goes public; R2 deletes and cache purges when it is replaced, hidden or deleted; hourly checks of pending payments with the provider (`payment_check`, idle until a provider is connected) | The customer and admin never wait on Cloudflare, and a failure retries | Included in the Supabase plan (one cron run a minute, only when jobs are due) |
 
 There is no Redis, queue service, search service, read replica or CDN layer
 beyond what Vercel and Supabase provide.
@@ -53,6 +53,9 @@ beyond what Vercel and Supabase provide.
 - **Dashboard figures are computed live** by `admin_dashboard`, with indexes
   on `payments (succeeded_at)` and `contact_purchases (created_at)`. Summary
   tables can come later, if the page is measured to be slow.
+- **Payment figures are computed live** by `admin_payment_analytics`
+  (migration 0018), and search uses `pg_trgm` indexes on the references. A cron
+  job queues payment checks every 5 minutes, at most 50 a run.
 - **Images go through our own loader, not Vercel's optimiser.** Vercel's
   Hobby quota returned 402 (commit 51e60e9). `lib/media-loader.ts` asks
   Cloudflare to resize worker photos when `NEXT_PUBLIC_MEDIA_RESIZE=on`
@@ -62,8 +65,8 @@ beyond what Vercel and Supabase provide.
 
 ## Not yet added
 
-- **More outbox job kinds** (emails, SMS, push, payment reconciliation).
-  The outbox exists for R2 copies and clean-up; add a `kind` per new job.
+- **More outbox job kinds** (emails, SMS, push).
+  The outbox exists for R2 files and payment checks; add a `kind` per new job.
 - **Payment provider.** Not chosen yet, so payments are blocked.
 - **Analytics and error tracking.** Not chosen yet. Ask before adding one.
 

@@ -6,7 +6,7 @@ import { CalendarDays, Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDisclosure } from "@/components/ui/use-disclosure";
-import { periodLabel, rangeHref, RANGES, type Period } from "@/lib/admin-dashboard";
+import { periodLabel, rangeHref, RANGES, type KeptParams, type Period } from "@/lib/admin-dashboard";
 import { ADMIN_TEXT } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -14,7 +14,18 @@ import { cn } from "@/lib/utils";
  * The date range for every figure, badge and chart on the dashboard. Presets
  * are links and the custom range is a GET form, so the URL keeps the choice.
  */
-export function RangePicker({ period, today, path }: { period: Period; today: string; path: string }) {
+export function RangePicker({
+  period,
+  today,
+  path,
+  keep = {},
+}: {
+  period: Period;
+  today: string;
+  path: string;
+  /** Other parameters of the page, for example table filters. */
+  keep?: KeptParams;
+}) {
   const t = ADMIN_TEXT.dashboard.range;
   const panelId = useId();
   const { open, setOpen, rootRef, buttonRef } = useDisclosure();
@@ -50,7 +61,7 @@ export function RangePicker({ period, today, path }: { period: Period; today: st
             return (
               <li key={r}>
                 <Link
-                  href={rangeHref(path, r)}
+                  href={rangeHref(path, r, keep)}
                   scroll={false}
                   aria-current={picked ? "true" : undefined}
                   onClick={() => setOpen(false)}
@@ -69,6 +80,9 @@ export function RangePicker({ period, today, path }: { period: Period; today: st
         <form method="get" action={path} className="mt-2 flex flex-col gap-3 border-t border-border px-2 pt-3 pb-2">
           <p className="text-small font-semibold text-navy">{t.custom}</p>
           <input type="hidden" name="range" value="custom" />
+          {Object.entries(keep).map(([name, value]) => (
+            <input key={name} type="hidden" name={name} value={value} />
+          ))}
           <Input id="range-from" name="from" type="date" label={t.from} defaultValue={period.from} min="2000-01-01" max={today} required />
           <Input id="range-to" name="to" type="date" label={t.to} defaultValue={period.to} min="2000-01-01" max={today} required />
           <Button type="submit" variant="navy" size="md">

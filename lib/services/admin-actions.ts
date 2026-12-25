@@ -21,7 +21,7 @@ import {
   type WorkerActionRow,
 } from "@/lib/admin-workers";
 import { isCustomerId, readDisableForm } from "@/lib/admin-customers";
-import { readRefundForm } from "@/lib/admin-payments";
+import { readIssueNote, readRefundForm } from "@/lib/admin-payments";
 import { ADMIN_TEXT, CACHE_TAGS, LOCATIONS, ROUTES } from "@/lib/constants";
 import { isWorkerUuid } from "@/lib/contact-unlock";
 import { isWorkerPhotoKey } from "@/lib/media";
@@ -419,4 +419,47 @@ export async function recordRefund(_prev: AdminFormState, formData: FormData): P
   refresh();
   const t = T.payments.refund;
   return { status: "success", message: parsed.value.revokeAccess ? t.recordedRevoked : t.recorded };
+}
+
+/**
+ * Say how an open payment issue was dealt with, which clears "Needs review".
+ * It moves no money and never unlocks a contact. The database refuses a
+ * payment without an open issue (DW019).
+ */
+export async function settlePaymentIssue(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
+  const paymentId = String(formData.get("paymentId") ?? "");
+  if (!isWorkerUuid(paymentId)) return { status: "error", message: T.errors.notFound };
+
+  const parsed = readIssueNote(formData);
+  if (!parsed.ok) {
+    return {
+      status: "error",
+      message: T.errors.fixFields,
+      fieldErrors: { note: T.fieldErrors[parsed.error] },
+      values: { note: parsed.note },
+    };
+  }
+
+  const { supabase } = await requireAdmin(ROUTES.adminPayment(paymentId), "finance");
+  const { error } = await supabase.rpc("admin_resolve_payment_issue", { p_id: paymentId, p_note: parsed.note });
+  if (error) return { ...dbError(error.code), values: { note: parsed.note } };
+
+  refresh();
+  return { status: "success", message: T.payments.settle.done };
+}
+
+/**
+ * Ask the provider about a pending payment. This only queues the check: the
+ * outbox worker asks the provider, and its answer decides the status.
+ */
+export async function requestPaymentCheck(_prev: AdminFormState, formData: FormData): Promise<AdminFormState> {
+  const paymentId = String(formData.get("paymentId") ?? "");
+  if (!isWorkerUuid(paymentId)) return { status: "error", message: T.errors.notFound };
+
+  const { supabase } = await requireAdmin(ROUTES.adminPayment(paymentId), "finance");
+  const { error } = await supabase.rpc("admin_request_payment_check", { p_id: paymentId });
+  if (error) return dbError(error.code);
+
+  refresh();
+  return { status: "success", message: T.payments.checkNow.done };
 }

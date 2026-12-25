@@ -38,7 +38,8 @@ checkout.
 
 A verified payment that does not match, or that did not give access, keeps the
 reason in `payments.issue`. The customer sees "We're checking this payment";
-admins see "Needs review" on `/admin/payments`. Recording a refund settles it.
+admins see "Needs review" on `/admin/payments`. Recording a refund, or settling
+it with a note (0018), closes it.
 
 ## Tables
 
@@ -47,8 +48,10 @@ admins see "Needs review" on `/admin/payments`. Recording a refund settles it.
 | `categories` | Worker categories (seeded with the initial 8) | Everyone (active ones); admins all | Admins |
 | `workers` | Public profile, price in santim, `is_listed`, consent date. **No phone.** | Everyone (listed workers, public columns only); admins all | Admins |
 | `worker_contacts` | Phone number (E.164) | Admins, and customers with a `contact_purchases` row for that worker | Admins |
-| `payments` | One row per provider checkout; `unique (provider, provider_reference)` | The customer it belongs to; admins | Server-side payment code only (step 8) |
-| `contact_purchases` | Access to one contact; at most one live (not revoked) row per `(customer_id, worker_id)` (migration 0007) | The customer it belongs to; admins | Server-side payment code only (step 8) |
+| `payments` | One row per provider checkout; `unique (provider, provider_reference)` | The customer it belongs to; admins | Database functions only (0018) |
+| `contact_purchases` | Access to one contact; at most one live (not revoked) row per `(customer_id, worker_id)` (migration 0007) | The customer it belongs to; admins | Database functions only (0018) |
+| `private.payment_events` | Provider events: id, type, result, times received. Never the payload (0018) | Nobody directly; `finance` admins through `admin_payment_history` | `begin_payment_event`, `finish_payment_event` |
+| `private.payment_issue_resolutions` | Notes on settled payment issues (0018) | Nobody directly; `finance` admins through `admin_get_payment` | `admin_resolve_payment_issue` |
 | `private.rate_limit_counters` | Per-account counters | Nobody (definer function only) | `private.consume_rate_limit` |
 
 A worker can only be listed once an admin has recorded consent
@@ -86,15 +89,29 @@ still returns only the contacts they bought, so it cannot reveal anything new.
 
 ## To do in build step 8 (payment integration)
 
-The database side is ready. A provider still needs:
+The database, the webhook flow and the hourly check of pending payments are
+ready ([spec 0014](specs/0014-admin-transactions.md)), but no provider is
+connected. To add one:
 
-- A row in `payment_providers`, enabled only after real test payments pass.
-- An Edge Function that calls `create_contact_payment`, starts the payment
-  with the provider, and returns its checkout address. Then Pay Now is enabled.
-- A webhook Edge Function that checks the signature, asks the provider's
-  verify API for the truth, and calls `record_verified_payment` or
-  `close_unpaid_payment`. It must be safe to receive the same event many times.
-- A scheduled check of payments left `pending`, through the outbox worker.
+1. Write `supabase/functions/_shared/payments/<code>.ts`, implementing
+   `PaymentProvider` from `provider.ts`: `readWebhook` checks the signature on
+   the raw body, and `verifyPayment` asks the provider's API. Add it to
+   `registry.ts`. Its keys are Edge Function secrets.
+2. Add its row to `payment_providers` in `test` mode, not enabled.
+3. Write an Edge Function that calls `create_contact_payment`, starts the
+   payment with the provider and returns its checkout address. Then enable Pay
+   Now.
+4. Deploy `payment-webhook` and `outbox-worker`, and give the provider the
+   address `/functions/v1/payment-webhook/<code>`.
+5. Pass real test payments: paid, failed, cancelled, wrong amount, and the same
+   event twice. Only then enable the row.
+
+`process.ts` is shared by the webhook and the hourly check. It never uses the
+status or amount in a webhook: `verifyPayment` decides, and
+`record_verified_payment` checks the amount, currency, mode and duplicates.
+
+Still to build with the provider:
+
 - Refunds through the provider: call the provider's refund API first, then
   `admin_record_refund` to record it. Until then the admin pays back outside
   the app and only records it.
