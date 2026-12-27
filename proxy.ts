@@ -1,6 +1,6 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
-import { isGuestOnlyPath, isProtectedPath, safeNextPath } from "@/lib/auth";
+import { afterLoginPath, isGuestOnlyPath, isProtectedPath } from "@/lib/auth";
 
 /**
  * Runs before every page request. With Clerk keys set it lets Clerk read the
@@ -23,7 +23,7 @@ const withClerk = clerkMiddleware(async (auth, request) => {
   }
 
   if (isAuthenticated && isGuestOnlyPath(pathname)) {
-    const target = safeNextPath(request.nextUrl.searchParams.get("next"));
+    const target = afterLoginPath(request.nextUrl.searchParams.get("next"));
     return NextResponse.redirect(new URL(target, request.url));
   }
 });

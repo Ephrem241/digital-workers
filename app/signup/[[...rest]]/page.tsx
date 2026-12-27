@@ -4,7 +4,7 @@ import { SignUp } from "@clerk/nextjs";
 import { FormAlert } from "@/components/forms/form-alert";
 import { AuthCard } from "@/components/layout/auth-card";
 import { AuthFormSkeleton, AuthShell } from "@/components/layout/auth-shell";
-import { DEFAULT_AFTER_LOGIN, safeNextPath } from "@/lib/auth";
+import { afterLoginPath, DEFAULT_AFTER_LOGIN, safeNextPath } from "@/lib/auth";
 import { isClerkConfigured } from "@/lib/clerk";
 import { CLERK_AUTH_CARD } from "@/lib/clerk-appearance";
 import { AUTH_TEXT, ROUTES } from "@/lib/constants";
@@ -54,8 +54,8 @@ function SignupContent({ next }: { next: string }) {
         path={ROUTES.signup}
         routing="path"
         appearance={CLERK_AUTH_CARD}
-        forceRedirectUrl={next}
-        signInForceRedirectUrl={next}
+        forceRedirectUrl={afterLoginPath(next)}
+        signInForceRedirectUrl={afterLoginPath(next)}
         signInUrl={next === DEFAULT_AFTER_LOGIN ? ROUTES.login : ROUTES.loginThen(next)}
       />
     </>

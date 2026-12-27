@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { authPageHref, DEFAULT_AFTER_LOGIN, isGuestOnlyPath, isProtectedPath, safeNextPath, validateFullName } from "./auth.ts";
+import { AFTER_LOGIN_ROUTE, afterLoginPath, authPageHref, DEFAULT_AFTER_LOGIN, isGuestOnlyPath, isProtectedPath, safeNextPath, validateFullName } from "./auth.ts";
 
 test("safeNextPath keeps same-site paths with query and hash", () => {
   assert.equal(safeNextPath("/workers/w-1#contact"), "/workers/w-1#contact");
@@ -60,6 +60,15 @@ test("validateFullName: trims, collapses spaces and applies the name limits", ()
   assert.deepEqual(validateFullName({ fullName: undefined }).errors, { fullName: "required" });
   assert.deepEqual(validateFullName({ fullName: "a".repeat(81) }).errors, { fullName: "nameTooLong" });
   assert.deepEqual(validateFullName({ fullName: "a".repeat(80) }).errors, {});
+});
+
+test("afterLoginPath picks the page by role unless a safe return path was given", () => {
+  for (const next of [undefined, null, "", DEFAULT_AFTER_LOGIN, "https://evil.example", "//evil.example", "/login"]) {
+    assert.equal(afterLoginPath(next), AFTER_LOGIN_ROUTE, String(next));
+  }
+  assert.equal(afterLoginPath("/workers/w-1#contact"), "/workers/w-1#contact");
+  assert.equal(afterLoginPath("/admin/workers"), "/admin/workers");
+  assert.equal(afterLoginPath("/account/contacts"), "/account/contacts");
 });
 
 test("authPageHref links the two auth pages and keeps a safe next", () => {

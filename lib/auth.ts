@@ -36,6 +36,18 @@ export function safeNextPath(raw: unknown, fallback: string = DEFAULT_AFTER_LOGI
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
+/** Picks the page by role: /admin for admins, /account for customers. */
+export const AFTER_LOGIN_ROUTE = "/auth/continue";
+
+/**
+ * Where to go once signed in: the safe return path when one was given,
+ * otherwise the route that picks the page by role.
+ */
+export function afterLoginPath(next: unknown): string {
+  const target = safeNextPath(next);
+  return target === DEFAULT_AFTER_LOGIN ? AFTER_LOGIN_ROUTE : target;
+}
+
 const AUTH_PATHS = ["/login", "/signup", "/forgot-password", "/auth"];
 
 export type AuthMode = "login" | "signup";
