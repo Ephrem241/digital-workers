@@ -206,6 +206,28 @@ Open to every admin role; each admin sees only their own.
   too long, and schedules.
 - **Email later:** `private.notification_deliveries` is ready and empty.
 
+## Support (migration 0024)
+
+`/admin/support` lists the tickets, and `?ticket=<number>` opens one.
+`/admin/support/new` opens a ticket for a customer.
+
+- **Who:** the Admin role handles every ticket but sees no payment details. Finance
+  Admin sees only payment, refund and contact-unlock tickets, with the linked
+  payment. Super Admin sees everything. The database decides for each ticket.
+- **Statuses:** Open, In Progress, Pending Customer, Resolved, Closed. A customer's
+  reply opens a resolved ticket again for 14 days; then it closes by itself. Only a
+  Super Admin can reopen a closed ticket. Nobody can write in a closed one.
+- **Notes** are in their own table, which no customer function reads. They cannot
+  be changed or deleted.
+- **Refunds:** a ticket only links to a payment. Checks and refunds are on the
+  transaction page.
+- **Files:** JPEG, PNG, WebP and PDF, 5 MB each, 3 per message, in the private
+  bucket. Pictures are drawn again in the browser, which removes the place they were
+  taken. `support-files` checks the first bytes. There is no virus scan, so
+  be careful with PDFs.
+- **Deleted:** closed tickets after 12 months, files that were never sent after a day.
+- **Limits:** 10 open tickets per customer, and hourly limits on messages and files.
+
 ## Reports (migration 0019)
 
 Only the `finance` permission opens them. Figures about customers are totals:
@@ -376,7 +398,10 @@ follows once the outbox has copied it.
 | `lib/admin-settings.ts`, `lib/public-settings.ts` | Pure logic for settings: tab access, validation, mappers, status. Tested. |
 | `lib/services/admin-settings.ts`, `admin-settings-actions.ts`, `admin-sessions.ts` | Settings reads, Server Actions, and Clerk sessions and two-factor. |
 | `components/admin/settings/`, `components/admin/notifications/` | The settings tabs and shared pieces; the Notifications Center and the bell. |
-| `lib/admin-notifications.ts`, `lib/services/admin-notifications.ts`, `admin-notification-actions.ts`, `notification-signal.ts` | Pure logic (tested), reads, writes, and the live signal. |
+| `lib/admin-notifications.ts`, `lib/services/admin-notifications.ts`, `admin-notification-actions.ts`, `live-signal.ts`, `components/live/` | Pure logic (tested), reads, writes, and the live signal, which Support shares. |
+| `lib/support.ts`, `lib/services/admin-support.ts`, `admin-support-actions.ts`, `support.ts`, `support-actions.ts`, `lib/support-upload.ts` | Support tickets: pure logic (tested), reads and writes for admins and customers, file uploads. |
+| `components/admin/support/`, `components/support/`, `components/account/support/` | The Support page; the conversation, reply form and files both sides share; the customer's pages. |
+| `supabase/functions/support-files`, `supabase/migrations/0024_support_tickets.sql` | File uploads, checks and links; tables, rules and functions of tickets. |
 | `supabase/migrations/0022_admin_notifications.sql`, `0023_remove_admin_alerts.sql` | Notifications; removing the older alerts. |
 | `supabase/functions/settings-status` | Storage, provider code and secret names (never values). Needs `finance`. |
 | `supabase/migrations/0020_admin_settings.sql` | Settings, admins, subcategories, price rules, alerts, system status. |

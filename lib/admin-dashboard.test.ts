@@ -203,8 +203,8 @@ test("activity rows", () => {
 
 test("areas per role", () => {
   assert.deepEqual(visibleAreas({ permissions: ["finance"] }), ["purchase", "finance"]);
-  assert.deepEqual(visibleAreas({ permissions: ["workers", "customers"] }), ["worker", "category", "customer", "purchase"]);
-  assert.equal(visibleAreas({ permissions: ["workers", "customers", "finance", "roles"] }).length, 7);
+  assert.deepEqual(visibleAreas({ permissions: ["workers", "customers"] }), ["worker", "category", "customer", "purchase", "support"]);
+  assert.equal(visibleAreas({ permissions: ["workers", "customers", "finance", "roles"] }).length, 8);
 });
 
 test("activity in words, linked only where the role may go", () => {

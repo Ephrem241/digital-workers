@@ -32,9 +32,9 @@ test("each action's id argument exists in its database function", () => {
 });
 
 test("every admin write the website makes is audited when it is refused", () => {
-  const code = ["admin-actions", "admin-settings-actions", "admin-notification-actions", "admin", "admin-audit"].map((f) => read(`./services/${f}.ts`)).join("\n");
-  // Reading and archiving only change the admin's own list (spec 0018).
-  const reads = /^admin_(list|get|audit_overview|payment_|report|dashboard|customer_|worker_|system_|search|price_history|record_failure|mark_notifications_read$|mark_all_notifications_read$|archive_notification$)/;
+  const code = ["admin-actions", "admin-settings-actions", "admin-notification-actions", "admin-support-actions", "admin-support", "admin", "admin-audit"].map((f) => read(`./services/${f}.ts`)).join("\n");
+  // Reading and archiving only change the admin's own list (specs 0018 and 0019).
+  const reads = /^admin_(list|get|audit_overview|payment_|report|dashboard|customer_|worker_|system_|search|price_history|record_failure|mark_notifications_read$|mark_all_notifications_read$|archive_notification$|support_overview$|mark_ticket_read$)/;
   const missing = [...code.matchAll(/rpc\(\s*"(admin_\w+)"/g)]
     .map((m) => m[1])
     .filter((n) => !names.includes(n as AuditAction) && !reads.test(n));

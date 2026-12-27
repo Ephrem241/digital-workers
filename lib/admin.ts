@@ -607,6 +607,12 @@ export type AdminErrorKind =
   | "providerRefused"
   | "accountSuspended"
   | "wrongSubcategory"
+  | "ticketState"
+  | "fileNotReady"
+  | "cannotHandle"
+  | "tooManyTickets"
+  | "notCustomersRecord"
+  | "accountDeleted"
   | "tooManyRequests"
   | "invalid"
   | "generic";
@@ -670,6 +676,18 @@ export function adminErrorKind(code: string | undefined): AdminErrorKind {
       return "accountSuspended";
     case "DW028":
       return "wrongSubcategory";
+    case "DW029":
+      return "ticketState";
+    case "DW030":
+      return "fileNotReady";
+    case "DW031":
+      return "cannotHandle";
+    case "DW032":
+      return "tooManyTickets";
+    case "DW033":
+      return "notCustomersRecord";
+    case "DW016":
+      return "accountDeleted";
     case "PT429":
       return "tooManyRequests";
     case "23505":

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
+import { ADMIN_TEXT, ROUTES, SUPPORT_TEXT } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 /** `boxed` puts the arrow in a white square, as on the Add New Worker design. */
@@ -45,6 +45,10 @@ export function BackToPayments() {
 
 export function BackToAuditLog() {
   return <BackLink href={ROUTES.adminAuditLog} label={ADMIN_TEXT.auditLog.back} />;
+}
+
+export function BackToSupport() {
+  return <BackLink href={ROUTES.adminSupport} label={SUPPORT_TEXT.admin.detail.back} />;
 }
 
 export function BackToReports() {

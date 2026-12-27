@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import {
   describeNotification,
   detailAction,
@@ -35,8 +35,10 @@ const row: NotificationRow = {
 const make = (over: Partial<NotificationRow>) => notificationFromRow({ ...row, ...over })!;
 
 test("the rules here are the rules in the database, and every kind has words", () => {
-  const sql = readFileSync(new URL("../supabase/migrations/0022_admin_notifications.sql", import.meta.url), "utf8");
-  const body = /function private\.notification_rule[\s\S]*?\$\$([\s\S]*?)\$\$/.exec(sql)?.[1] ?? "";
+  const dir = new URL("../supabase/migrations/", import.meta.url);
+  const sql = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort().map((f) => readFileSync(new URL(f, dir), "utf8")).join("\n");
+  // The latest version wins.
+  const body = [...sql.matchAll(/function private\.notification_rule\([\s\S]*?\$\$([\s\S]*?)\$\$/g)].at(-1)?.[1] ?? "";
   const inSql = new Set([...body.matchAll(/'([a-z_0-9]+)'/g)].map((m) => m[1]));
   for (const [kind, [category, priority]] of Object.entries(NOTIFICATION_RULES)) {
     assert.ok(inSql.has(kind), `${kind} is in the database`);
@@ -52,9 +54,9 @@ test("the rules here are the rules in the database, and every kind has words", (
 });
 
 test("each role sees only its own categories", () => {
-  assert.deepEqual(visibleCategories(SUPER), ["system", "payments", "workers", "customers", "security"]);
-  assert.deepEqual(visibleCategories(FINANCE), ["payments"]);
-  assert.deepEqual(visibleCategories(ADMIN), ["workers", "customers"]);
+  assert.deepEqual(visibleCategories(SUPER), ["system", "payments", "workers", "customers", "support", "security"]);
+  assert.deepEqual(visibleCategories(FINANCE), ["payments", "support"]);
+  assert.deepEqual(visibleCategories(ADMIN), ["workers", "customers", "support"]);
 });
 
 test("filters: only known values, and the address keeps them", () => {
@@ -113,6 +115,11 @@ test("links: only for a role that may open them, and never to a deleted record",
   assert.equal(describeNotification(security, SUPER).action?.href, "/admin/audit-log/123");
   const job = make({ category: "system", area: "system", kind: "job_failed" });
   assert.equal(describeNotification(job, SUPER).action?.href, "/admin/settings/system");
+  const ticket = make({ category: "support", area: "support", kind: "ticket_created", worker_id: null, worker_name: null, profile_id: "user_c", profile_name: "Hana", details: { ticket: 142, category: "refund", subject: "secret text" } });
+  assert.equal(describeNotification(ticket, SUPER).text, "Hana opened #TK-00142 (Refund Requests).");
+  assert.ok(!JSON.stringify(describeNotification(ticket, SUPER)).includes("secret text"));
+  assert.equal(describeNotification(ticket, FINANCE).action?.href, "/admin/support?ticket=142");
+  assert.equal(describeNotification(ticket, { permissions: ["workers"] }).action, null);
 });
 
 test("details: a worker who was already reviewed is viewed, not reviewed", () => {
@@ -133,8 +140,8 @@ test("figures: refuse an answer they do not understand, and never round up to 10
   assert.equal(notificationOverviewFromJson({ unread: 0, total: 0, today: 0, newest_id: null, categories: {}, health: { ...health, failed: null } })?.newestId, null);
 });
 
-test("preferences: four yes or no answers, and nothing about security is read", () => {
-  assert.equal(isPreferences({ system: true, payments: false, workers: true, customers: true }), true);
-  assert.equal(isPreferences({ system: true, payments: "no", workers: true, customers: true }), false);
+test("preferences: five yes or no answers, and nothing about security is read", () => {
+  assert.equal(isPreferences({ system: true, payments: false, workers: true, customers: true, support: true }), true);
+  assert.equal(isPreferences({ system: true, payments: "no", workers: true, customers: true, support: true }), false);
   assert.equal(isPreferences(null), false);
 });

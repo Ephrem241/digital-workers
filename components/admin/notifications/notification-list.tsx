@@ -98,7 +98,7 @@ function Tabs({ overview, filters, access, path }: { overview: NotificationOverv
                 scroll={false}
                 aria-current={current ? "true" : undefined}
                 className={cn(
-                  "inline-flex h-11 items-center rounded-full px-4 text-small xl:px-2.5 font-semibold whitespace-nowrap transition-colors",
+                  "inline-flex h-11 items-center rounded-full px-4 text-small font-semibold whitespace-nowrap transition-colors max-2xl:xl:px-2 max-2xl:xl:text-caption",
                   current ? "bg-green text-white shadow-glow-green" : "text-navy hover:bg-green-50 hover:text-green-700",
                 )}
               >

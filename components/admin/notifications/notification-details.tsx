@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowLeft, Briefcase, CalendarDays, Clock, CreditCard, MapPin, MousePointerClick, PencilLine, SearchX, UserRound, X } from "lucide-react";
+import { ArrowLeft, Briefcase, CalendarDays, Clock, CreditCard, Headset, MapPin, MousePointerClick, PencilLine, SearchX, UserRound, X } from "lucide-react";
 import { ListError } from "@/components/account/list-states";
 import { PaymentBadge, TestModeBadge, VerificationBadge } from "@/components/admin/status-badges";
 import { AdminPhoto, PrivatePhotos } from "@/components/admin/workers/private-photos";
+import { TicketPriorityBadge, TicketStatusBadge } from "@/components/support/badges";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { IconCircle } from "@/components/ui/icon-circle";
@@ -11,8 +12,9 @@ import type { AdminAccess } from "@/lib/admin-access";
 import { activityActor } from "@/lib/admin-activity";
 import { formatDateTime, relativeTime } from "@/lib/admin-dashboard";
 import { describeNotification, detailAction, type NotificationDetail } from "@/lib/admin-notifications";
-import { ADMIN_TEXT } from "@/lib/constants";
+import { ADMIN_TEXT, SUPPORT_TEXT } from "@/lib/constants";
 import { formatEtb } from "@/lib/pricing";
+import { ticketCode } from "@/lib/support";
 import { cn } from "@/lib/utils";
 import type { VerificationStatus } from "@/types";
 import { DetailActions } from "./detail-actions";
@@ -133,8 +135,24 @@ function Frame({ closeHref, children }: { closeHref: string; children: ReactNode
 
 /** The record it is about, as it is now. */
 function Record({ detail }: { detail: NotificationDetail }) {
-  const { notification: n, worker, payment, person } = detail;
+  const { notification: n, worker, payment, person, ticket } = detail;
   const e = n.event;
+
+  if (n.category === "support" && ticket) {
+    return (
+      <Box
+        title={ticketCode(ticket.id)}
+        badges={
+          <>
+            <TicketStatusBadge status={ticket.status} view="admin" />
+            <TicketPriorityBadge priority={ticket.priority} long />
+          </>
+        }
+      >
+        <Fact icon={<Headset />}>{SUPPORT_TEXT.categories[ticket.category]}</Fact>
+      </Box>
+    );
+  }
 
   if (n.category === "payments" && payment) {
     return (

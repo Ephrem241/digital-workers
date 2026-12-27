@@ -2,7 +2,7 @@ import { ArrowRight, Headset } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { ACCOUNT_TEXT, ROUTES } from "@/lib/constants";
 
-/** "Need Help?" with a link to the real Contact page. No support claims we can't keep. */
+/** "Need Help?" with a link to the support tickets (spec 0019). No support claims we can't keep. */
 export function HelpCard() {
   const t = ACCOUNT_TEXT.overview.help;
   return (
@@ -16,7 +16,7 @@ export function HelpCard() {
           <p className="text-small text-text">{t.text}</p>
         </div>
       </div>
-      <ButtonLink href={ROUTES.contact} fullWidth trailingIcon={<ArrowRight aria-hidden="true" className="size-4" />}>
+      <ButtonLink href={ROUTES.accountSupport} fullWidth trailingIcon={<ArrowRight aria-hidden="true" className="size-4" />}>
         {t.cta}
       </ButtonLink>
     </section>

@@ -37,6 +37,13 @@ import { SecurityTab } from "@/components/admin/settings/security-tab";
 import { SettingsError, SettingsHeading, SettingsSkeleton, StatusPill } from "@/components/admin/settings/settings-frame";
 import { SettingsTabs } from "@/components/admin/settings/settings-tabs";
 import { SystemTab } from "@/components/admin/settings/system-tab";
+import { CreateTicketView } from "@/components/admin/support/create-view";
+import { NewTicketButton, SupportFigures, SupportFiguresSkeleton, SupportHeading, SupportWorkspace } from "@/components/admin/support/support-frame";
+import { TicketDetails, TicketDetailsSkeleton } from "@/components/admin/support/ticket-details";
+import { TicketList, TicketListSkeleton } from "@/components/admin/support/ticket-list";
+import { RequestForm } from "@/components/account/support/request-form";
+import { MyTicketList } from "@/components/account/support/ticket-list";
+import { MyTicketView } from "@/components/account/support/ticket-view";
 import { WorkerDetail } from "@/components/admin/workers/worker-detail";
 import { WorkerForm } from "@/components/admin/workers/worker-form";
 import { WorkerPreview } from "@/components/admin/workers/worker-preview";
@@ -64,7 +71,10 @@ import { systemHealth, visibleTabs } from "@/lib/admin-settings";
 import { readWorkerFilters, workerCode } from "@/lib/admin-workers";
 import { ethiopianToday, readPeriod, type Period } from "@/lib/admin-dashboard";
 import { isClerkConfigured } from "@/lib/clerk";
-import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
+import { ADMIN_TEXT, ROUTES, SUPPORT_TEXT } from "@/lib/constants";
+import { replyToTicket } from "@/lib/services/admin-support-actions";
+import { replyToMyTicket } from "@/lib/services/support-actions";
+import { handledCategories, readTicketFilters, ticketCode, ticketIdFromParam, ticketsHref, TICKETS_PAGE_SIZE } from "@/lib/support";
 import {
   DEMO_ADMIN_CATEGORIES,
   DEMO_FORM_CATEGORIES,
@@ -74,6 +84,13 @@ import {
   DEMO_PAYMENT_PROVIDERS,
   DEMO_PRICE_RULES,
   DEMO_SETTINGS_CATEGORIES,
+  DEMO_SUPPORT_OVERVIEW,
+  DEMO_TICKET_HANDLERS,
+  demoMyTicket,
+  demoMyTickets,
+  demoTicket,
+  demoTicketPayments,
+  demoTickets,
   DEMO_WORKER_COUNTS,
   DEMO_WORKER_HISTORY,
   DEMO_WORKER_LOCATIONS,
@@ -118,7 +135,10 @@ export const metadata: Metadata = { title: "Admin dashboard (demo)", robots: { i
  * /settings-payments-empty, /settings-problems (failed checks) and
  * /settings-loading. Notifications (spec 0018): /notifications (with ?open=24 to
  * 15, and the filters), /notifications-finance, /notifications-empty,
- * /notifications-loading and /notifications-failed. The permission lists below are for this preview only; the
+ * /notifications-loading and /notifications-failed. Support (spec 0019): /support
+ * (with ?ticket=142 to 136, and the filters), /support-admin, /support-finance,
+ * /support-empty, /support-loading, /support-failed, /support-new, and the
+ * customer's pages /support-customer (with ?ticket=) and /support-customer-empty. The permission lists below are for this preview only; the
  * real ones come from Postgres.
  */
 const PREVIEW: Record<AdminRole, AdminPermission[]> = {
@@ -166,7 +186,11 @@ async function Preview({ params, searchParams }: Props) {
   const settings = settingsPreview(slug, now, access);
   const audit = auditPreview(slug, path, sp, today, now, access);
   const notifications = notificationsPreview(slug, path, sp, now, access);
-  const currentHref = settings
+  const support = supportPreview(slug, path, sp, now, access);
+  if (support && slug.startsWith("support-customer")) return support;
+  const currentHref = support
+    ? ROUTES.adminSupport
+    : settings
     ? ROUTES.adminSettings
     : notifications
     ? ROUTES.adminNotifications
@@ -209,6 +233,7 @@ async function Preview({ params, searchParams }: Props) {
   if (settings) return frame(settings);
   if (audit) return frame(audit);
   if (notifications) return frame(notifications);
+  if (support) return frame(support);
 
   return frame(
     <>
@@ -371,6 +396,87 @@ function notificationsPreview(
           />
         }
         preferences={<PreferencesCard access={seen} />}
+      />
+    </>
+  );
+}
+
+/** The Support Center and the customer's support pages, or null. Sending and saving need a real account. */
+function supportPreview(
+  slug: string,
+  path: string,
+  sp: Record<string, string | string[] | undefined>,
+  now: Date,
+  access: AdminAccess,
+): ReactNode {
+  if (!slug.startsWith("support")) return null;
+  const openId = ticketIdFromParam(sp.ticket);
+  if (slug.startsWith("support-customer")) {
+    const mine = slug === "support-customer-empty" ? [] : demoMyTickets(now);
+    const open = mine.find((k) => k.id === openId);
+    return (
+      <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
+        <h1 className="text-h2">{open ? `${ticketCode(open.id)} ${open.subject}` : SUPPORT_TEXT.customer.title}</h1>
+        {open ? (
+          <MyTicketView ticket={demoMyTicket(open)} send={replyToMyTicket} />
+        ) : (
+          <div className="grid items-start gap-6 xl:grid-cols-2">
+            <Card>
+              <RequestForm payments={[{ value: "demo", label: "Demo payment" }]} workers={[]} />
+            </Card>
+            <MyTicketList tickets={mine} />
+          </div>
+        )}
+      </main>
+    );
+  }
+  if (slug === "support-new") return <CreateTicketView customer={{ id: "user_demo", fullName: "Demo Customer", email: "customer@example.com" }} search="" found={undefined} path={path} />;
+  if (slug === "support-loading") {
+    return (
+      <>
+        <SupportHeading mayCreate={null} />
+        <SupportFiguresSkeleton />
+        <SupportWorkspace open={false} list={<TicketListSkeleton />} details={<TicketDetailsSkeleton />} />
+      </>
+    );
+  }
+  const failed = slug === "support-failed";
+  const role = slug === "support-finance" ? "finance_admin" : slug === "support-admin" ? "admin" : null;
+  const seen: AdminAccess = role ? { ...access, role, permissions: PREVIEW[role] } : access;
+  const filters = readTicketFilters(sp);
+  const all = slug === "support-empty" ? [] : demoTickets(now).filter((k) => handledCategories(seen).includes(k.category));
+  const items = all.filter(
+    (k) =>
+      (!filters.category || k.category === filters.category) &&
+      (!filters.priority || k.priority === filters.priority) &&
+      (!filters.state || k.status === filters.state) &&
+      k.subject.toLowerCase().includes(filters.q.toLowerCase()),
+  );
+  const overview = failed
+    ? null
+    : slug === "support-empty"
+      ? { ...DEMO_SUPPORT_OVERVIEW, total: 0, open: 0, inProgress: 0, pending: 0, finished: 0, high: 0, complaints: 0, createdChange: null, finishedChange: null }
+      : DEMO_SUPPORT_OVERVIEW;
+  const total = items.length === TICKETS_PAGE_SIZE ? DEMO_SUPPORT_OVERVIEW.total : items.length;
+  const found = all.find((k) => k.id === openId);
+  return (
+    <>
+      <SupportHeading mayCreate={can(seen, "customers") && <NewTicketButton />} />
+      <SupportFigures overview={overview} path={path} />
+      <SupportWorkspace
+        open={openId !== null}
+        list={
+          <TicketList
+            result={failed ? null : { items, total, page: 1, totalPages: Math.max(1, Math.ceil(total / TICKETS_PAGE_SIZE)) }}
+            overview={overview} filters={filters} page={1} openId={openId} access={seen} path={path}
+          />
+        }
+        details={
+          <TicketDetails
+            ticket={openId === null ? undefined : failed ? "error" : found ? demoTicket(found, seen.permissions) : null}
+            handlers={DEMO_TICKET_HANDLERS} payments={demoTicketPayments(now)} access={seen} closeHref={ticketsHref(path, filters)} send={replyToTicket}
+          />
+        }
       />
     </>
   );

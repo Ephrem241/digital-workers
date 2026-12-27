@@ -52,6 +52,20 @@ import { DEFAULT_PUBLIC_SETTINGS } from "./public-settings.ts";
 import { addDays, daysInPeriod, type AdminDashboard, type Figure, type Period } from "./admin-dashboard.ts";
 import type { WorkerCounts, WorkerHistoryEntry, WorkerLocation } from "./admin-workers.ts";
 import type { PurchaseDetail } from "./account.ts";
+import type {
+  AdminTicket,
+  MyTicket,
+  MyTicketDetail,
+  SupportOverview,
+  TicketCategory,
+  TicketFile,
+  TicketHandler,
+  TicketListItem,
+  TicketMessage,
+  TicketPayment,
+  TicketPriority,
+  TicketStatus,
+} from "./support.ts";
 import type { Checkout, CheckoutWorker, PaymentMethod } from "./checkout.ts";
 import type { Availability, Testimonial, WorkerProfile, WorkerSummary } from "@/types";
 
@@ -552,7 +566,7 @@ export function demoAdminActivity(now: Date): ActivityEvent[] {
     actor: null, worker: null, profile: null, paymentId: null, amountSantim: null, category: null, changed: [],
     oldStatus: null, status: null, oldPriceSantim: null, priceSantim: null, oldRole: null, role: null,
     issue: null, revokedAccess: false, testMode: false, provider: null, providerState: null, rows: null, report: null, format: null, backfilled: false,
-    subcategory: null, job: null, priceRules: null,
+    subcategory: null, job: null, ticket: null, priceRules: null,
   };
   const events: (Partial<ActivityEvent> & Pick<ActivityEvent, "area" | "kind">)[] = [
     { area: "worker", kind: "worker_verified", worker, actor: admin, changed: ["status"], oldStatus: "pending", status: "verified" },
@@ -584,7 +598,7 @@ export function demoAdminActivity(now: Date): ActivityEvent[] {
 
 /* Notifications previews (spec 0018): one of each look, newest first. No contact details. */
 
-export const DEMO_NOTIFICATION_PREFERENCES: NotificationPreferences = { system: true, payments: true, workers: true, customers: false };
+export const DEMO_NOTIFICATION_PREFERENCES: NotificationPreferences = { system: true, payments: true, workers: true, customers: false, support: true };
 
 export function demoNotifications(now: Date): AdminNotification[] {
   const none = {
@@ -601,6 +615,7 @@ export function demoNotifications(now: Date): AdminNotification[] {
     [{ ...payment, area: "finance", kind: "payment_confirmed" }, 5],
     [{ ...payment, area: "finance", kind: "payment_failed", payment_reference: "DEMO-001242" }, 12],
     [{ ...customer, area: "customer", kind: "customer_registered" }, 18],
+    [{ ...customer, area: "support", kind: "ticket_created", details: { ticket: 142, category: "payment", priority: "high" } }, 40],
     [{ ...worker, ...admin, area: "worker", kind: "worker_verified" }, 60],
     [{ ...admin, area: "settings", kind: "maintenance_on" }, 130],
     [{ ...admin, area: "security", kind: "access_denied", result: "denied", details: { action: "open_page", code: "finance" } }, 190],
@@ -624,12 +639,13 @@ export function demoNotificationDetail(n: AdminNotification): NotificationDetail
     worker: worker && { status: n.event.kind === "worker_created" ? "pending" : "verified", location: "Addis Ababa", area: "Bole", createdAt: occurredAt, photoId: null },
     payment: paymentId ? { status: n.event.kind === "payment_failed" ? "failed" : "succeeded", test: true, amountSantim: 5000 } : null,
     person: profile && { role: role ?? "customer", createdAt: occurredAt },
+    ticket: n.event.ticket === null ? null : { id: n.event.ticket, status: "open", priority: "high", category: "payment" },
   };
 }
 
 export const DEMO_NOTIFICATION_OVERVIEW: NotificationOverview = {
   unread: 3, total: 24, today: 7, newestId: 24,
-  categories: { system: 4, payments: 7, workers: 6, customers: 5, security: 2 },
+  categories: { system: 4, payments: 7, workers: 6, customers: 4, support: 1, security: 2 },
   health: { passed: 4, run: 4, skipped: 0, failed: [] },
 };
 
@@ -1210,5 +1226,94 @@ export function demoSystemStatus(now: Date, failed: number): SystemStatus {
       { name: "outbox-worker", active: true, lastRunAt: minutesAgo(now, 1), lastStatus: "succeeded" },
       { name: "daily-clean-up", active: true, lastRunAt: minutesAgo(now, 600), lastStatus: "succeeded" },
     ],
+  };
+}
+
+/* Support tickets (spec 0019) ----------------------------------------------- */
+
+const DEMO_TICKETS: [customer: string, subject: string, category: TicketCategory, priority: TicketPriority, status: TicketStatus, minutes: number, unread?: boolean][] = [
+  ["Meron K. (demo)", "Payment failed but amount deducted", "payment", "high", "open", 45, true],
+  ["Dawit L. (demo)", "The number does not answer", "contact_unlock", "medium", "in_progress", 180, true],
+  ["Hanna G. (demo)", "Refund for a contact I unlocked twice", "refund", "high", "pending_customer", 1500],
+  ["Bereket T. (demo)", "Worker did not arrive on the agreed day", "worker_complaint", "high", "open", 1700],
+  ["Sara M. (demo)", "I cannot change my email address", "account", "low", "in_progress", 3000],
+  ["Yonas A. (demo)", "The search page stays empty on my phone", "technical", "medium", "resolved", 4500],
+  ["Liya F. (demo)", "Which documents do you check?", "general", "low", "closed", 9000],
+];
+
+export function demoTickets(now: Date): TicketListItem[] {
+  return DEMO_TICKETS.map(([customerName, subject, category, priority, status, minutes, unread = false], i) => ({
+    id: 142 - i, subject, category, priority, status, customerName, unread,
+    createdAt: minutesAgo(now, minutes), customerImage: null, assigneeName: null,
+  }));
+}
+
+export const DEMO_SUPPORT_OVERVIEW: SupportOverview = {
+  total: 142, open: 24, inProgress: 18, pending: 12, finished: 88, high: 8, complaints: 15,
+  createdChange: 12, finishedChange: -4,
+  admins: [{ id: "user_demoA", name: "Demo Admin" }, { id: "user_demoB", name: "Second Admin (demo)" }],
+};
+
+export const DEMO_TICKET_HANDLERS: TicketHandler[] = [
+  { id: "user_demoA", name: "Demo Admin", role: "super_admin" },
+  { id: "user_demoB", name: "Second Admin (demo)", role: "admin" },
+];
+
+const demoTicketFile = (n: number, name: string, type: string): TicketFile => ({ id: `00000000-0000-4000-8000-00000000000${n}`, name, type, size: 245_000 * n });
+
+function demoTicketMessages(at: (minutesAfter: number) => string): TicketMessage[] {
+  return [
+    {
+      id: 1, side: "customer", author: null, createdAt: at(0),
+      body: "Hello, I tried to unlock a contact but the payment page showed an error.\n\nThe money left my account. Please help.",
+      files: [demoTicketFile(1, "payment-receipt.webp", "image/webp"), demoTicketFile(2, "bank-statement-december.pdf", "application/pdf")],
+    },
+    { id: 2, side: "support", author: "Demo Admin", createdAt: at(9), body: "Thank you for the receipt. We are checking this payment with the provider.", files: [] },
+    { id: 3, side: "customer", author: null, createdAt: at(20), body: "Thank you. I will wait for your answer.", files: [] },
+  ];
+}
+
+/** As in the database: what the role may not see is null. */
+export function demoTicket(k: TicketListItem, permissions: readonly AdminPermission[]): AdminTicket {
+  const [customers, finance] = [permissions.includes("customers"), permissions.includes("finance")];
+  const money = k.category === "payment" || k.category === "refund";
+  const at = (m: number) => new Date(Date.parse(k.createdAt) + m * 60_000).toISOString();
+  const finished = k.status === "resolved" || k.status === "closed";
+  return {
+    id: k.id, subject: k.subject, category: k.category, priority: k.priority, status: k.status, createdAt: k.createdAt,
+    reopenedCount: k.status === "in_progress" ? 1 : 0,
+    canReopen: k.status === "resolved" || (k.status === "closed" && permissions.includes("roles")),
+    openedBy: k.category === "account" ? "Demo Admin" : null,
+    customer: { id: customers ? "user_demo" : null, name: k.customerName, email: "customer@example.com", phone: null, image: null },
+    assignee: k.status === "open" ? null : { id: "user_demoA", name: "Demo Admin" },
+    worker: k.category === "worker_complaint" ? { id: "demo-1", name: "Selam A. (demo)" } : null,
+    paymentLinked: money,
+    payment:
+      money && finance
+        ? {
+            id: "demo", amountSantim: 5000, status: "failed", test: true, reference: "DEMO-REFERENCE", createdAt: k.createdAt,
+            workerName: "Selam A. (demo)", issue: null, refundedAt: null, hasContact: false,
+          }
+        : null,
+    customerRead: 3, messageCount: 3,
+    messages: demoTicketMessages(at),
+    notes: finished || k.status === "open" ? [{ id: 1, body: "The provider shows no charge for this reference. Waiting for the statement.", createdAt: at(12), author: "Demo Admin" }] : [],
+  };
+}
+
+export function demoTicketPayments(now: Date): TicketPayment[] {
+  return [{ id: "00000000-0000-4000-8000-000000000009", createdAt: minutesAgo(now, 60), amountSantim: 5000, status: "succeeded", workerName: "Selam A. (demo)" }];
+}
+
+export function demoMyTickets(now: Date): MyTicket[] {
+  return demoTickets(now).slice(0, 6).map(({ id, subject, category, status, createdAt, unread }) => ({ id, subject, category, status, createdAt, unread }));
+}
+
+export function demoMyTicket(k: MyTicket): MyTicketDetail {
+  const at = (m: number) => new Date(Date.parse(k.createdAt) + m * 60_000).toISOString();
+  return {
+    ...k, canReply: k.status !== "closed", replyUntil: k.status === "resolved" ? at(14 * 1440) : null, bySupport: false,
+    paymentId: k.category === "payment" ? "00000000-0000-4000-8000-000000000009" : null, workerName: "Selam A. (demo)",
+    messageCount: 3, messages: demoTicketMessages(at).map((m) => ({ ...m, author: null })),
   };
 }
