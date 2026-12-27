@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
-import { AlertsBell } from "@/components/admin/alerts-bell";
 import { AdminDrawer, AdminSidebarNav, AdminUserMenu } from "@/components/admin/admin-frame";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { LiveBell } from "@/components/admin/notifications/live-bell";
 import { ShellSidebar } from "@/components/shell/shell-sidebar";
+import { bellItems } from "@/lib/admin-notifications";
 import { isClerkConfigured } from "@/lib/clerk";
 import { ADMIN_TEXT } from "@/lib/constants";
 import { getAdminAccess } from "@/lib/services/admin";
-import { getMyAlerts } from "@/lib/services/admin-settings";
+import { getUnreadNotifications } from "@/lib/services/admin-notifications";
 
 export const metadata: Metadata = {
   title: { template: `%s · ${ADMIN_TEXT.label}`, default: ADMIN_TEXT.label },
@@ -67,7 +68,8 @@ async function Drawer({ canSignOut }: { canSignOut: boolean }) {
 async function Bell() {
   const access = await getAdminAccess();
   if (!access || access.blocked) return null;
-  return <AlertsBell alerts={await getMyAlerts()} access={access} now={new Date()} />;
+  const unread = await getUnreadNotifications();
+  return <LiveBell data={unread && { unread: unread.unread, items: bellItems(unread.items, access, new Date()) }} />;
 }
 
 async function UserMenu({ canSignOut }: { canSignOut: boolean }) {

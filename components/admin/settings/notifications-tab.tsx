@@ -4,25 +4,25 @@ import { useOptimistic } from "react";
 import { Bell } from "lucide-react";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Switch } from "@/components/ui/switch";
-import type { AlertGroup, AlertSettings } from "@/lib/admin-settings";
+import type { NotificationCategory, NotificationPreferences } from "@/lib/admin-notifications";
 import { ADMIN_TEXT } from "@/lib/constants";
-import { saveAlertSettings } from "@/lib/services/admin-settings-actions";
+import { saveNotificationPreferences } from "@/lib/services/admin-notification-actions";
 import { SettingsSection } from "./settings-frame";
 import { useSettingAction } from "./use-setting-action";
 
 const t = ADMIN_TEXT.settings.notifications;
 
-/** Each switch saves at once. Only the kinds this role can receive are listed. */
-export function NotificationsTab({ settings, groups }: { settings: AlertSettings; groups: readonly AlertGroup[] }) {
+/** Each switch saves at once. Only the categories this role can receive are listed; nobody can turn Security off. */
+export function NotificationsTab({ settings, categories }: { settings: NotificationPreferences; categories: readonly NotificationCategory[] }) {
   const [shown, setShown] = useOptimistic(settings);
   const { run, pending, error } = useSettingAction();
 
-  function change(group: AlertGroup, on: boolean) {
+  function change(category: keyof NotificationPreferences, on: boolean) {
     if (pending) return;
-    const next = { ...shown, [group]: on };
+    const next = { ...shown, [category]: on };
     run(() => {
       setShown(next);
-      return saveAlertSettings(next);
+      return saveNotificationPreferences(next);
     });
   }
 
@@ -39,7 +39,7 @@ export function NotificationsTab({ settings, groups }: { settings: AlertSettings
           </tr>
         </thead>
         <tbody>
-          {groups.map((g) => {
+          {categories.map((g) => {
             const { label, text } = t.groups[g];
             return (
               <tr key={g} className="border-b border-border last:border-0">
@@ -48,7 +48,11 @@ export function NotificationsTab({ settings, groups }: { settings: AlertSettings
                   <span className="text-text">{text}</span>
                 </th>
                 <td className="text-center">
-                  <Switch id={`alert-${g}`} label={t.inAppLabel(label)} hideLabel checked={shown[g]} onCheckedChange={(on) => change(g, on)} />
+                  {g === "security" ? (
+                    <Switch id="notify-security" label={t.lockedLabel(label)} hideLabel checked disabled />
+                  ) : (
+                    <Switch id={`notify-${g}`} label={t.inAppLabel(label)} hideLabel checked={shown[g]} onCheckedChange={(on) => change(g, on)} />
+                  )}
                 </td>
                 <td className="text-center">
                   <Switch id={`email-${g}`} label={t.emailLabel(label)} hideLabel checked={false} disabled />

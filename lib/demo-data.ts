@@ -9,6 +9,15 @@
  *   without a database). With Supabase configured, pages show real workers.
  * - Testimonials: still demo in development until real, permitted quotes exist.
  */
+import {
+  NOTIFICATION_RULES,
+  notificationFromRow,
+  type AdminNotification,
+  type NotificationDetail,
+  type NotificationOverview,
+  type NotificationPreferences,
+  type NotificationRow,
+} from "./admin-notifications.ts";
 import type {
   AdminPaymentDetail,
   AdminPaymentListItem,
@@ -572,6 +581,57 @@ export function demoAdminActivity(now: Date): ActivityEvent[] {
 /* ------------------------------------------------------------------------- */
 /* Audit Logs previews, /design-system/admin/audit-log (spec 0017)          */
 /* ------------------------------------------------------------------------- */
+
+/* Notifications previews (spec 0018): one of each look, newest first. No contact details. */
+
+export const DEMO_NOTIFICATION_PREFERENCES: NotificationPreferences = { system: true, payments: true, workers: true, customers: false };
+
+export function demoNotifications(now: Date): AdminNotification[] {
+  const none = {
+    result: "success", actor_id: null, actor_name: null, actor_role: null,
+    worker_id: null, worker_name: null, worker_profession: null, worker_photo_key: null,
+    profile_id: null, profile_name: null, payment_id: null, payment_reference: null, amount_santim: null, archived_at: null, details: {},
+  };
+  const worker = { worker_id: "demo-1", worker_name: "Selam A. (demo)", worker_profession: "Houseworker", worker_photo_key: "/images/demo/worker-selam-a.jpg" };
+  const payment = { ...worker, payment_id: "demo-0", payment_reference: "DEMO-001243", amount_santim: 5000 };
+  const customer = { profile_id: "demo-customer", profile_name: "Demo Customer" };
+  const admin = { actor_id: "user_demo", actor_name: "Demo Admin", actor_role: "super_admin" };
+  const rows: [Partial<NotificationRow> & Pick<NotificationRow, "area" | "kind">, minutes: number][] = [
+    [{ ...worker, ...admin, area: "worker", kind: "worker_created" }, 2],
+    [{ ...payment, area: "finance", kind: "payment_confirmed" }, 5],
+    [{ ...payment, area: "finance", kind: "payment_failed", payment_reference: "DEMO-001242" }, 12],
+    [{ ...customer, area: "customer", kind: "customer_registered" }, 18],
+    [{ ...worker, ...admin, area: "worker", kind: "worker_verified" }, 60],
+    [{ ...admin, area: "settings", kind: "maintenance_on" }, 130],
+    [{ ...admin, area: "security", kind: "access_denied", result: "denied", details: { action: "open_page", code: "finance" } }, 190],
+    [{ ...admin, area: "role", kind: "role_changed", profile_id: "user_other", profile_name: "Demo Colleague with quite a long name", details: { old_role: "customer", role: "finance_admin" } }, 1500],
+    [{ area: "system", kind: "job_failed", details: { job: "payment_check" } }, 3000],
+    [{ area: "worker", kind: "worker_suspended" }, 9000],
+  ];
+  return rows.flatMap(([r, minutes], i) => {
+    const [category, priority] = NOTIFICATION_RULES[r.kind];
+    const at = new Date(now.getTime() - minutes * 60_000).toISOString();
+    const n = notificationFromRow({ ...none, ...r, notification_id: 24 - i, id: 1284 - i, category, priority, occurred_at: at, read_at: i < 3 ? null : at });
+    return n ? [n] : [];
+  });
+}
+
+/** The record beside one demo notification. Already read: marking it needs a real admin. */
+export function demoNotificationDetail(n: AdminNotification): NotificationDetail {
+  const { worker, paymentId, profile, role, occurredAt } = n.event;
+  return {
+    notification: { ...n, read: true },
+    worker: worker && { status: n.event.kind === "worker_created" ? "pending" : "verified", location: "Addis Ababa", area: "Bole", createdAt: occurredAt, photoId: null },
+    payment: paymentId ? { status: n.event.kind === "payment_failed" ? "failed" : "succeeded", test: true, amountSantim: 5000 } : null,
+    person: profile && { role: role ?? "customer", createdAt: occurredAt },
+  };
+}
+
+export const DEMO_NOTIFICATION_OVERVIEW: NotificationOverview = {
+  unread: 3, total: 24, today: 7, newestId: 24,
+  categories: { system: 4, payments: 7, workers: 6, customers: 5, security: 2 },
+  health: { passed: 4, run: 4, skipped: 0, failed: [] },
+};
 
 export const DEMO_AUDIT_OVERVIEW: AuditOverview = { total: 1284, activeAdmins: 6, succeeded: 942, notSucceeded: 17, securityAlerts: 4 };
 

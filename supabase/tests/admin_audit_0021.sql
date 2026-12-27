@@ -290,7 +290,6 @@ insert into t_results (check_name, ok) values
 -- The other readers never show a failure ------------------------------------------------------------------
 insert into t_results (check_name, ok) values
   ('price history: only changes', (select count(*) > 0 and bool_and(details ? 'price_santim' or kind = 'price_rules_changed') from public.admin_list_price_history(100))),
-  ('bell: no failures', (select count(*) = 0 from public.admin_list_alerts(50) where kind in ('action_failed', 'access_denied'))),
   ('dashboard: no failures or security', (select count(*) = 0 from public.admin_list_activity(p_limit => 100) where area = 'security' or kind = 'action_failed'));
 select public.admin_record_failure('admin_set_customer_disabled', 'DW016', null, 'user_t21C');
 insert into t_results (check_name, ok) values

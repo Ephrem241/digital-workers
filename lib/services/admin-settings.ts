@@ -16,7 +16,6 @@ import {
   type AdminPersonRow,
   type AdminSettings,
   type AdminSettingsRow,
-  type AlertSettings,
   type PriceChange,
   type PriceHistoryRow,
   type PriceRules,
@@ -29,7 +28,7 @@ import {
 } from "@/lib/admin-settings";
 import { ROUTES } from "@/lib/constants";
 import { isCategoryIconKey } from "@/lib/media";
-import { getAdminAccess, requireAdmin } from "@/lib/services/admin";
+import { requireAdmin } from "@/lib/services/admin";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 
 /*
@@ -145,35 +144,6 @@ export const getSystemStatus = cache(async function getSystemStatus(): Promise<S
   const { data, error } = await supabase.rpc("admin_system_status");
   return error ? null : systemStatusFromJson(data);
 });
-
-/* Alerts ------------------------------------------------------------------------ */
-
-export const ALERTS_SHOWN = 10;
-export type Alerts = { items: (ActivityEvent & { isNew: boolean })[]; unread: number };
-
-/** The signed-in admin's own alerts. null when they could not be read, or access is blocked. */
-export async function getMyAlerts(): Promise<Alerts | null> {
-  // The bell is on every admin page, also where a blocked admin lands: never redirect from here.
-  const access = await getAdminAccess();
-  if (!access || access.blocked) return null;
-  const { supabase } = await requireAdmin(ROUTES.admin, null);
-  const { data, error } = await supabase.rpc("admin_list_alerts", { p_limit: ALERTS_SHOWN });
-  if (error) return null;
-  const rows = (data ?? []) as (ActivityRow & { is_new: boolean })[];
-  return {
-    items: rows.flatMap((r) => {
-      const event = activityFromRow(r);
-      return event ? [{ ...event, isNew: r.is_new === true }] : [];
-    }),
-    unread: Number(rows[0]?.total_count ?? 0),
-  };
-}
-
-export async function getAlertSettings(): Promise<AlertSettings | null> {
-  const { supabase } = await requireAdmin(tab("notifications"), null);
-  const { data, error } = await supabase.rpc("admin_get_alert_settings");
-  return error ? null : ((data as AlertSettings[] | null)?.[0] ?? null);
-}
 
 /** The newest changes to admins and to settings, together. */
 export async function listSecurityChanges(): Promise<ActivityEvent[] | null> {

@@ -16,7 +16,6 @@ import {
   serverCheckFromJson,
   systemHealth,
   systemStatusFromJson,
-  visibleAlertGroups,
   visibleTabs,
 } from "./admin-settings.ts";
 
@@ -31,12 +30,6 @@ test("tabs: each role sees only its own", () => {
   assert.deepEqual(visibleTabs(FINANCE), ["payments", "notifications"]);
   assert.equal(firstTabHref(SUPER), "/admin/settings/general");
   assert.equal(firstTabHref(FINANCE), "/admin/settings/payments");
-});
-
-test("alert groups follow the role", () => {
-  assert.deepEqual(visibleAlertGroups(SUPER), ["purchases", "payments", "verification", "system"]);
-  assert.deepEqual(visibleAlertGroups(ADMIN), ["purchases", "verification"]);
-  assert.deepEqual(visibleAlertGroups(FINANCE), ["purchases", "payments"]);
 });
 
 test("a blocked admin has no permission, whatever the row says", () => {

@@ -170,9 +170,8 @@ left out on purpose, because each worker is checked by hand.
   live mode (`DW026`). `ready_at` is set only with SQL, after real test payments
   pass. Turning one off always works. The page shows the names of secret keys
   and whether they are set, never a value.
-- **Notifications:** the bell shows audit log events from the areas the admin's
-  role covers and the groups they chose. It updates when a page loads. Email is
-  not available: no email service is chosen.
+- **Notifications:** each admin's own choices per category. Security is always
+  on. Email is not available: no email service is chosen.
 - **Security:** see "Two-factor for admins" in `docs/auth.md`.
 - **System:** live checks of the database, storage, functions and jobs. A check
   that gets no answer says "Could not check". A failed job can be tried again.
@@ -180,6 +179,32 @@ left out on purpose, because each worker is checked by hand.
 Images (logo, tab icon, category icons) are PNG, JPEG or WebP, resized in the
 browser, 1 MB at most. They go straight to the public bucket, and a replaced
 image is deleted by the outbox.
+
+## Notifications (migration 0022)
+
+`/admin/notifications` and the bell ([spec 0018](specs/0018-admin-notifications-center.md)).
+Open to every admin role; each admin sees only their own.
+
+- **Created from the audit log.** One trigger on `private.audit_events` asks
+  `private.notification_rule` for the category and priority, and writes one
+  receipt per admin who should get it. A new event that needs a notification is
+  added there and in `NOTIFICATION_RULES` (a test compares them). An error in
+  this step never stops the change itself.
+- **No text is stored**, only the event. Names come from the live records, so a
+  deleted person does not live on here. Never put a phone number, email, note
+  or refund reason in the words.
+- **Who gets what:** workers, customers, payments (`finance`), system
+  (`settings`) and security (`roles`). The role is checked again on every read.
+  Your own actions are hidden, except workers to verify.
+- **Security cannot be turned off**, by the page or by calling the database.
+- **Kept 90 days**, then deleted by the `notifications-retention` cron job.
+- **Live updates:** the database sends an empty "changed" signal on the admin's
+  own private Realtime channel. The Notifications page then reads itself again;
+  other pages reload only the bell, so a half filled form is not reset. Without
+  the connection, coming back to the tab updates the bell.
+- **System Healthy** counts four checks: the database, failed jobs, jobs waiting
+  too long, and schedules.
+- **Email later:** `private.notification_deliveries` is ready and empty.
 
 ## Reports (migration 0019)
 
@@ -350,7 +375,9 @@ follows once the outbox has copied it.
 | `components/admin/reports/` | Reports page, export menu and history. |
 | `lib/admin-settings.ts`, `lib/public-settings.ts` | Pure logic for settings: tab access, validation, mappers, status. Tested. |
 | `lib/services/admin-settings.ts`, `admin-settings-actions.ts`, `admin-sessions.ts` | Settings reads, Server Actions, and Clerk sessions and two-factor. |
-| `components/admin/settings/`, `components/admin/alerts-bell.tsx` | The settings tabs and shared pieces; the bell. |
+| `components/admin/settings/`, `components/admin/notifications/` | The settings tabs and shared pieces; the Notifications Center and the bell. |
+| `lib/admin-notifications.ts`, `lib/services/admin-notifications.ts`, `admin-notification-actions.ts`, `notification-signal.ts` | Pure logic (tested), reads, writes, and the live signal. |
+| `supabase/migrations/0022_admin_notifications.sql`, `0023_remove_admin_alerts.sql` | Notifications; removing the older alerts (apply 0023 only after the new site is live). |
 | `supabase/functions/settings-status` | Storage, provider code and secret names (never values). Needs `finance`. |
 | `supabase/migrations/0020_admin_settings.sql` | Settings, admins, subcategories, price rules, alerts, system status. |
 | `supabase/migrations/0019_admin_reports.sql` | Report figures, lists, exports and profile views. |

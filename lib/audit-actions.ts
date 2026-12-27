@@ -46,6 +46,7 @@ export const AUDIT_ACTIONS = {
   admin_set_brand_image: { area: "settings" },
   admin_save_price_rules: { area: "settings" },
   admin_set_require_2fa: { area: "settings" },
+  admin_save_notification_preferences: { area: "settings" },
   admin_retry_job: { area: "system" },
   /** Not a database call: a page the admin's role may not open. */
   open_page: { area: "security" },
