@@ -377,7 +377,7 @@ follows once the outbox has copied it.
 | `lib/services/admin-settings.ts`, `admin-settings-actions.ts`, `admin-sessions.ts` | Settings reads, Server Actions, and Clerk sessions and two-factor. |
 | `components/admin/settings/`, `components/admin/notifications/` | The settings tabs and shared pieces; the Notifications Center and the bell. |
 | `lib/admin-notifications.ts`, `lib/services/admin-notifications.ts`, `admin-notification-actions.ts`, `notification-signal.ts` | Pure logic (tested), reads, writes, and the live signal. |
-| `supabase/migrations/0022_admin_notifications.sql`, `0023_remove_admin_alerts.sql` | Notifications; removing the older alerts (apply 0023 only after the new site is live). |
+| `supabase/migrations/0022_admin_notifications.sql`, `0023_remove_admin_alerts.sql` | Notifications; removing the older alerts. |
 | `supabase/functions/settings-status` | Storage, provider code and secret names (never values). Needs `finance`. |
 | `supabase/migrations/0020_admin_settings.sql` | Settings, admins, subcategories, price rules, alerts, system status. |
 | `supabase/migrations/0019_admin_reports.sql` | Report figures, lists, exports and profile views. |
