@@ -176,7 +176,7 @@ function RecentWorkers({ workers }: { workers: NonNullable<AdminDashboard["recen
           {workers.map((worker) => (
             <li key={worker.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 py-3 first:pt-0 last:pb-0">
               <WorkerAvatar name={worker.displayName} photo={worker.photoKey} size="ml" />
-              <div className="min-w-16 flex-1">
+              <div className="min-w-24 flex-1">
                 <p className="text-small font-semibold break-words text-navy">{worker.displayName}</p>
                 <p className="text-small break-words text-text">{worker.profession}</p>
               </div>
