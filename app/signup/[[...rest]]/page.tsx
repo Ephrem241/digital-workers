@@ -54,6 +54,7 @@ function SignupContent({ next }: { next: string }) {
         path={ROUTES.signup}
         routing="path"
         appearance={CLERK_AUTH_CARD}
+        fallback={<AuthFormSkeleton fields={3} />}
         forceRedirectUrl={afterLoginPath(next)}
         signInForceRedirectUrl={afterLoginPath(next)}
         signInUrl={next === DEFAULT_AFTER_LOGIN ? ROUTES.login : ROUTES.loginThen(next)}
