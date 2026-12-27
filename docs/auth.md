@@ -77,7 +77,8 @@ Customers and admins cannot change their own role: they only have `UPDATE` privi
 | `app/layout.tsx` | root | `ClerkProvider` themed with our tokens (`lib/clerk-appearance.ts`), only when Clerk is configured. |
 | `lib/supabase/server.ts` | server | Supabase client that sends the user's Clerk token (`accessToken`), so RLS applies. Never used inside `"use cache"`. |
 | `lib/services/auth.ts` | server | `getCurrentUser()` calls `ensure_profile()` (covers a late webhook) and reads the profile; `getSessionSummary()` for the header; `getSignedInUserId()`. |
-| `/login`, `/signup` | catch-all pages | Clerk `<SignIn>` / `<SignUp>`, returning to a safe `?next=` path (`safeNextPath` in `lib/auth.ts`). |
+| `/login`, `/signup` | catch-all pages | Clerk `<SignIn>` / `<SignUp>`, returning to a safe `?next=` path (`safeNextPath` in `lib/auth.ts`), or to `/auth/continue` without one. |
+| `/auth/continue` | route handler | After sign in: admins to `/admin`, everyone else to `/account`. The role is read live from Postgres. |
 | `/account/security` | catch-all page | Clerk `<UserProfile>`: email, password, sessions. |
 | `/forgot-password`, `/auth/confirm`, `/account/password` | redirects | Old links go to `/login` or `/account/security`. |
 | `clerk-webhook` | Edge Function | Verifies the Svix signature on the raw body, then calls `sync_clerk_user` (service role only). |

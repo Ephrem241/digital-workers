@@ -1,6 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
-import { after } from "next/server";
+import { after, connection } from "next/server";
 import { auditedAction, failureFrom } from "@/lib/audit-actions";
 import { CLIENT_HEADER, clientIp, signClient } from "@/lib/audit-client";
 import { createClient } from "./server";
@@ -12,6 +12,8 @@ import { createClient } from "./server";
  * reported after the response. Being part of the client, no action can forget.
  */
 export async function createAdminClient(userId: string) {
+  // The signature holds the current time, so it is only ever made for a real request.
+  await connection();
   const h = await headers();
   const client = signClient(
     { userId, ip: clientIp(h), userAgent: h.get("user-agent") },
