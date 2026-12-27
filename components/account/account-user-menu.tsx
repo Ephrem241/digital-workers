@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useId } from "react";
-import { ChevronDown, Settings, UserRound } from "lucide-react";
+import { ChevronDown, Settings, ShieldCheck, UserRound } from "lucide-react";
 import { useDisclosure } from "@/components/ui/use-disclosure";
 import { ACCOUNT_TEXT, ROUTES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -10,12 +10,13 @@ import { AccountLogout } from "./account-logout";
 
 /**
  * Initials avatar, short name and a small menu (My Profile, Settings,
- * Logout). A disclosure: Escape or a click outside closes it.
+ * Logout, and the admin dashboard for admins). A disclosure: Escape or a click outside closes it.
  */
 export function AccountUserMenu({
   name,
   initials,
   role,
+  showAdminLink = false,
   canSignOut,
 }: {
   /** "Daniel M.", or "" when the customer has not set a name. */
@@ -23,6 +24,8 @@ export function AccountUserMenu({
   initials: string;
   /** Admin dashboard only: the role, under the name. */
   role?: string;
+  /** Account pages, for admins only: a link to the admin dashboard. */
+  showAdminLink?: boolean;
   canSignOut: boolean;
 }) {
   const menuId = useId();
@@ -64,6 +67,14 @@ export function AccountUserMenu({
         className="absolute top-full right-0 z-40 mt-2 w-56 rounded-card bg-surface p-2 shadow-card-hover ring-1 ring-border/60"
       >
         <ul className="flex flex-col">
+          {showAdminLink && (
+            <li className="mb-1 border-b border-border pb-1">
+              <Link href={ROUTES.admin} onClick={() => setOpen(false)} className={item}>
+                <ShieldCheck aria-hidden="true" className="size-4.5 shrink-0" />
+                {ACCOUNT_TEXT.nav.admin}
+              </Link>
+            </li>
+          )}
           <li>
             <Link href={ROUTES.accountProfile} onClick={() => setOpen(false)} className={item}>
               <UserRound aria-hidden="true" className="size-4.5 shrink-0" />

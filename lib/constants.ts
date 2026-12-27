@@ -651,6 +651,8 @@ export const ACCOUNT_TEXT = {
     support: "Support",
     settings: "Settings",
     logout: "Logout",
+    /** Shown to admins only. */
+    admin: "Admin Dashboard",
     openMenu: "Open account menu",
     closeMenu: "Close account menu",
     menu: "Menu",

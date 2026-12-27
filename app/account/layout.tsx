@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import { ACCOUNT_NAV_ITEMS } from "@/components/account/account-nav";
 import { AccountTopbar } from "@/components/account/account-topbar";
+import { AdminSidebarLink } from "@/components/account/admin-link";
 import { MaintenanceBanner } from "@/components/layout/maintenance-banner";
 import { ShellNav } from "@/components/shell/shell-nav";
 import { ShellSidebar } from "@/components/shell/shell-sidebar";
@@ -21,7 +23,18 @@ export default function AccountLayout({ children }: LayoutProps<"/account">) {
       >
         {NAV_TEXT.skipToContent}
       </a>
-      <ShellSidebar label={ACCOUNT_TEXT.nav.label} nav={<ShellNav items={ACCOUNT_NAV_ITEMS} />} canSignOut={canSignOut} />
+      <ShellSidebar
+        label={ACCOUNT_TEXT.nav.label}
+        nav={
+          <>
+            <ShellNav items={ACCOUNT_NAV_ITEMS} />
+            <Suspense fallback={null}>
+              <AdminSidebarLink />
+            </Suspense>
+          </>
+        }
+        canSignOut={canSignOut}
+      />
       <div className="flex min-w-0 flex-1 flex-col">
         <AccountTopbar canSignOut={canSignOut} />
         <MaintenanceBanner />

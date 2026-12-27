@@ -3,6 +3,7 @@ import { SiteLogo } from "@/components/layout/site-logo";
 import { ShellDrawer } from "@/components/shell/shell-drawer";
 import { greetingName, shortName } from "@/lib/account";
 import { ACCOUNT_TEXT, ROUTES } from "@/lib/constants";
+import { getAdminAccess } from "@/lib/services/admin";
 import { getCurrentUser } from "@/lib/services/auth";
 import { initials } from "@/lib/worker-profile";
 import { ACCOUNT_NAV_ITEMS } from "./account-nav";
@@ -35,7 +36,7 @@ export function AccountTopbar({ canSignOut }: { canSignOut: boolean }) {
 }
 
 async function UserMenu({ canSignOut }: { canSignOut: boolean }) {
-  const user = await getCurrentUser();
+  const [user, access] = await Promise.all([getCurrentUser(), getAdminAccess()]);
   // Signed out: the page itself redirects to log in.
   if (!user) return <UserMenuSkeleton />;
   const name = shortName(user.fullName);
@@ -43,6 +44,7 @@ async function UserMenu({ canSignOut }: { canSignOut: boolean }) {
     <AccountUserMenu
       name={name}
       initials={greetingName(user.fullName) ? initials(user.fullName) : ""}
+      showAdminLink={access !== null}
       canSignOut={canSignOut}
     />
   );
