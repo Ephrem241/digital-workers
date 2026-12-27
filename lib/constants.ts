@@ -173,6 +173,22 @@ export const HERO_PHOTO: { src: string; alt: string; credit: string } | null = {
 };
 
 /**
+ * Decorative skyline in the footer, cropped from the artwork the owner
+ * supplied with the footer design (2026-12-27). An illustration, not a
+ * photograph of a real place.
+ */
+export const FOOTER_SKYLINE = "/images/footer-addis-skyline.webp";
+
+export type SocialPlatform = "facebook" | "telegram" | "youtube" | "linkedin";
+
+/**
+ * The footer's "Stay Connected" links. Add only the company's real page
+ * addresses; while this is empty the footer hides the whole column.
+ * Example: { platform: "telegram", label: "Telegram", href: "https://t.me/…" }
+ */
+export const SOCIAL_LINKS: readonly { platform: SocialPlatform; label: string; href: string }[] = [];
+
+/**
  * Locations offered in the hero search. Initial list; move to the database
  * when admins need to manage it.
  */
@@ -344,6 +360,7 @@ export const HOME_TEXT = {
       { label: "FAQs", href: ROUTES.faqs },
       { label: "Contact", href: ROUTES.contact },
     ],
+    socialTitle: "Stay Connected",
     contactTitle: "Contact Us",
     address: "Addis Ababa, Ethiopia",
     legalLabel: "Legal",
