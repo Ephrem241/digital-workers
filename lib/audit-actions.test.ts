@@ -12,7 +12,8 @@ const migrations = readdirSync(new URL("../supabase/migrations/", import.meta.ur
 const names = Object.keys(AUDIT_ACTIONS) as AuditAction[];
 
 test("the actions and their areas are the ones in the database", () => {
-  const body = /function private\.audit_action_area[\s\S]*?\$\$([\s\S]*?)\$\$/.exec(migrations)?.[1] ?? "";
+  // The latest version wins.
+  const body = [...migrations.matchAll(/function private\.audit_action_area[\s\S]*?\$\$([\s\S]*?)\$\$/g)].at(-1)?.[1] ?? "";
   const inDatabase: Record<string, string> = {};
   for (const [, list, area] of body.matchAll(/when p_action (?:in \(|= )([\s\S]*?)\)? then '(\w+)'/g)) {
     for (const [, name] of list.matchAll(/'(\w+)'/g)) inDatabase[name] = area;
@@ -31,9 +32,9 @@ test("each action's id argument exists in its database function", () => {
 });
 
 test("every admin write the website makes is audited when it is refused", () => {
-  const code = ["admin-actions", "admin-settings-actions", "admin", "admin-audit"].map((f) => read(`./services/${f}.ts`)).join("\n");
-  // The last two only change the admin's own bell.
-  const reads = /^admin_(list|get|audit_overview|payment_|report|dashboard|customer_|worker_|system_|search|price_history|record_failure|save_alert_settings$|mark_alerts_seen$)/;
+  const code = ["admin-actions", "admin-settings-actions", "admin-notification-actions", "admin", "admin-audit"].map((f) => read(`./services/${f}.ts`)).join("\n");
+  // Reading and archiving only change the admin's own list (spec 0018).
+  const reads = /^admin_(list|get|audit_overview|payment_|report|dashboard|customer_|worker_|system_|search|price_history|record_failure|mark_notifications_read$|mark_all_notifications_read$|archive_notification$)/;
   const missing = [...code.matchAll(/rpc\(\s*"(admin_\w+)"/g)]
     .map((m) => m[1])
     .filter((n) => !names.includes(n as AuditAction) && !reads.test(n));

@@ -1,4 +1,4 @@
-import { ChartColumn, CreditCard, LayoutGrid, ScrollText, Settings, UserRound, UsersRound } from "lucide-react";
+import { Bell, ChartColumn, CreditCard, LayoutGrid, ScrollText, Settings, UserRound, UsersRound } from "lucide-react";
 import type { ShellNavItem } from "@/components/shell/shell-nav";
 import { can, type AdminAccess } from "@/lib/admin-access";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
@@ -19,6 +19,7 @@ export function adminNavItems(access: Pick<AdminAccess, "permissions" | "blocked
     can(access, "finance") && { href: ROUTES.adminReports, label: t.reports, icon: <ChartColumn /> },
     { href: ROUTES.adminSettings, label: t.settings, icon: <Settings /> },
     { href: ROUTES.adminAuditLog, label: t.auditLog, icon: <ScrollText /> },
+    { href: ROUTES.adminNotifications, label: t.notifications, icon: <Bell /> },
   ];
   return items.filter((i) => i !== false);
 }

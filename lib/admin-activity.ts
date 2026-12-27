@@ -227,7 +227,9 @@ export function describeActivity(
             ? t.changed(e.changed.join(", "))
             : t.platform,
         href: can(access, "settings")
-          ? ROUTES.adminSettingsTab(r ? "pricing" : e.kind.startsWith("two_factor") ? "security" : "general")
+          ? e.kind === "notification_preferences_changed"
+            ? null // Each admin's own; nobody else can open them.
+            : ROUTES.adminSettingsTab(r ? "pricing" : e.kind.startsWith("two_factor") ? "security" : "general")
           : null,
       };
     }

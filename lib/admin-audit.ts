@@ -103,6 +103,7 @@ export const KIND_TYPES: Readonly<Record<string, AuditType | null>> = {
   admin_session_revoked: "signin",
   access_denied: "access",
   audit_exported: "export",
+  notification_preferences_changed: "updated",
   /** It has the type of the action that failed. */
   action_failed: null,
 };
@@ -142,6 +143,7 @@ export const ACTION_TYPES: Readonly<Record<AuditAction, AuditType>> = {
   admin_set_brand_image: "updated",
   admin_save_price_rules: "updated",
   admin_set_require_2fa: "access",
+  admin_save_notification_preferences: "updated",
   admin_retry_job: "status",
   open_page: "access",
   admin_export_audit_events: "export",

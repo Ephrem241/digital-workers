@@ -3,13 +3,20 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { ListError } from "@/components/account/list-states";
-import { AlertsBell } from "@/components/admin/alerts-bell";
 import { AdminDrawer, AdminSidebarNav, AdminUserMenu } from "@/components/admin/admin-frame";
 import { adminNavItems } from "@/components/admin/admin-nav";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { AuditEventDetail } from "@/components/admin/audit/audit-event";
 import { AuditFigures, AuditFiguresSkeleton } from "@/components/admin/audit/audit-figures";
 import { AuditHeading, AuditTable, AuditTableSkeleton } from "@/components/admin/audit/audit-view";
+import { NotificationsBell } from "@/components/admin/notifications/bell";
+import { NotificationFigures, NotificationFiguresSkeleton } from "@/components/admin/notifications/figures";
+import { NotificationsHeading } from "@/components/admin/notifications/heading";
+import { MarkAllButton } from "@/components/admin/notifications/mark-all-button";
+import { NotificationDetails, NotificationDetailsSkeleton } from "@/components/admin/notifications/notification-details";
+import { NotificationList, NotificationListSkeleton } from "@/components/admin/notifications/notification-list";
+import { PreferencesCard } from "@/components/admin/notifications/preferences-card";
+import { NotificationsWorkspace } from "@/components/admin/notifications/workspace";
 import { DashboardSkeleton, DashboardView } from "@/components/admin/dashboard/dashboard-view";
 import { RangePicker } from "@/components/admin/dashboard/range-picker";
 import { PaymentDetail } from "@/components/admin/payments/payment-detail";
@@ -43,9 +50,17 @@ import { workerFormValues } from "@/lib/admin";
 import { ADMIN_ROLES, can, type AdminAccess, type AdminPermission, type AdminRole } from "@/lib/admin-access";
 import { visibleAreas } from "@/lib/admin-activity";
 import { readAuditFilters } from "@/lib/admin-audit";
+import {
+  bellItems,
+  notificationsHref,
+  NOTIFICATIONS_PAGE_SIZE,
+  openIdFromParam,
+  readNotificationFilters,
+  visibleCategories,
+} from "@/lib/admin-notifications";
 import { paymentFilterParams, readPaymentFilters } from "@/lib/admin-payments";
 import { exportParams, readReportFilters, reportFilterParams } from "@/lib/admin-reports";
-import { systemHealth, visibleAlertGroups, visibleTabs } from "@/lib/admin-settings";
+import { systemHealth, visibleTabs } from "@/lib/admin-settings";
 import { readWorkerFilters, workerCode } from "@/lib/admin-workers";
 import { ethiopianToday, readPeriod, type Period } from "@/lib/admin-dashboard";
 import { isClerkConfigured } from "@/lib/clerk";
@@ -54,6 +69,8 @@ import {
   DEMO_ADMIN_CATEGORIES,
   DEMO_FORM_CATEGORIES,
   DEMO_ADMIN_WORKER_LIST,
+  DEMO_NOTIFICATION_OVERVIEW,
+  DEMO_NOTIFICATION_PREFERENCES,
   DEMO_PAYMENT_PROVIDERS,
   DEMO_PRICE_RULES,
   DEMO_SETTINGS_CATEGORIES,
@@ -65,6 +82,8 @@ import {
   demoAdmins,
   demoAdminSettings,
   demoAdminWorker,
+  demoNotificationDetail,
+  demoNotifications,
   demoPaymentAnalytics,
   demoPaymentDetail,
   demoPayments,
@@ -97,7 +116,9 @@ export const metadata: Metadata = { title: "Admin dashboard (demo)", robots: { i
  * /reports with ?report=, /reports-empty, /reports-loading and /reports-history.
  * Settings (spec 0016): /settings-general and one for each other tab,
  * /settings-payments-empty, /settings-problems (failed checks) and
- * /settings-loading. The permission lists below are for this preview only; the
+ * /settings-loading. Notifications (spec 0018): /notifications (with ?open=24 to
+ * 15, and the filters), /notifications-finance, /notifications-empty,
+ * /notifications-loading and /notifications-failed. The permission lists below are for this preview only; the
  * real ones come from Postgres.
  */
 const PREVIEW: Record<AdminRole, AdminPermission[]> = {
@@ -144,8 +165,11 @@ async function Preview({ params, searchParams }: Props) {
   const reports = reportsPreview(slug, path, sp, period, today, now);
   const settings = settingsPreview(slug, now, access);
   const audit = auditPreview(slug, path, sp, today, now, access);
+  const notifications = notificationsPreview(slug, path, sp, now, access);
   const currentHref = settings
     ? ROUTES.adminSettings
+    : notifications
+    ? ROUTES.adminNotifications
     : audit
     ? ROUTES.adminAuditLog
     : workers
@@ -169,10 +193,8 @@ async function Preview({ params, searchParams }: Props) {
       drawer={<AdminDrawer access={access} canSignOut={canSignOut} />}
       account={
         <div className="flex items-center gap-2 sm:gap-3">
-          <AlertsBell
-            access={access}
-            now={now}
-            alerts={{ items: activity.slice(0, 6).map((e, i) => ({ ...e, isNew: i < 3 })), unread: empty ? 0 : 3 }}
+          <NotificationsBell
+            data={{ unread: empty ? 0 : 3, items: empty ? [] : bellItems(demoNotifications(now).filter((n) => !n.read), access, now) }}
           />
           <AdminUserMenu access={access} canSignOut={canSignOut} />
         </div>
@@ -186,6 +208,7 @@ async function Preview({ params, searchParams }: Props) {
   if (reports) return frame(reports);
   if (settings) return frame(settings);
   if (audit) return frame(audit);
+  if (notifications) return frame(notifications);
 
   return frame(
     <>
@@ -278,6 +301,81 @@ function auditPreview(
   );
 }
 
+/** The Notifications Center, or null for the other previews. Reading and archiving need a real admin. */
+function notificationsPreview(
+  slug: string,
+  path: string,
+  sp: Record<string, string | string[] | undefined>,
+  now: Date,
+  access: AdminAccess,
+): ReactNode {
+  if (!slug.startsWith("notifications")) return null;
+  if (slug === "notifications-loading") {
+    return (
+      <>
+        <NotificationsHeading />
+        <NotificationFiguresSkeleton />
+        <NotificationsWorkspace open={false} list={<NotificationListSkeleton />} details={<NotificationDetailsSkeleton />} preferences={null} />
+      </>
+    );
+  }
+  const failed = slug === "notifications-failed";
+  // As in the database: only the categories of the role.
+  const seen: AdminAccess = slug === "notifications-finance" ? { ...access, role: "finance_admin", permissions: PREVIEW.finance_admin } : access;
+  const filters = readNotificationFilters(sp);
+  const all = slug === "notifications-empty" ? [] : demoNotifications(now).filter((n) => visibleCategories(seen).includes(n.category));
+  const items = all.filter(
+    (n) =>
+      (!filters.category || n.category === filters.category) &&
+      (!filters.priority || n.priority === filters.priority) &&
+      (!filters.state || (filters.state === "archived" ? n.archived : n.read === (filters.state === "read"))),
+  );
+  const whole = all.length === demoNotifications(now).length;
+  const overview = failed
+    ? null
+    : whole
+      ? DEMO_NOTIFICATION_OVERVIEW
+      : {
+          unread: all.filter((n) => !n.read).length,
+          total: all.length,
+          today: all.length,
+          newestId: all[0]?.id ?? null,
+          categories: Object.fromEntries(visibleCategories(seen).map((c) => [c, all.filter((n) => n.category === c).length])),
+          health: { passed: 3, run: 4, skipped: 0, failed: null },
+        };
+  const total = whole && items.length === all.length ? DEMO_NOTIFICATION_OVERVIEW.total : items.length;
+  const openId = openIdFromParam(sp.open);
+  const found = all.find((n) => n.id === openId);
+  return (
+    <>
+      <NotificationsHeading markAll={overview && <MarkAllButton newestId={overview.newestId} unread={overview.unread} />} />
+      <NotificationFigures overview={overview} />
+      <NotificationsWorkspace
+        open={openId !== null}
+        list={
+          <NotificationList
+            result={
+              failed
+                ? null
+                : { items: items.slice(0, NOTIFICATIONS_PAGE_SIZE), total, page: 1, totalPages: Math.max(1, Math.ceil(total / NOTIFICATIONS_PAGE_SIZE)) }
+            }
+            overview={overview} filters={filters} page={1} openId={openId} access={seen} path={path} now={now}
+          />
+        }
+        details={
+          <NotificationDetails
+            detail={openId === null ? undefined : failed ? "error" : found ? demoNotificationDetail(found) : null}
+            access={seen}
+            closeHref={notificationsHref(path, filters)}
+            now={now}
+          />
+        }
+        preferences={<PreferencesCard access={seen} />}
+      />
+    </>
+  );
+}
+
 /** The transaction screens, or null for the other previews. Saving and exporting need a real admin. */
 function paymentsPreview(
   slug: string,
@@ -344,7 +442,7 @@ function settingsPreview(slug: string, now: Date, access: AdminAccess): ReactNod
       <GeneralTab
         settings={demoAdminSettings(now)}
         providers={providers}
-        alerts={{ purchases: true, payments: true, verification: false, system: true }}
+        notifications={DEMO_NOTIFICATION_PREFERENCES}
         build={{ version: "0.1.0 (abc1234)", date: "2026-12-25", environment: "development" }}
         backupsUrl={backups}
       />
@@ -368,8 +466,8 @@ function settingsPreview(slug: string, now: Date, access: AdminAccess): ReactNod
     "payments-empty": <PaymentsTab providers={[]} check={check} canEdit={false} />,
     notifications: (
       <NotificationsTab
-        settings={{ purchases: true, payments: true, verification: false, system: true }}
-        groups={visibleAlertGroups(access)}
+        settings={DEMO_NOTIFICATION_PREFERENCES}
+        categories={visibleCategories(access)}
       />
     ),
     security: (

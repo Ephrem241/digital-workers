@@ -10,7 +10,6 @@ import {
   readGeneralForm,
   readPriceRules,
   readVersion,
-  type AlertSettings,
   type ProviderMode,
 } from "@/lib/admin-settings";
 import { ADMIN_TEXT, CACHE_TAGS, ROUTES } from "@/lib/constants";
@@ -367,7 +366,7 @@ export async function deleteSubcategory(id: string): Promise<AdminFormState> {
   return done(S.categories.subDeleted);
 }
 
-/* Payments, alerts, jobs ---------------------------------------------------------------- */
+/* Payments, jobs ---------------------------------------------------------------- */
 
 export async function setPaymentProvider(code: string, enabled: boolean, mode: ProviderMode): Promise<AdminFormState> {
   if (typeof code !== "string" || typeof enabled !== "boolean" || (mode !== "test" && mode !== "live")) return bad();
@@ -379,26 +378,6 @@ export async function setPaymentProvider(code: string, enabled: boolean, mode: P
   }
   refresh();
   return done(S.payments.saved);
-}
-
-export async function saveAlertSettings(next: AlertSettings): Promise<AdminFormState> {
-  const { supabase } = await requireAdmin(tab("notifications"), null);
-  const { error } = await supabase.rpc("admin_save_alert_settings", {
-    p_purchases: next?.purchases === true,
-    p_payments: next?.payments === true,
-    p_verification: next?.verification === true,
-    p_system: next?.system === true,
-  });
-  if (error) return dbError(error);
-  refresh();
-  return done(S.notifications.saved);
-}
-
-/** `upTo` is the newest alert the admin was shown, so one that arrives later stays new. */
-export async function markAlertsSeen(upTo: string): Promise<void> {
-  if (typeof upTo !== "string" || Number.isNaN(Date.parse(upTo))) return;
-  const { supabase } = await requireAdmin(ROUTES.admin, null);
-  await supabase.rpc("admin_mark_alerts_seen", { p_upto: upTo });
 }
 
 export async function retryJob(id: number): Promise<AdminFormState> {

@@ -462,20 +462,3 @@ export function formatBytes(bytes: number): string {
   const mb = bytes / 1024 / 1024;
   return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.max(1, Math.round(mb)).toLocaleString("en-US")} MB`;
 }
-
-/* Alerts ----------------------------------------------------------------------------------- */
-
-export const ALERT_GROUPS = ["purchases", "payments", "verification", "system"] as const;
-export type AlertGroup = (typeof ALERT_GROUPS)[number];
-export type AlertSettings = Record<AlertGroup, boolean>;
-
-/** The alert groups this role can receive at all, as in private.my_alert_groups(). */
-export function visibleAlertGroups(access: Pick<AdminAccess, "permissions">): AlertGroup[] {
-  const seen: Record<AlertGroup, boolean> = {
-    purchases: can(access, "customers") || can(access, "finance"),
-    payments: can(access, "finance"),
-    verification: can(access, "workers"),
-    system: can(access, "settings"),
-  };
-  return ALERT_GROUPS.filter((g) => seen[g]);
-}

@@ -82,10 +82,6 @@ insert into t_calls values
   ('{S,A}', 'insert into public.subcategories (category_id, name) values (gen_random_uuid(), ''X'')'),
   ('{S,F}', 'select * from public.admin_provider_status()'),
   ('{S}', 'select public.admin_set_payment_provider(''none'', false, ''live'')'),
-  ('{S,A,F}', 'select * from public.admin_list_alerts()'),
-  ('{S,A,F}', 'select public.admin_mark_alerts_seen(''2001-01-01'')'),
-  ('{S,A,F}', 'select * from public.admin_get_alert_settings()'),
-  ('{S,A,F}', 'select public.admin_save_alert_settings(null, true, true, true)'),
   ('{S}', 'select public.admin_system_status()'),
   ('{S}', 'select public.admin_retry_job(-1)');
 create temp table t_never (q text) on commit drop;
@@ -93,7 +89,6 @@ grant select on t_never to anon, authenticated;
 insert into t_never values
   ('select * from private.platform_settings'),
   ('update private.platform_settings set require_admin_2fa = false where id'),
-  ('select * from private.admin_alert_settings'),
   ('select * from private.my_admin_state()'),
   ('select private.lock_admins()'),
   ('select subcategory_id from public.workers'),
@@ -343,7 +338,7 @@ set local role authenticated;
 insert into t_results (check_name, ok) values
   ('provider: tested and live turns on', pg_temp.code('select public.admin_set_payment_provider(''zz_new'', true, ''live'')') = 'ok');
 
--- System and alerts ------------------------------------------------------------------------------------------------
+-- System. The alerts became notifications: admin_notifications_0022.sql ------------------------------------------------------------------------------------------------
 reset role;
 insert into private.outbox_jobs (kind, payload, idempotency_key, status, attempts)
 values ('r2_delete_public', '{"key":"t20"}', 't20-job', 'running', 8);
@@ -358,36 +353,15 @@ insert into t_results (check_name, ok) values
   ('system: counts failed jobs', (public.admin_system_status() -> 'jobs' ->> 'failed')::integer >= 1),
   ('system: database and schedules', (public.admin_system_status() -> 'database' ->> 'size_bytes')::bigint > 0
      and jsonb_typeof(public.admin_system_status() -> 'schedules') = 'array'),
-  ('system: failure is logged', pg_temp.last_event('job_failed') @> '{"area":"system","details":{"job":"r2_delete_public"}}'),
-  ('alerts: super sees the failed job, new', (select bool_or(kind = 'job_failed' and is_new) from public.admin_list_alerts(50))),
-  ('alerts: not my own actions', (select bool_and(actor_id is distinct from 'user_t20S') from public.admin_list_alerts(50))),
-  ('alerts: sees the purchase', (select bool_or(kind = 'contact_purchased') from public.admin_list_alerts(50)));
+  ('system: failure is logged', pg_temp.last_event('job_failed') @> '{"area":"system","details":{"job":"r2_delete_public"}}');
 select public.admin_retry_job(pg_temp.job('id')::bigint);
 insert into t_results (check_name, ok) values
   ('retry: queued again', pg_temp.job('status') = 'pending' and pg_temp.job('attempts') = '0'),
   ('retry: only failed jobs', pg_temp.code(format('select public.admin_retry_job(%s)', pg_temp.job('id'))) = 'P0002'),
   ('retry: logged', pg_temp.events('job_retried') = 1);
-select public.admin_save_alert_settings(true, true, true, false);
-insert into t_results (check_name, ok) values
-  ('alerts: switched off kinds disappear', (select count(*) = 0 from public.admin_list_alerts(50) where kind = 'job_failed')),
-  ('alerts: settings read back', (select purchases and not system from public.admin_get_alert_settings())),
-  ('alerts: the count matches', (select max(total_count) = count(*) filter (where is_new) from public.admin_list_alerts(50)));
--- now() stands still in one transaction, so everything here is seen at once.
-select public.admin_mark_alerts_seen(now() + interval '1 day');
-insert into t_results (check_name, ok) values
-  ('alerts: seen', (select max(total_count) = 0 and not bool_or(is_new) from public.admin_list_alerts(50))),
-  ('alerts: settings kept', (select not system from public.admin_get_alert_settings()));
-select public.admin_mark_alerts_seen('2001-01-01');
-insert into t_results (check_name, ok) values ('alerts: seen never goes back', (select max(total_count) = 0 from public.admin_list_alerts(50)));
 select pg_temp.as_user('user_t20A');
 insert into t_results (check_name, ok) values
-  ('alerts: Admin sees no money or system alerts', (select count(*) = 0 from public.admin_list_alerts(50) where area in ('finance', 'system', 'settings') or amount_santim is not null)),
-  ('alerts: Admin still sees all as new', (select max(total_count) > 0 from public.admin_list_alerts(50))),
   ('log: Admin does not see settings', (select count(*) = 0 from public.admin_list_activity(p_limit => 100) where area in ('settings', 'system')));
-select pg_temp.as_user('user_t20F');
-insert into t_results (check_name, ok) values
-  ('alerts: Finance sees provider changes', (select bool_or(kind = 'payment_provider_changed') from public.admin_list_alerts(50))),
-  ('alerts: Finance sees no workers or system', (select count(*) = 0 from public.admin_list_alerts(50) where area in ('worker', 'system')));
 select pg_temp.as_user('user_t20S');
 insert into t_results (check_name, ok) values
   ('log: super sees settings', (select count(*) > 0 from public.admin_list_activity('settings')) and (select count(*) > 0 from public.admin_list_activity('system')));

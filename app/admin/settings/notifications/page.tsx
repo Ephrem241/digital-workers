@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SettingsSkeleton, SettingsError } from "@/components/admin/settings/settings-frame";
 import { NotificationsTab } from "@/components/admin/settings/notifications-tab";
-import { visibleAlertGroups } from "@/lib/admin-settings";
+import { visibleCategories } from "@/lib/admin-notifications";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
 import { requireAdmin } from "@/lib/services/admin";
-import { getAlertSettings } from "@/lib/services/admin-settings";
+import { getNotificationPreferences } from "@/lib/services/admin-notifications";
 
 export const metadata: Metadata = { title: ADMIN_TEXT.settings.tabs.notifications };
 
@@ -19,7 +19,7 @@ export default function Page() {
 
 async function Content() {
   const { access } = await requireAdmin(ROUTES.adminSettingsTab("notifications"), null);
-  const settings = await getAlertSettings();
+  const settings = await getNotificationPreferences();
   if (!settings) return <SettingsError />;
-  return <NotificationsTab settings={settings} groups={visibleAlertGroups(access)} />;
+  return <NotificationsTab settings={settings} categories={visibleCategories(access)} />;
 }

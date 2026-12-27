@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, Bell, CreditCard, Database, Image as ImageIcon, Info, ScrollText, Settings, ShieldCheck, TriangleAlert, Zap } from "lucide-react";
 import { formatDateTime } from "@/lib/admin-dashboard";
-import { ALERT_GROUPS, type AdminSettings, type AlertSettings, type ProviderStatus } from "@/lib/admin-settings";
+import { NOTIFICATION_CATEGORIES, type NotificationPreferences } from "@/lib/admin-notifications";
+import type { AdminSettings, ProviderStatus } from "@/lib/admin-settings";
 import type { BuildInfo } from "@/lib/build-info";
 import { formatAccountDate } from "@/lib/account";
 import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
@@ -19,14 +20,14 @@ const t = ADMIN_TEXT.settings;
 export function GeneralTab({
   settings: s,
   providers,
-  alerts,
+  notifications,
   build,
   backupsUrl,
 }: {
   settings: AdminSettings;
   /** null when they could not be read. */
   providers: readonly ProviderStatus[] | null;
-  alerts: AlertSettings | null;
+  notifications: NotificationPreferences | null;
   build: BuildInfo;
   backupsUrl: string | null;
 }) {
@@ -72,14 +73,19 @@ export function GeneralTab({
         </SettingsSection>
         <Summary
           compact
-          id="alerts-title"
+          id="notifications-title"
           title={t.summaries.notifications}
           text={t.summaries.notificationsText}
           icon={<Bell />}
           link={{ tab: "notifications", label: t.summaries.notificationsLink }}
         >
-          {alerts ? (
-            <Rows rows={ALERT_GROUPS.map((g) => ({ label: t.notifications.groups[g].label, on: alerts[g] }))} />
+          {notifications ? (
+            <Rows
+              rows={NOTIFICATION_CATEGORIES.map((c) => ({
+                label: t.notifications.groups[c].label,
+                on: c === "security" || notifications[c],
+              }))}
+            />
           ) : (
             couldNot
           )}

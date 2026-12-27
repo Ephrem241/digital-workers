@@ -396,6 +396,9 @@ a role may do, for the website and the mobile app.
 - Sign-ins, security events, IP addresses and the audit export need `roles`;
   every role sees the rest of its own areas. Reason: they are about the admins
   themselves ([spec 0017](docs/specs/0017-admin-audit-logs.md)).
+- Security notifications cannot be turned off, and each admin reads only their
+  own, with the role checked on every read. Reason: nobody silences an alert
+  about an admin ([spec 0018](docs/specs/0018-admin-notifications-center.md)).
 - Reports need `finance`, and show customers only as totals. Reason: a finance
   admin may not read customer records
   ([spec 0015](docs/specs/0015-admin-reports-analytics.md)).
@@ -599,6 +602,14 @@ docs/
   admin write is added to `lib/audit-actions.ts` and
   `private.audit_action_area`. Reason: a refused change rolls back its own log
   row ([spec 0017](docs/specs/0017-admin-audit-logs.md)).
+- Admin notifications are created only by the trigger on
+  `private.audit_events`; a new kind goes in `private.notification_rule`. They
+  store no names or text. Reason: one source of events, and a deleted person
+  does not live on ([spec 0018](docs/specs/0018-admin-notifications-center.md)).
+- Realtime carries only an empty signal on a private channel per admin, and the
+  page reads its data again; pages other than Notifications reload only the
+  bell. Reason: nothing leaks, and an unsaved form is not reset
+  ([spec 0018](docs/specs/0018-admin-notifications-center.md)).
 - Profile views are anonymous daily counts sent by the browser, and never
   affect money or public ranking. Reason: anyone can send them
   ([spec 0015](docs/specs/0015-admin-reports-analytics.md)).
