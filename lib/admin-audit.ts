@@ -18,7 +18,7 @@ import { addDays, parseDay } from "./admin-dashboard.ts";
 import { dayAndTime } from "./admin-payments.ts";
 import { adminErrorKind } from "./admin.ts";
 import type { AuditAction } from "./audit-actions.ts";
-import { ADMIN_TEXT } from "./constants.ts";
+import { ADMIN_TEXT, SUPPORT_TEXT } from "./constants.ts";
 import { formatEtb } from "./pricing.ts";
 
 const t = ADMIN_TEXT.auditLog;
@@ -104,6 +104,16 @@ export const KIND_TYPES: Readonly<Record<string, AuditType | null>> = {
   access_denied: "access",
   audit_exported: "export",
   notification_preferences_changed: "updated",
+  ticket_created: "created",
+  ticket_customer_replied: "created",
+  ticket_replied: "created",
+  ticket_note_added: "created",
+  ticket_assigned: "updated",
+  ticket_priority_changed: "updated",
+  ticket_category_changed: "updated",
+  ticket_status_changed: "status",
+  ticket_reopened: "status",
+  ticket_payment_linked: "updated",
   /** It has the type of the action that failed. */
   action_failed: null,
 };
@@ -145,6 +155,14 @@ export const ACTION_TYPES: Readonly<Record<AuditAction, AuditType>> = {
   admin_set_require_2fa: "access",
   admin_save_notification_preferences: "updated",
   admin_retry_job: "status",
+  admin_create_ticket: "created",
+  admin_reply_to_ticket: "created",
+  admin_add_ticket_note: "created",
+  admin_assign_ticket: "updated",
+  admin_set_ticket_priority: "updated",
+  admin_set_ticket_category: "updated",
+  admin_set_ticket_status: "status",
+  admin_link_ticket_payment: "updated",
   open_page: "access",
   admin_export_audit_events: "export",
 };
@@ -308,6 +326,13 @@ function valueText(field: string, v: unknown): string | null {
   return v;
 }
 
+/** A ticket's category, priority or status. The three share no value. */
+function ticketWords(v: unknown): string | null {
+  const s = SUPPORT_TEXT;
+  const labels: Record<string, string> = { ...s.categories, ...s.priorities, ...s.statuses };
+  return typeof v === "string" && v ? (labels[v] ?? v) : null;
+}
+
 function changesFrom(e: ActivityEvent, details: Record<string, unknown>): AuditChange[] {
   const out: AuditChange[] = [];
   const add = (field: string, from: string | null, to: string | null) => out.push({ field, from, to, kept: true });
@@ -336,7 +361,8 @@ function changesFrom(e: ActivityEvent, details: Record<string, unknown>): AuditC
     for (const [field, change] of Object.entries(details.changes)) {
       if (!change || typeof change !== "object") continue;
       const { from, to } = change as { from?: unknown; to?: unknown };
-      add(field, valueText(field, from), valueText(field, to));
+      const words = e.area === "support" ? ticketWords : (v: unknown) => valueText(field, v);
+      add(field, words(from), words(to));
     }
   }
   for (const field of e.changed) {

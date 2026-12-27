@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  Ban, Bell, CircleAlert, CircleX, CreditCard, Flame, Info, KeyRound, Settings, ShieldCheck, ShieldUser, TriangleAlert, Undo2,
+  Ban, Bell, CircleAlert, CircleX, CreditCard, Flame, Headset, Info, KeyRound, Settings, ShieldCheck, ShieldUser, TriangleAlert, Undo2,
   UserRound, UsersRound, Wrench,
 } from "lucide-react";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
@@ -16,6 +16,7 @@ const CATEGORY: Record<NotificationCategory, Look> = {
   workers: { icon: <UsersRound />, tint: "bg-green-50 text-green", dot: "bg-green" },
   payments: { icon: <CreditCard />, tint: "bg-navy-50 text-navy", dot: "bg-info" },
   customers: { icon: <UserRound />, tint: "bg-info-50 text-info", dot: "bg-info" },
+  support: { icon: <Headset />, tint: "bg-green-50 text-green", dot: "bg-green" },
   system: { icon: <Settings />, tint: "bg-surface-muted text-navy", dot: "bg-navy" },
   security: { icon: <CircleAlert />, tint: "bg-error-50 text-error", dot: "bg-error" },
 };

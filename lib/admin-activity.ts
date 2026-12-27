@@ -10,10 +10,11 @@
 
 import { can, type AdminAccess } from "./admin-access.ts";
 import { AUDIT_ACTIONS, type AuditAction } from "./audit-actions.ts";
-import { ADMIN_TEXT, ROUTES } from "./constants.ts";
+import { ADMIN_TEXT, ROUTES, SUPPORT_TEXT } from "./constants.ts";
+import { ticketCode } from "./support.ts";
 import { formatEtb } from "./pricing.ts";
 
-export const AUDIT_AREAS = ["worker", "category", "customer", "purchase", "finance", "role", "settings", "system", "security"] as const;
+export const AUDIT_AREAS = ["worker", "category", "customer", "purchase", "support", "finance", "role", "settings", "system", "security"] as const;
 export type AuditArea = (typeof AUDIT_AREAS)[number];
 
 /** Areas this admin can filter by. The database applies the same rule. */
@@ -23,6 +24,7 @@ export function visibleAreas(access: Pick<AdminAccess, "permissions">): AuditAre
     category: can(access, "workers"),
     customer: can(access, "customers"),
     purchase: can(access, "customers") || can(access, "finance"),
+    support: can(access, "customers"),
     finance: can(access, "finance"),
     role: can(access, "roles"),
     settings: can(access, "settings"),
@@ -73,6 +75,8 @@ export type ActivityEvent = {
   format: string | null;
   /** The background job that failed or was tried again. */
   job: string | null;
+  /** The number of the support ticket. */
+  ticket: number | null;
   /** The new price rules, when they changed. */
   priceRules: { defaultSantim: number | null; minSantim: number; maxSantim: number } | null;
   /** Copied from older records when the log was created, so without an actor. */
@@ -146,6 +150,7 @@ export function activityFromRow(row: ActivityRow): ActivityEvent | null {
     report: text(d.report),
     format: text(d.format),
     job: text(d.job),
+    ticket: santim(d.ticket),
     priceRules:
       row.kind === "price_rules_changed" && santim(d.min) !== null && santim(d.max) !== null
         ? { defaultSantim: santim(d.default), minSantim: santim(d.min) ?? 0, maxSantim: santim(d.max) ?? 0 }
@@ -207,6 +212,18 @@ export function describeActivity(
         href:
           e.profile && e.kind !== "customer_deleted" && can(access, "customers") ? ROUTES.adminCustomer(e.profile.id) : null,
       };
+    case "support": {
+      const s = SUPPORT_TEXT;
+      return {
+        title,
+        subject: join([
+          e.ticket !== null && ticketCode(e.ticket),
+          (s.categories as Record<string, string>)[e.category ?? ""],
+          person,
+        ]),
+        href: e.ticket !== null && can(access, "customers") ? ROUTES.adminTicket(e.ticket) : null,
+      };
+    }
     case "role":
       return {
         title,
@@ -298,7 +315,7 @@ function subjectHref(e: ActivityEvent, access: Pick<AdminAccess, "permissions">)
   if (!e.profile) return null;
   // Sign-ins and role changes are about admins, the rest about customers.
   const area = e.action ? AUDIT_ACTIONS[e.action].area : e.area;
-  if (area === "customer") return can(access, "customers") ? ROUTES.adminCustomer(e.profile.id) : null;
+  if (area === "customer" || area === "support") return can(access, "customers") ? ROUTES.adminCustomer(e.profile.id) : null;
   return can(access, "roles") ? ROUTES.adminSettingsTab("admins") : null;
 }
 

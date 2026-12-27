@@ -37,7 +37,7 @@ const event = (over: Partial<AuditRow>) => auditEventFromRow({ ...row, ...over }
 test("every kind in the migrations has a label and an action type", () => {
   const dir = new URL("../supabase/migrations/", import.meta.url);
   const sql = readdirSync(dir).filter((f) => f.endsWith(".sql")).map((f) => readFileSync(new URL(f, dir), "utf8")).join("\n");
-  const prefix = "worker|category|subcategory|customers?|admin|role|contact|access|payments?|report|refund|settings|maintenance|two_factor|price_rules|job|audit|action|notification";
+  const prefix = "worker|category|subcategory|customers?|admin|role|contact|access|payments?|report|refund|settings|maintenance|two_factor|price_rules|job|audit|action|notification|ticket";
   // Names that log_event is given, straight or through a case or a variable.
   const kinds = new Set<string>();
   for (const [call] of sql.matchAll(/log_event\([^;]*;|v_kind :?=[^;]*;|'admin_session_\w+'/g)) {

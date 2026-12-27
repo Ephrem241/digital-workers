@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Headset } from "lucide-react";
 import { Suspense } from "react";
 import { ListError, ListSkeleton } from "@/components/account/list-states";
 import { BackToCustomers } from "@/components/admin/back-link";
 import { CustomerAccessForm } from "@/components/admin/customer-access-form";
 import { CustomerPayments } from "@/components/admin/customer-payments";
 import { AccountStatusBadge } from "@/components/admin/status-badges";
+import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Pagination } from "@/components/ui/pagination";
 import { formatAccountDate, pageFromParam } from "@/lib/account";
 import { can } from "@/lib/admin-access";
 import { customerDisplayName, isCustomerId } from "@/lib/admin-customers";
-import { ADMIN_TEXT, ROUTES } from "@/lib/constants";
+import { ADMIN_TEXT, ROUTES, SUPPORT_TEXT } from "@/lib/constants";
 import { formatEtb } from "@/lib/pricing";
 import { getAdminCustomer, listAdminCustomerPayments, requireAdmin } from "@/lib/services/admin";
 
@@ -61,11 +63,18 @@ async function CustomerContent({ id, page }: { id: string; page: number }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <h1 className="text-h2 break-all">{name}</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <AccountStatusBadge disabled={customer.disabledAt !== null} />
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-3">
+          <h1 className="text-h2 break-all">{name}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <AccountStatusBadge disabled={customer.disabledAt !== null} />
+          </div>
         </div>
+        {!customer.deletedAt && (
+          <ButtonLink href={ROUTES.adminNewTicketFor(customer.id)} variant="outline" size="md" leadingIcon={<Headset aria-hidden="true" />}>
+            {SUPPORT_TEXT.admin.create.openFor}
+          </ButtonLink>
+        )}
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

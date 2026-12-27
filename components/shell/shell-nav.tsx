@@ -13,6 +13,8 @@ export type ShellNavItem = {
   href?: string;
   /** Shown beside an item without a link, for example "Coming soon". */
   note?: string;
+  /** Shown at the end of a link, for example a count of unread replies. */
+  badge?: ReactNode;
   /** Current only on exactly this path (the dashboard). */
   exact?: boolean;
   /** Another path that belongs to this section. */
@@ -84,6 +86,7 @@ function NavList({
             >
               <span aria-hidden="true" className="contents">{item.icon}</span>
               {item.label}
+              {item.badge}
             </Link>
           </li>
         );

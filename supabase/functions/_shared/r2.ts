@@ -85,17 +85,36 @@ export async function presignGet(r2: R2, bucket: string, key: string, expiresIn:
 }
 
 /**
- * Copy an object between buckets inside R2, with its content type and cache
- * header (the upload set both). Safe to repeat.
+ * Copy an object inside R2, with its content type and cache header (the
+ * upload set both), or with `headers` in their place. Safe to repeat.
  */
-export async function copyObject(r2: R2, from: { bucket: string; key: string }, to: { bucket: string; key: string }): Promise<void> {
+export async function copyObject(
+  r2: R2,
+  from: { bucket: string; key: string },
+  to: { bucket: string; key: string },
+  headers?: Record<string, string>,
+): Promise<void> {
   const res = await r2.client.fetch(objectUrl(r2, to.bucket, to.key), {
     method: "PUT",
-    headers: { "x-amz-copy-source": `/${from.bucket}/${encodeKey(from.key)}` },
+    headers: {
+      "x-amz-copy-source": `/${from.bucket}/${encodeKey(from.key)}`,
+      ...(headers && { "x-amz-metadata-directive": "REPLACE", ...headers }),
+    },
   });
   // S3 can answer 200 and still report a failed copy in the body.
   const body = await res.text();
   if (!res.ok || body.includes("<Error>")) throw new Error(`R2 copy failed: ${res.status}`);
+}
+
+/** The first bytes of an object and its full size. */
+export async function readStart(r2: R2, bucket: string, key: string, length: number): Promise<{ bytes: Uint8Array; size: number }> {
+  const res = await r2.client.fetch(objectUrl(r2, bucket, key), { headers: { Range: `bytes=0-${length - 1}` } });
+  const size = /\/(\d+)$/.exec(res.headers.get("Content-Range") ?? "")?.[1];
+  if (res.status !== 206 || !size) {
+    await res.body?.cancel();
+    throw new Error(`R2 read failed: ${res.status}`);
+  }
+  return { bytes: new Uint8Array(await res.arrayBuffer()), size: Number(size) };
 }
 
 /** Does the bucket answer with these keys? Lists one key, which Object Read allows. */

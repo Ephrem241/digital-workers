@@ -10,8 +10,9 @@
 import { can, type AdminAccess, type AdminPermission } from "./admin-access.ts";
 import { activityActor, activityFromRow, type ActivityEvent, type ActivityRow } from "./admin-activity.ts";
 import { addDays, relativeTime } from "./admin-dashboard.ts";
-import { ADMIN_TEXT, ROUTES } from "./constants.ts";
+import { ADMIN_TEXT, ROUTES, SUPPORT_TEXT } from "./constants.ts";
 import { formatEtb } from "./pricing.ts";
+import { asCategory, asPriority, asStatus, ticketCode, type TicketCategory, type TicketPriority, type TicketStatus } from "./support.ts";
 
 const t = ADMIN_TEXT.notifications;
 type Access = Pick<AdminAccess, "permissions">;
@@ -23,7 +24,7 @@ export const BELL_SIZE = 10;
 export const NOTIFICATIONS_MAX_TOTAL = 10_000;
 export const NOTIFICATION_SEARCH_MAX = 80;
 
-export const NOTIFICATION_CATEGORIES = ["system", "payments", "workers", "customers", "security"] as const;
+export const NOTIFICATION_CATEGORIES = ["system", "payments", "workers", "customers", "support", "security"] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
 export const NOTIFICATION_PRIORITIES = ["critical", "high", "normal", "info"] as const;
@@ -56,19 +57,28 @@ export const NOTIFICATION_RULES: Readonly<Record<string, readonly [NotificationC
   admin_session_revoked: ["security", "critical"],
   two_factor_optional: ["security", "critical"],
   admin_turned_off: ["security", "high"],
+  /** High when the ticket is. */
+  ticket_created: ["support", "normal"],
+  ticket_customer_replied: ["support", "normal"],
+  ticket_assigned: ["support", "normal"],
+  ticket_reopened: ["support", "high"],
 };
 
-const NEEDS: Record<NotificationCategory, AdminPermission> = {
-  workers: "workers",
-  customers: "customers",
-  payments: "finance",
-  system: "settings",
-  security: "roles",
+/** Any one of these is enough. */
+const NEEDS: Record<NotificationCategory, readonly AdminPermission[]> = {
+  workers: ["workers"],
+  customers: ["customers"],
+  payments: ["finance"],
+  /** Finance gets only the money tickets, which the database decides. */
+  support: ["customers", "finance"],
+  system: ["settings"],
+  security: ["roles"],
 };
+const mayUse = (access: Access, c: NotificationCategory) => NEEDS[c].some((p) => can(access, p));
 
 /** The categories this role can receive, as in private.my_notification_categories. */
 export function visibleCategories(access: Access): NotificationCategory[] {
-  return NOTIFICATION_CATEGORIES.filter((c) => can(access, NEEDS[c]));
+  return NOTIFICATION_CATEGORIES.filter((c) => mayUse(access, c));
 }
 
 /* Filters ------------------------------------------------------------------- */
@@ -199,6 +209,7 @@ export type NotificationDetail = {
   worker: { status: string; location: string; area: string | null; createdAt: string; photoId: string | null } | null;
   payment: { status: string; test: boolean; amountSantim: number } | null;
   person: { role: string; createdAt: string } | null;
+  ticket: { id: number; status: TicketStatus; priority: TicketPriority; category: TicketCategory } | null;
 };
 
 const text = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
@@ -207,7 +218,10 @@ export function notificationDetailFromJson(json: unknown): NotificationDetail | 
   const j = json as Record<string, Record<string, unknown> | null> | null;
   const notification = j?.notification ? notificationFromRow(j.notification as unknown as NotificationRow) : null;
   if (!j || !notification) return null;
-  const { worker: w, payment: p, person } = j;
+  const { worker: w, payment: p, person, ticket: k } = j;
+  const status = asStatus(k?.status);
+  const priority = asPriority(k?.priority);
+  const category = asCategory(k?.category);
   return {
     notification,
     worker: w && {
@@ -219,6 +233,7 @@ export function notificationDetailFromJson(json: unknown): NotificationDetail | 
     },
     payment: p && { status: text(p.status) ?? "", test: p.mode === "test", amountSantim: Number(p.amount_santim) || 0 },
     person: person && { role: text(person.role) ?? "", createdAt: text(person.created_at) ?? "" },
+    ticket: k && status && priority && category ? { id: Number(k.id), status, priority, category } : null,
   };
 }
 
@@ -264,7 +279,7 @@ export type NotificationPreferences = Record<Exclude<NotificationCategory, "secu
 
 export function isPreferences(v: unknown): v is NotificationPreferences {
   const p = v as Record<string, unknown> | null;
-  return !!p && (["system", "payments", "workers", "customers"] as const).every((k) => typeof p[k] === "boolean");
+  return !!p && (["system", "payments", "workers", "customers", "support"] as const).every((k) => typeof p[k] === "boolean");
 }
 
 /* In words -------------------------------------------------------------------- */
@@ -300,6 +315,8 @@ export function describeNotification(n: AdminNotification, access: Access): Noti
     toRole: role(e.role),
     changed: e.changed.join(", "),
     kept: !e.revokedAccess,
+    ticket: e.ticket === null ? "" : ticketCode(e.ticket),
+    topic: (SUPPORT_TEXT.categories as Record<string, string>)[e.category ?? ""] ?? "",
   };
   const test = e.testMode && n.category === "payments" ? ` (${ADMIN_TEXT.activity.testMode})` : "";
   return {
@@ -312,7 +329,7 @@ export function describeNotification(n: AdminNotification, access: Access): Noti
 
 function actionFor(n: AdminNotification, access: Access): NotificationWords["action"] {
   const e = n.event;
-  if (!can(access, NEEDS[n.category])) return null;
+  if (!mayUse(access, n.category)) return null;
   const settings = (tab: string) => ({ label: t.actions.settings, href: ROUTES.adminSettingsTab(tab) });
   switch (n.category) {
     case "workers":
@@ -325,6 +342,8 @@ function actionFor(n: AdminNotification, access: Access): NotificationWords["act
       return e.paymentId ? { label: t.actions.payment, href: ROUTES.adminPayment(e.paymentId) } : null;
     case "customers":
       return e.profile ? { label: t.actions.customer, href: ROUTES.adminCustomer(e.profile.id) } : null;
+    case "support":
+      return e.ticket === null ? null : { label: t.actions.ticket, href: ROUTES.adminTicket(e.ticket) };
     case "security":
       return { label: t.actions.security, href: ROUTES.adminAuditEvent(e.id) };
     case "system":

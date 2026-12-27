@@ -7,7 +7,8 @@
  * - r2_delete_public: delete the object (404 counts as deleted), then purge
  *   its original and resized URLs from Cloudflare's cache (skipped while
  *   CLOUDFLARE_ZONE_ID is unset).
- * - r2_delete_private: delete an original from the private bucket.
+ * - r2_delete_private: delete a photo's original or a support file from the
+ *   private bucket.
  * - r2_publish_photo: copy a main photo to the public bucket, then ask the
  *   database to use it. The database refuses (and queues the copy's delete)
  *   if the worker is no longer public (spec 0011).
@@ -19,6 +20,7 @@
  */
 import { json, serviceClient } from "../_shared/http.ts";
 import { isPhotoKey, isPublicKey, purgeUrls, safeEqual } from "../_shared/media-rules.ts";
+import { isSupportKey } from "../_shared/support-rules.ts";
 import { checkPayment } from "../_shared/payments/process.ts";
 import { findProvider } from "../_shared/payments/registry.ts";
 import { copyObject, deleteObject, purgeCache, r2FromEnv } from "../_shared/r2.ts";
@@ -57,7 +59,10 @@ Deno.serve(async (req) => {
         await checkPayment(db, findProvider, { id: job.id, paymentId: job.payload?.payment_id });
       } else {
         const key = job.payload?.key;
-        const allowed = job.kind === "r2_delete_public" ? isPublicKey(key) : isPhotoKey(key);
+        const allowed =
+          job.kind === "r2_delete_public"
+            ? isPublicKey(key)
+            : isPhotoKey(key) || (job.kind === "r2_delete_private" && isSupportKey(key));
         if (!key || !allowed) throw new Error("Invalid key in payload");
         if (!r2) throw new Error("R2 secrets are not set");
         switch (job.kind) {

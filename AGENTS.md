@@ -399,6 +399,10 @@ a role may do, for the website and the mobile app.
 - Security notifications cannot be turned off, and each admin reads only their
   own, with the role checked on every read. Reason: nobody silences an alert
   about an admin ([spec 0018](docs/specs/0018-admin-notifications-center.md)).
+- `customers` covers every support ticket, `finance` only payment, refund and
+  contact-unlock ones. Internal notes have their own table that no customer
+  function reads. Reason: a query mistake cannot show a note to a customer
+  ([spec 0019](docs/specs/0019-admin-support-center.md)).
 - Reports need `finance`, and show customers only as totals. Reason: a finance
   admin may not read customer records
   ([spec 0015](docs/specs/0015-admin-reports-analytics.md)).
@@ -517,6 +521,9 @@ yet" state on the checkout page, not a simulated success.
 - An admin can settle a payment issue with a note, which never grants access.
   Reason: only a provider-confirmed payment unlocks a contact
   ([spec 0014](docs/specs/0014-admin-transactions.md)).
+- A support ticket never changes a payment; checks and refunds stay on the
+  transaction page. Reason: one refund path, with its own permission and log
+  ([spec 0019](docs/specs/0019-admin-support-center.md)).
 - The methods offered at checkout come from `payment_providers`; enable a row
   only after real test payments pass (`ready_at`, set with SQL). Reason: the
   website and the mobile app never offer a method that does not work
@@ -606,10 +613,15 @@ docs/
   `private.audit_events`; a new kind goes in `private.notification_rule`. They
   store no names or text. Reason: one source of events, and a deleted person
   does not live on ([spec 0018](docs/specs/0018-admin-notifications-center.md)).
-- Realtime carries only an empty signal on a private channel per admin, and the
-  page reads its data again; pages other than Notifications reload only the
-  bell. Reason: nothing leaks, and an unsaved form is not reset
-  ([spec 0018](docs/specs/0018-admin-notifications-center.md)).
+- Realtime carries only an empty signal, on private topics (one per admin,
+  `support-admin`, `support-customer:<id>`), and the page reads its data again;
+  pages other than Notifications and Support reload only the bell. Reason:
+  nothing leaks, and an unsaved form is not reset
+  ([spec 0018](docs/specs/0018-admin-notifications-center.md),
+  [spec 0019](docs/specs/0019-admin-support-center.md)).
+- Closed support tickets are deleted with their files after 12 months, and the
+  audit log never holds their text. Reason: complaints hold personal details
+  ([spec 0019](docs/specs/0019-admin-support-center.md)).
 - Profile views are anonymous daily counts sent by the browser, and never
   affect money or public ranking. Reason: anyone can send them
   ([spec 0015](docs/specs/0015-admin-reports-analytics.md)).
@@ -679,7 +691,11 @@ bytes ([spec 0004](docs/specs/0004-clerk-auth-r2-media/index.md)).
     view them only through presigned GET URLs that expire within 5 minutes,
     issued by an Edge Function after a `workers` permission check, never cached or
     stored.
-- Uploads are admin only, straight from the browser:
+- Support files are private and never public. The `support-files` Edge Function
+  checks a copy that the uploader cannot write to, and opens it through 5 minute
+  links. Reason: a file cannot be swapped after its check
+  ([spec 0019](docs/specs/0019-admin-support-center.md)).
+- Worker photo and brand uploads are admin only, straight from the browser:
   1. The admin dashboard resizes and re-encodes the image in the browser
      (WebP, longest side at most 1200 px). This also removes EXIF data, which
      can contain the GPS location where the photo was taken.

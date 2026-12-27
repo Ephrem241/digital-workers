@@ -13,6 +13,10 @@ verify_jwt = false
 [functions.media-view-url]
 verify_jwt = false
 
+# Files of support messages (spec 0019).
+[functions.support-files]
+verify_jwt = false
+
 [functions.outbox-worker]
 verify_jwt = false
 

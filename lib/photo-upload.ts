@@ -1,19 +1,20 @@
 /**
  * Browser side of worker photos (spec 0011) and of the logo, favicon and
- * category icons (spec 0016): resize, upload with progress, and
+ * category icons (spec 0016), also used by support files (spec 0019): resize, upload with progress, and
  * links to private originals. Runs only in the browser. It holds no secrets:
  * the Edge Functions check the admin's Clerk token and sign every URL.
  */
 import { ADMIN_TEXT } from "@/lib/constants";
 import { fitWithin, MEDIA_UPLOAD } from "@/lib/media";
 
-type GetToken = () => Promise<string | null>;
+export type GetToken = () => Promise<string | null>;
 
 const FUNCTIONS_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
   ? `${process.env.NEXT_PUBLIC_SUPABASE_URL.replace(/\/+$/, "")}/functions/v1`
   : null;
 
-async function callFunction(name: string, body: unknown, getToken: GetToken): Promise<Response | null> {
+/** null: no backend, or signed out. */
+export async function callFunction(name: string, body: unknown, getToken: GetToken): Promise<Response | null> {
   if (!FUNCTIONS_URL) return null;
   const token = await getToken();
   if (!token) return null;
@@ -71,7 +72,7 @@ export async function toWebp(
 }
 
 /** PUT with progress. XMLHttpRequest, because fetch does not report upload progress. */
-function putFile(url: string, headers: Record<string, string>, blob: Blob, onProgress: (percent: number) => void) {
+export function putFile(url: string, headers: Record<string, string>, blob: Blob, onProgress: (percent: number) => void) {
   return new Promise<boolean>((resolve) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", url);

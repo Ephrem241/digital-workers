@@ -73,3 +73,14 @@ required, ≤80 characters) and updates only the `full_name` column in
 `profiles`. RLS restricts the row to the caller's own profile, so role changes
 are impossible through this path. After saving it returns to
 `/account/profile?updated=name`, which shows the confirmation.
+
+## Support tickets
+
+`/account/support` has the request form and the customer's own tickets;
+`/account/support/<number>` is one conversation ([spec 0019](specs/0019-admin-support-center.md)).
+
+- A customer may choose one of their own payments or unlocked workers. The database
+  refuses anyone else's, and a ticket of another customer is "not found".
+- Customers never receive notes, the priority or an admin's name.
+- The menu shows how many tickets have a new reply. The pages update by themselves.
+- Access checks: `supabase/tests/support_0024.sql`.

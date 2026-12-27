@@ -143,7 +143,7 @@ insert into t_results (check_name, ok) values
       and payment_reference is null) and count(*) > 0 from public.admin_list_notifications(p_limit => 100))),
   ('admin: sees the customer', exists (select 1 from public.admin_list_notifications(p_limit => 100) where kind = 'customer_registered' and profile_name = 'Newperson22')),
   ('admin: a customer is never the actor', (select count(*) = 0 from public.admin_list_notifications(p_limit => 100) where actor_role = 'customer')),
-  ('admin: categories', (select array_agg(k order by k) from jsonb_object_keys(public.admin_notification_overview() -> 'categories') k) = array['customers', 'workers']),
+  ('admin: categories', (select array_agg(k order by k) from jsonb_object_keys(public.admin_notification_overview() -> 'categories') k) = array['customers', 'support', 'workers']),
   ('admin: health without what failed', public.admin_notification_overview() #>> '{health,failed}' is null and (public.admin_notification_overview() #>> '{health,run}')::int = 4);
 select pg_temp.as_user('user_t22F');
 insert into t_results (check_name, ok) values

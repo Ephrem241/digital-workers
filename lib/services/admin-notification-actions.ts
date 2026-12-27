@@ -54,6 +54,7 @@ export async function saveNotificationPreferences(next: NotificationPreferences)
     p_payments: next.payments,
     p_workers: next.workers,
     p_customers: next.customers,
+    p_support: next.support,
   });
   return result(error, T.settings.notifications.saved);
 }

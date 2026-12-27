@@ -8,7 +8,7 @@
  */
 
 export type AuditSubject = "worker" | "profile" | "payment";
-export type AuditActionArea = "worker" | "category" | "customer" | "finance" | "role" | "settings" | "system" | "security";
+export type AuditActionArea = "worker" | "category" | "customer" | "finance" | "role" | "settings" | "system" | "security" | "support";
 type Action = { area: AuditActionArea; /** The argument that holds the id of what it was about. */ subject?: [argument: string, type: AuditSubject] };
 
 export const AUDIT_ACTIONS = {
@@ -48,6 +48,14 @@ export const AUDIT_ACTIONS = {
   admin_set_require_2fa: { area: "settings" },
   admin_save_notification_preferences: { area: "settings" },
   admin_retry_job: { area: "system" },
+  admin_create_ticket: { area: "support", subject: ["p_customer_id", "profile"] },
+  admin_reply_to_ticket: { area: "support" },
+  admin_add_ticket_note: { area: "support" },
+  admin_assign_ticket: { area: "support" },
+  admin_set_ticket_priority: { area: "support" },
+  admin_set_ticket_category: { area: "support" },
+  admin_set_ticket_status: { area: "support" },
+  admin_link_ticket_payment: { area: "support" },
   /** Not a database call: a page the admin's role may not open. */
   open_page: { area: "security" },
   admin_export_audit_events: { area: "security" },
