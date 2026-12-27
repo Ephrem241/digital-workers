@@ -323,8 +323,8 @@ migration on a real Supabase project.
   page reads the data again.
 
 ## Result
-Built on 2026-12-27. Migration 0022 was applied to the live database the same day.
-The site is not deployed yet, and 0023 waits for that.
+Built and deployed on 2026-12-27 (pull request 35). Migrations 0022 and 0023 are applied
+to the live database. Not yet tested signed in on the live site, nor live updates in a browser.
 
 Differences from the plan:
 - A live signal refreshes the whole page only on Notifications. Other admin
